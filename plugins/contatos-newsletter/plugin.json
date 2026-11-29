@@ -1,0 +1,11 @@
+{
+  "id": "contatos-newsletter",
+  "name": "Contatos & Newsletter",
+  "version": "1.0.0",
+  "description": "Captura segura de formulários de contato, diagnósticos e inscrições de newsletter em banco de dados, com painel administrativo para gestão de leads.",
+  "author": "SuaInternet / LightPress",
+  "min_lp_version": "1.0.0",
+  "admin_settings": true,
+  "admin_title": "Contatos & Newsletter",
+  "requires_db": true
+}
