@@ -1,0 +1,275 @@
+/* SuaInternet.COM - Estilos Complementares do Tema LightPress */
+
+html, body {
+    overflow-x: hidden;
+    max-width: 100%;
+    background-color: #0a0a0a;
+    color: #ffffff;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+#main-header {
+    min-height: 80px;
+}
+
+.material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    vertical-align: middle;
+}
+
+@media (min-width: 1024px) {
+    .hero-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 4rem !important;
+        align-items: center !important;
+        min-height: 520px;
+    }
+}
+
+.hero-card-box {
+    aspect-ratio: 1 / 1 !important;
+    width: 100% !important;
+    min-height: 380px !important;
+}
+
+/* Tipografia de Artigos e Páginas Institucionais (Dark Mode) */
+.si-prose {
+    color: #e2e8f0;
+    font-size: 1.08rem;
+    line-height: 1.8;
+}
+.si-prose p { margin-bottom: 1.35rem; }
+.si-prose h2 { font-size: 1.75rem; font-weight: 800; color: #ffffff; margin: 2.25rem 0 0.85rem; line-height: 1.25; }
+.si-prose h3 { font-size: 1.35rem; font-weight: 700; color: #ffffff; margin: 1.75rem 0 0.75rem; line-height: 1.35; }
+.si-prose h4 { font-size: 1.15rem; font-weight: 700; color: #f8fafc; margin: 1.5rem 0 0.5rem; }
+.si-prose a { color: #ff4d4d; text-decoration: underline; text-underline-offset: 3px; }
+.si-prose a:hover { color: #ff0000; }
+.si-prose ul, .si-prose ol { margin: 1.25rem 0 1.5rem 1.5rem; }
+.si-prose ul { list-style-type: disc; }
+.si-prose ol { list-style-type: decimal; }
+.si-prose li { margin-bottom: 0.45rem; }
+.si-prose blockquote {
+    border-left: 4px solid #ff0000;
+    background: rgba(255, 255, 255, 0.03);
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0;
+    border-radius: 0 0.75rem 0.75rem 0;
+    color: #cbd5e1;
+    font-style: italic;
+}
+.si-prose img, .si-prose picture img {
+    border-radius: 1rem;
+    margin: 1.5rem 0;
+    max-width: 100%;
+    height: auto;
+}
+.si-prose figure.video-container iframe {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 1rem;
+    border: none;
+}
+.si-prose pre, .si-prose code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.si-prose code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 0.15rem 0.4rem;
+    border-radius: 0.35rem;
+    font-size: 0.9em;
+    color: #fca5a5;
+}
+.si-prose pre {
+    background: #111111;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 1.25rem;
+    border-radius: 0.85rem;
+    overflow-x: auto;
+    margin: 1.5rem 0;
+}
+.si-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.si-prose th, .si-prose td {
+    padding: 0.75rem 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    text-align: left;
+}
+.si-prose th {
+    background: rgba(255, 255, 255, 0.05);
+    color: #ffffff;
+    font-weight: 700;
+}
+
+/* Botão flutuante da página Jornadas */
+.btn-download-floating {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background-color: #FF0000;
+    color: #ffffff;
+    padding: 16px 24px;
+    border-radius: 50px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    font-weight: bold;
+    text-decoration: none;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
+    z-index: 9999;
+    transition: transform 0.3s ease, background-color 0.3s ease;
+}
+.btn-download-floating:hover {
+    transform: scale(1.05);
+    background-color: #dc2626;
+}
+@media (max-width: 480px) {
+    .btn-download-floating span:not(.material-symbols-outlined) {
+        display: none;
+    }
+    .btn-download-floating {
+        padding: 16px;
+        border-radius: 50%;
+    }
+}
+
+/* Estilos da página Tracker GPS */
+.si-tracker-page #map {
+    width: 100% !important;
+    max-width: 90%;
+    height: 82vh !important;
+    min-height: 500px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+    border-radius: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.si-tracker-page .map-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 500px;
+}
+.si-tracker-page .leaflet-container {
+    height: 100%;
+    width: 100%;
+    border-radius: 1rem;
+}
+.si-tracker-page .leaflet-container img {
+    max-width: none !important;
+}
+.si-tracker-page .material-icons.md-12 {
+    font-size: 12px;
+}
+.si-tracker-page .audio-control-wrapper {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    width: 100%;
+    max-width: 90%;
+    margin: 0 auto 10px auto;
+}
+.si-tracker-page .audio-label {
+    margin-right: 10px;
+    font-weight: 600;
+    font-size: 14px;
+    color: #e2e8f0;
+}
+.si-tracker-page .switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    margin: 0;
+}
+.si-tracker-page .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.si-tracker-page .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #334155;
+    transition: .4s;
+    border-radius: 24px;
+}
+.si-tracker-page .slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+}
+.si-tracker-page input:checked + .slider {
+    background-color: #2196F3;
+}
+.si-tracker-page input:checked + .slider:before {
+    transform: translateX(20px);
+}
+.custom-battery-pin {
+    background: transparent;
+    border: none;
+}
+
+/* Badges e Mensagens de Formulário */
+.si-form-feedback {
+    padding: 1rem 1.25rem;
+    border-radius: 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
+    display: none;
+}
+.si-form-feedback.is-success {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #34d399;
+}
+.si-form-feedback.is-error {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #f87171;
+}
+
+@keyframes bounce-slow {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+.animate-bounce-slow {
+    animation: bounce-slow 4s ease-in-out infinite;
+}

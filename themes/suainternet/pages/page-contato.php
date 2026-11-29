@@ -1,0 +1,126 @@
+<?php
+declare(strict_types=1);
+
+use LightPress\Core\Security;
+use LightPress\Core\ThemeManager;
+
+require dirname(__DIR__) . '/header.php';
+
+$contactCity = (string)ThemeManager::option('contact_city', 'Simolândia - GO');
+$contactEmail = (string)ThemeManager::option('contact_email', 'contato@suainternet.com');
+$contactPhone = (string)ThemeManager::option('contact_phone', '+55 (62) 99682-3791');
+?>
+
+<div class="max-w-7xl mx-auto px-6 py-20">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-20">
+        <div>
+            <span class="text-primary font-bold tracking-[0.2em] uppercase text-xs">Fale Conosco</span>
+            <h1 class="text-5xl lg:text-6xl font-black leading-tight tracking-tighter mt-4 mb-8">
+                Vamos construir o <span class="text-primary">próximo</span> grande projeto juntos.
+            </h1>
+            <p class="text-muted text-lg leading-relaxed mb-12 max-w-lg">
+                Seja uma consultoria rápida ou um projeto de longo prazo, nossa equipe está pronta para ajudar sua
+                empresa a escalar através da tecnologia.
+            </p>
+
+            <div class="space-y-8">
+                <div class="flex items-center gap-6 group">
+                    <div class="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                        <span class="material-symbols-outlined text-3xl">location_on</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-white text-lg">Nosso Escritório</h4>
+                        <p class="text-muted"><?= Security::e($contactCity) ?></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-6 group">
+                    <div class="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                        <span class="material-symbols-outlined text-3xl">mail</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-white text-lg">Email</h4>
+                        <p class="text-muted"><?= Security::e($contactEmail) ?></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-6 group">
+                    <div class="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                        <span class="material-symbols-outlined text-3xl">maps_ugc</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-white text-lg">Telefone</h4>
+                        <p class="text-muted"><?= Security::e($contactPhone) ?></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="glass-card rounded-[2.5rem] p-10 lg:p-14 border border-white/5 relative overflow-hidden shadow-2xl">
+            <div class="absolute top-0 left-0 w-full h-2 bg-primary"></div>
+            <h3 class="text-3xl font-bold mb-8">Solicitar Orçamento</h3>
+
+            <form class="space-y-6" data-contact-form method="POST" action="/api/leads/contact">
+                <div class="js-contact-feedback si-form-feedback" role="status"></div>
+
+                <div class="hidden" aria-hidden="true">
+                    <label>Se você é humano, deixe este campo vazio:</label>
+                    <input type="text" name="website" value="" tabindex="-1" autocomplete="off">
+                </div>
+
+                <input type="hidden" name="form_load_time" value="<?= time() ?>">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="space-y-2">
+                        <label for="contato-nome" class="text-xs font-bold uppercase tracking-widest text-muted">Nome Completo</label>
+                        <input id="contato-nome" type="text" name="nome" required class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="Seu Nome">
+                    </div>
+                    <div class="space-y-2">
+                        <label for="contato-empresa" class="text-xs font-bold uppercase tracking-widest text-muted">Empresa</label>
+                        <input id="contato-empresa" type="text" name="empresa" class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="Sua Empresa">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="space-y-2">
+                        <label for="contato-telefone" class="text-xs font-bold uppercase tracking-widest text-muted">Telefone</label>
+                        <input id="contato-telefone" type="tel" name="telefone" class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="(00) 00000-0000">
+                    </div>
+                    <div class="space-y-2">
+                        <label for="contato-email" class="text-xs font-bold uppercase tracking-widest text-muted">Email</label>
+                        <input id="contato-email" type="email" name="email" required class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="nome@suaempresa.com.br">
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label for="contato-servico" class="text-xs font-bold uppercase tracking-widest text-muted">Serviço de Interesse</label>
+                    <select id="contato-servico" name="servico" class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary appearance-none text-white">
+                        <option class="bg-surface text-white">Desenvolvimento Web</option>
+                        <option class="bg-surface text-white">Inteligência Artificial</option>
+                        <option class="bg-surface text-white">Consultoria Estratégica</option>
+                        <option class="bg-surface text-white">Cyber Security</option>
+                        <option class="bg-surface text-white">Outro</option>
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label for="contato-mensagem" class="text-xs font-bold uppercase tracking-widest text-muted">Sua Mensagem</label>
+                    <textarea id="contato-mensagem" name="mensagem" required class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary min-h-[150px] text-white" placeholder="Conte-nos brevemente sobre seu projeto..."></textarea>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" name="aceite_novidades" id="aceite_novidades" value="1" class="w-5 h-5 rounded border-white/10 bg-white/5 text-primary focus:ring-primary focus:ring-offset-background" checked>
+                    <label for="aceite_novidades" class="text-sm text-muted">
+                        Aceito receber novidades via email e WhatsApp
+                    </label>
+                </div>
+
+                <button type="submit" class="w-full bg-primary hover:bg-red-700 text-white font-black py-5 rounded-2xl transition-all shadow-xl shadow-primary/30 text-lg uppercase tracking-widest mt-4">
+                    Enviar Solicitação
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<?php require dirname(__DIR__) . '/footer.php'; ?>

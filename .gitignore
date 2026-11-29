@@ -27,3 +27,6 @@ Desktop.ini
 # Auditoria de segurança e análise estática local
 AUDITORIAS/*
 phpstan.phar
+
+# Modelo de Temas
+themes/suainternet-MODELO/*

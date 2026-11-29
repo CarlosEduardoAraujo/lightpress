@@ -1,0 +1,254 @@
+<?php
+declare(strict_types=1);
+
+use LightPress\Core\BlockCompiler;
+use LightPress\Core\Hook;
+use LightPress\Core\ImageProcessor;
+use LightPress\Core\Security;
+use LightPress\Core\Seo;
+use LightPress\Core\ThemeManager;
+
+$config = isset($config) && is_array($config) ? $config : [];
+$brandName = (string)ThemeManager::option('brand_name', $config['app']['name'] ?? 'SuaInternet.COM');
+if (trim($brandName) === '') {
+    $brandName = (string)($config['app']['name'] ?? 'SuaInternet.COM');
+}
+$brandLogo = BlockCompiler::sanitizeImageUrl((string)ThemeManager::option('brand_logo', ''));
+$headerCtaText = (string)ThemeManager::option('header_cta_text', 'Agendar Consultoria');
+$headerCtaLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('header_cta_link', '/contato/')) ?: '/contato/';
+
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$links = [
+    'Home' => ['url' => '/'],
+    'Jornadas' => [
+        'url' => '/jornadas/',
+        'badge' => 'Novo',
+    ],
+    'Serviços' => [
+        'url' => '/servicos/',
+        'submenu' => [
+            'Otimização Core Web Vitals' => '/otimizacao-core-web-vitals/',
+            'Sites para Advogados' => '/criacao-de-sites-para-advogados/',
+            'Sites para Médicos' => '/criacao-de-sites-para-medicos/',
+            'Modernização de Legado' => '/modernizacao-de-legado-com-ia/',
+        ],
+    ],
+    'Ferramentas' => [
+        'url' => '/ferramentas/',
+        'submenu' => [
+            'Conversor JPG para WebP' => [
+                'url' => '/conversor-jpg-webp/',
+                'badge' => 'Grátis',
+            ],
+            'Upscaler de Imagens IA' => [
+                'url' => '/upscaler-imagem/',
+                'badge' => 'IA',
+            ],
+            'Gerador de Senhas' => '/gerador-de-senhas-seguras/',
+            'Melhorador de Prompts' => '/melhorador-de-prompts/',
+        ],
+    ],
+    'Portfolio' => ['url' => '/portfolio/'],
+    'Blog' => ['url' => '/blog/'],
+    'Contato' => ['url' => '/contato/'],
+];
+
+$isNavItemActive = static function (string $name, string $url) use ($requestPath): bool {
+    if ($name === 'Home') {
+        return $requestPath === '/';
+    }
+    return str_starts_with($requestPath, rtrim($url, '/'));
+};
+?>
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark overflow-x-hidden" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= Security::e($pageTitle ?? $brandName) ?></title>
+    <?php if (empty($post)): ?>
+        <?php if (!empty($page['seo_description'])): ?>
+            <meta name="description" content="<?= Security::e((string)$page['seo_description']) ?>">
+        <?php elseif (!empty($config['app']['description'])): ?>
+            <meta name="description" content="<?= Security::e((string)$config['app']['description']) ?>">
+        <?php endif; ?>
+    <?php endif; ?>
+
+    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($brandName) ?>" href="/feed.xml">
+
+    <?php $siteFavicon = $config['app']['favicon'] ?? ''; ?>
+    <?php if (!empty($siteFavicon)): ?>
+        <link rel="icon" href="<?= Security::e((string)$siteFavicon) ?>">
+        <link rel="apple-touch-icon" href="<?= Security::e((string)$siteFavicon) ?>">
+    <?php else: ?>
+        <link rel="icon" href="/favicon.ico">
+    <?php endif; ?>
+
+    <?= Seo::renderMetaTags($post ?? null, $config) ?>
+    <?= Seo::renderJsonLd($post ?? null, $config) ?>
+
+    <?php if (!empty($post['featured_image'])):
+        $heroPreloadImg = (string)$post['featured_image'];
+        $hasHeroAvif = ImageProcessor::hasAvifVariant($heroPreloadImg, $post['featured_media_id'] ?? null);
+        $heroPreloadUrl = $hasHeroAvif ? ImageProcessor::toAvifUrl($heroPreloadImg) : ImageProcessor::toWebpUrl($heroPreloadImg);
+        $heroPreloadType = $hasHeroAvif ? 'image/avif' : 'image/webp';
+    ?>
+        <link rel="preload" as="image" href="<?= Security::e($heroPreloadUrl) ?>" type="<?= $heroPreloadType ?>" fetchpriority="high">
+    <?php endif; ?>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
+
+    <link rel="stylesheet" href="<?= Security::e(ThemeManager::asset('css/main.min.css')) ?>">
+    <link rel="stylesheet" href="<?= Security::e(ThemeManager::asset('css/custom.css')) ?>">
+
+    <?php if (!empty($extraHeadHtml)): ?>
+        <?= $extraHeadHtml ?>
+    <?php endif; ?>
+
+    <script src="/assets/js/app.js" defer></script>
+    <script src="<?= Security::e(ThemeManager::asset('js/suainternet.js')) ?>" defer></script>
+    <?php Hook::doAction('frontend_head'); ?>
+</head>
+<body class="overflow-x-hidden bg-[#0a0a0a] text-white antialiased">
+<?php if (!empty($isPreview)): ?>
+    <div class="preview-banner" style="background: #f59e0b; color: #78350f; padding: 0.75rem 1.5rem; position: sticky; top: 0; z-index: 9999; display: flex; justify-content: space-between; align-items: center; font-family: system-ui, sans-serif; font-size: 0.9rem; font-weight: 600; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+        <div>
+            ⚠️ MODO DE PRÉVIA PRIVADA (Status: <strong><?= strtoupper(Security::e((string)($post['status'] ?? 'DRAFT'))) ?></strong><?= !empty($post['revision_id']) ? ' &bull; Revisão #' . (int)$post['revision_id'] : '' ?>)
+            &bull; Este conteúdo não é público nem cacheável.
+        </div>
+        <div>
+            <a href="/admin/editor.php?id=<?= (int)($post['id'] ?? 0) ?>" style="background: #78350f; color: white; padding: 0.4rem 0.8rem; border-radius: 6px; text-decoration: none; font-size: 0.85rem; margin-left: 0.5rem;">&larr; Voltar ao Editor</a>
+        </div>
+    </div>
+<?php endif; ?>
+
+    <header id="main-header" class="sticky top-0 z-50 w-full transition-all duration-300 border-b bg-transparent border-transparent py-5">
+        <div class="max-w-7xl mx-auto px-6 flex items-center justify-between">
+            <a href="/" class="flex items-center gap-3 group">
+                <?php if ($brandLogo !== ''): ?>
+                    <img src="<?= Security::e($brandLogo) ?>" alt="<?= Security::e($brandName) ?>" class="h-10 w-auto object-contain">
+                <?php else: ?>
+                    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-white transition-transform group-hover:scale-110">
+                        <span class="material-symbols-outlined text-2xl">adjust</span>
+                    </div>
+                <?php endif; ?>
+                <span class="text-xl font-bold tracking-tight"><span class="text-primary"><?= Security::e($brandName) ?></span></span>
+            </a>
+
+            <nav class="hidden md:flex items-center gap-8" aria-label="Navegação Principal">
+                <?php foreach ($links as $name => $data):
+                    $url = $data['url'];
+                    $hasSubmenu = isset($data['submenu']);
+                    $hasBadge = !empty($data['badge']);
+                    $isActive = $isNavItemActive($name, $url);
+                    $activeClass = $isActive ? 'text-primary font-bold' : 'text-slate-300';
+                ?>
+                    <div class="relative group py-2">
+                        <a href="<?= Security::e($url) ?>" class="text-sm font-medium transition-colors hover:text-primary flex items-center gap-1.5 <?= $activeClass ?>">
+                            <span><?= Security::e($name) ?></span>
+                            <?php if ($hasBadge): ?>
+                                <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-red-600 text-white leading-none">
+                                    <?= Security::e($data['badge']) ?>
+                                </span>
+                            <?php endif; ?>
+                            <?php if ($hasSubmenu): ?>
+                                <span class="material-symbols-outlined text-xs transition-transform group-hover:rotate-180">expand_more</span>
+                            <?php endif; ?>
+                        </a>
+
+                        <?php if ($hasSubmenu): ?>
+                            <div class="absolute top-full left-0 pt-2 w-64 opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto transition-all duration-300 z-[60]">
+                                <div class="glass-card rounded-xl border border-white/10 p-2 shadow-2xl flex flex-col gap-1">
+                                    <?php foreach ($data['submenu'] as $subName => $subItem):
+                                        $subUrl = is_array($subItem) ? $subItem['url'] : $subItem;
+                                        $subBadge = is_array($subItem) ? $subItem['badge'] : null;
+                                    ?>
+                                        <a href="<?= Security::e($subUrl) ?>" class="text-sm text-slate-300 hover:text-primary hover:bg-white/5 px-4 py-2.5 rounded-lg transition-all flex items-center justify-between group/sub">
+                                            <span class="flex items-center gap-2">
+                                                <span><?= Security::e($subName) ?></span>
+                                                <?php if ($subBadge): ?>
+                                                    <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white leading-none">
+                                                        <?= Security::e($subBadge) ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </span>
+                                            <span class="material-symbols-outlined text-xs opacity-0 group-hover/sub:opacity-100 transition-opacity">arrow_forward</span>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </nav>
+
+            <div class="flex items-center gap-4">
+                <?php if ($headerCtaText !== ''): ?>
+                    <a href="<?= Security::e($headerCtaLink) ?>" class="hidden md:block bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 rounded-lg text-sm font-bold transition-all transform hover:scale-[1.05] shadow-lg shadow-red-600/20">
+                        <?= Security::e($headerCtaText) ?>
+                    </a>
+                <?php endif; ?>
+                <button type="button" id="mobile-menu-toggle" class="md:hidden flex items-center justify-center text-white focus:outline-none" aria-label="Abrir menu">
+                    <span class="material-symbols-outlined text-3xl">menu</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div id="mobile-menu-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[90] hidden md:hidden transition-opacity opacity-0 duration-300"></div>
+    <div id="mobile-menu" class="fixed top-0 right-0 h-screen h-[100dvh] w-[85%] max-w-sm bg-surface backdrop-blur-xl border-l border-border z-[100] transform translate-x-full invisible pointer-events-none transition-all duration-300 md:hidden flex flex-col py-6 px-6 shadow-2xl">
+        <div class="flex justify-between items-center mb-10">
+            <span class="text-xl font-bold tracking-tight"><span class="text-primary">Menu</span></span>
+            <button type="button" id="mobile-menu-close" class="text-white focus:outline-none flex items-center justify-center p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors" aria-label="Fechar menu">
+                <span class="material-symbols-outlined text-2xl">close</span>
+            </button>
+        </div>
+        <nav class="flex flex-col gap-4 flex-grow overflow-y-auto" aria-label="Menu Mobile">
+            <?php foreach ($links as $name => $data):
+                $url = $data['url'];
+                $hasSubmenu = isset($data['submenu']);
+                $isActive = $isNavItemActive($name, $url);
+                $activeClass = $isActive ? 'text-primary font-bold border-l-2 border-primary pl-3' : 'text-slate-300 font-medium pl-3 border-l-2 border-transparent';
+            ?>
+                <div class="flex flex-col gap-2">
+                    <a href="<?= Security::e($url) ?>" class="text-xl transition-all hover:text-primary hover:pl-4 flex items-center gap-2 <?= $activeClass ?>">
+                        <span><?= Security::e($name) ?></span>
+                        <?php if (!empty($data['badge'])): ?>
+                            <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-red-600 text-white">
+                                <?= Security::e($data['badge']) ?>
+                            </span>
+                        <?php endif; ?>
+                    </a>
+                    <?php if ($hasSubmenu): ?>
+                        <div class="flex flex-col gap-3 pl-6 mt-1 border-l border-white/10">
+                            <?php foreach ($data['submenu'] as $subName => $subItem):
+                                $subUrl = is_array($subItem) ? $subItem['url'] : $subItem;
+                                $subBadge = is_array($subItem) ? $subItem['badge'] : null;
+                            ?>
+                                <a href="<?= Security::e($subUrl) ?>" class="text-lg text-slate-400 hover:text-primary transition-colors flex items-center justify-between">
+                                    <span><?= Security::e($subName) ?></span>
+                                    <?php if ($subBadge): ?>
+                                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-600 text-white leading-none">
+                                            <?= Security::e($subBadge) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </nav>
+        <?php if ($headerCtaText !== ''): ?>
+            <div class="mt-8 pt-6 border-t border-border">
+                <a href="<?= Security::e($headerCtaLink) ?>" class="flex justify-center bg-red-600 hover:bg-red-700 text-white px-6 py-4 rounded-lg text-base font-bold transition-all transform shadow-lg shadow-red-600/20 w-full text-center">
+                    <?= Security::e($headerCtaText) ?>
+                </a>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <main class="flex-grow flex flex-col min-h-screen">

@@ -1,0 +1,190 @@
+{
+  "id": "suainternet",
+  "name": "SuaInternet.COM",
+  "description": "Tema corporativo Dark Mode de alta performance baseado no template SuaInternet.COM, com páginas de serviços, portfólio, ferramentas WebGPU/WASM, tracker GPS e blog.",
+  "version": "1.0.0",
+  "author": "SuaInternet.COM / LightPress",
+  "type": "corporate",
+  "options": {
+    "brand_name": {
+      "type": "text",
+      "label": "Nome da Marca (Cabeçalho e Rodapé)",
+      "default": "SuaInternet.COM",
+      "description": "Nome exibido ao lado do ícone/logo no topo e rodapé."
+    },
+    "brand_logo": {
+      "type": "image",
+      "label": "Logo da Empresa (Opcional)",
+      "default": "",
+      "description": "Imagem de logotipo exibida no cabeçalho. Se vazio, exibe o emblema padrão."
+    },
+    "header_cta_text": {
+      "type": "text",
+      "label": "Texto do Botão CTA (Cabeçalho)",
+      "default": "Agendar Consultoria",
+      "description": "Texto do botão vermelho em destaque no topo."
+    },
+    "header_cta_link": {
+      "type": "url",
+      "label": "Link do Botão CTA (Cabeçalho)",
+      "default": "/contato/",
+      "description": "Destino do botão em destaque no cabeçalho."
+    },
+    "hero_badge": {
+      "type": "text",
+      "label": "Badge Superior do Hero (Home)",
+      "default": "Próxima Geração de Tech",
+      "description": "Etiqueta animada exibida acima do título principal da Home."
+    },
+    "hero_title": {
+      "type": "text",
+      "label": "Título Principal do Hero (Home)",
+      "default": "Transformamos empresas em máquinas digitais de alta performance",
+      "description": "Título de impacto exibido no topo da página inicial."
+    },
+    "hero_subtitle": {
+      "type": "textarea",
+      "label": "Subtítulo do Hero (Home)",
+      "default": "Especialistas em desenvolvimento de sites de alta performance, análise de dados preditiva e consultoria estratégica em Inteligência Artificial para empresas que buscam o topo.",
+      "description": "Texto descritivo abaixo do título principal da Home."
+    },
+    "hero_image": {
+      "type": "image",
+      "label": "Imagem de Fundo do Card do Hero",
+      "default": "/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg",
+      "description": "Imagem decorativa exibida no card visual à direita na Home."
+    },
+    "hero_primary_cta_text": {
+      "type": "text",
+      "label": "Botão Primário do Hero (Texto)",
+      "default": "Ver Nossos Serviços",
+      "description": "Texto do botão vermelho principal do Hero."
+    },
+    "hero_primary_cta_link": {
+      "type": "url",
+      "label": "Botão Primário do Hero (Link)",
+      "default": "/servicos/",
+      "description": "Destino do botão primário do Hero."
+    },
+    "hero_secondary_cta_text": {
+      "type": "text",
+      "label": "Botão Secundário do Hero (Texto)",
+      "default": "Agendar Consultoria",
+      "description": "Texto do botão secundário com borda no Hero."
+    },
+    "hero_secondary_cta_link": {
+      "type": "url",
+      "label": "Botão Secundário do Hero (Link)",
+      "default": "/contato/",
+      "description": "Destino do botão secundário do Hero."
+    },
+    "hero_stat_1_num": {
+      "type": "text",
+      "label": "Métrica 1 do Hero (Valor)",
+      "default": "50+",
+      "description": "Primeiro número de destaque no Hero."
+    },
+    "hero_stat_1_label": {
+      "type": "text",
+      "label": "Métrica 1 do Hero (Rótulo)",
+      "default": "Projetos",
+      "description": "Rótulo da primeira métrica."
+    },
+    "hero_stat_2_num": {
+      "type": "text",
+      "label": "Métrica 2 do Hero (Valor)",
+      "default": "100%",
+      "description": "Segundo número de destaque no Hero."
+    },
+    "hero_stat_2_label": {
+      "type": "text",
+      "label": "Métrica 2 do Hero (Rótulo)",
+      "default": "Satisfação",
+      "description": "Rótulo da segunda métrica."
+    },
+    "hero_stat_3_num": {
+      "type": "text",
+      "label": "Métrica 3 do Hero (Valor)",
+      "default": "24/7",
+      "description": "Terceiro número de destaque no Hero."
+    },
+    "hero_stat_3_label": {
+      "type": "text",
+      "label": "Métrica 3 do Hero (Rótulo)",
+      "default": "Suporte",
+      "description": "Rótulo da terceira métrica."
+    },
+    "home_cta_title": {
+      "type": "text",
+      "label": "Título da Faixa CTA Final (Home)",
+      "default": "Pronto para acelerar seu crescimento digital?",
+      "description": "Título do banner vermelho no final da Home."
+    },
+    "home_cta_subtitle": {
+      "type": "textarea",
+      "label": "Subtítulo da Faixa CTA Final (Home)",
+      "default": "Junte-se a mais de 50 empresas que já transformaram seus negócios com a SuaInternet.COM.",
+      "description": "Texto descritivo do banner vermelho no final da Home."
+    },
+    "contact_city": {
+      "type": "text",
+      "label": "Cidade / Escritório",
+      "default": "Simolândia - GO",
+      "description": "Localização exibida na página de Contato."
+    },
+    "contact_email": {
+      "type": "text",
+      "label": "E-mail Comercial",
+      "default": "contato@suainternet.com",
+      "description": "E-mail exibido no rodapé e na página de Contato."
+    },
+    "contact_phone": {
+      "type": "text",
+      "label": "Telefone / WhatsApp",
+      "default": "+55 (62) 99682-3791",
+      "description": "Telefone exibido na página de Contato."
+    },
+    "social_youtube_url": {
+      "type": "url",
+      "label": "Link do YouTube",
+      "default": "https://www.youtube.com/@carloseduardoaraujo",
+      "description": "URL do canal oficial no YouTube exibida no rodapé."
+    },
+    "social_techlab_url": {
+      "type": "url",
+      "label": "Link do Sua Tech Lab",
+      "default": "https://chat.suatechlab.com.br/?invite=inv_1jsndp",
+      "description": "URL da comunidade Sua Tech Lab exibida no rodapé."
+    },
+    "footer_description": {
+      "type": "textarea",
+      "label": "Descrição Institucional (Rodapé)",
+      "default": "Agência líder em soluções de Inteligência Artificial e desenvolvimento web de alta performance. Transformando o futuro digital hoje.",
+      "description": "Texto institucional exibido abaixo da marca no rodapé."
+    },
+    "footer_copyright": {
+      "type": "text",
+      "label": "Texto de Copyright (Rodapé)",
+      "default": "© 2026 SuaInternet.COM. Todos os direitos reservados. Elevando o padrão da tecnologia digital.",
+      "description": "Linha de direitos autorais na base do rodapé."
+    },
+    "author_box_name": {
+      "type": "text",
+      "label": "Nome do Autor Destaque (Artigos)",
+      "default": "Carlos Araújo",
+      "description": "Nome exibido no box de autor ao final dos artigos do blog."
+    },
+    "author_box_avatar": {
+      "type": "image",
+      "label": "Foto do Autor Destaque (Artigos)",
+      "default": "/uploads/2026/04/carlos-araujo-perfil.webp",
+      "description": "Imagem do avatar do autor exibida no box de autor dos artigos."
+    },
+    "author_box_bio": {
+      "type": "textarea",
+      "label": "Biografia do Autor Destaque (Artigos)",
+      "default": "Especialista em tecnologia e fundador da SuaInternet.COM. Com sólida experiência em desenvolvimento de software e inteligência artificial, dedica-se a criar soluções de alta performance e sites otimizados que conectam marcas a resultados. Entusiasta de sistemas Linux e automação, partilha aqui análises técnicas e tendências do ecossistema digital.",
+      "description": "Texto biográfico exibido no box de autor dos artigos."
+    }
+  }
+}

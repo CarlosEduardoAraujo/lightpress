@@ -1,0 +1,228 @@
+/**
+ * SuaInternet.COM - Script Principal do Tema (100% compatível com CSP estrita)
+ */
+(function () {
+    'use strict';
+
+    // 1. Efeito de scroll no cabeçalho
+    var header = document.getElementById('main-header');
+    if (header) {
+        window.addEventListener('scroll', function () {
+            if (window.scrollY > 20) {
+                header.classList.remove('bg-transparent', 'border-transparent', 'py-5');
+                header.classList.add('bg-background/80', 'backdrop-blur-md', 'border-white/5', 'py-3');
+            } else {
+                header.classList.add('bg-transparent', 'border-transparent', 'py-5');
+                header.classList.remove('bg-background/80', 'backdrop-blur-md', 'border-white/5', 'py-3');
+            }
+        }, { passive: true });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // 2. Menu Mobile
+        var mobileMenuToggle = document.getElementById('mobile-menu-toggle');
+        var mobileMenuClose = document.getElementById('mobile-menu-close');
+        var mobileMenu = document.getElementById('mobile-menu');
+        var mobileMenuOverlay = document.getElementById('mobile-menu-overlay');
+
+        function openMobileMenu() {
+            if (!mobileMenu || !mobileMenuOverlay) return;
+            mobileMenuOverlay.classList.remove('hidden');
+            mobileMenu.classList.remove('invisible', 'pointer-events-none');
+            setTimeout(function () {
+                mobileMenuOverlay.classList.remove('opacity-0');
+                mobileMenu.classList.remove('translate-x-full');
+            }, 10);
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeMobileMenu() {
+            if (!mobileMenu || !mobileMenuOverlay) return;
+            mobileMenu.classList.add('translate-x-full');
+            mobileMenuOverlay.classList.add('opacity-0');
+            setTimeout(function () {
+                mobileMenuOverlay.classList.add('hidden');
+                mobileMenu.classList.add('invisible', 'pointer-events-none');
+            }, 300);
+            document.body.style.overflow = '';
+        }
+
+        if (mobileMenuToggle && mobileMenuClose && mobileMenuOverlay && mobileMenu) {
+            mobileMenuToggle.addEventListener('click', openMobileMenu);
+            mobileMenuClose.addEventListener('click', closeMobileMenu);
+            mobileMenuOverlay.addEventListener('click', closeMobileMenu);
+        }
+
+        // 3. Copiar Link de Compartilhamento (post.php)
+        var copyButtons = document.querySelectorAll('.js-copy-share');
+        function copyTextFallback(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(text);
+            }
+            return new Promise(function (resolve, reject) {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'absolute';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                var ok = false;
+                try {
+                    ok = document.execCommand('copy');
+                } catch (e) {
+                    ok = false;
+                }
+                document.body.removeChild(ta);
+                if (ok) resolve();
+                else reject(new Error('Clipboard copy failed'));
+            });
+        }
+
+        copyButtons.forEach(function (button) {
+            var icon = button.querySelector('.material-symbols-outlined');
+            button.addEventListener('click', function () {
+                var url = button.getAttribute('data-copy-url');
+                if (!url || !icon) return;
+                copyTextFallback(url).then(function () {
+                    var successLabel = button.getAttribute('data-success-label') || 'Copiado';
+                    var defaultLabel = button.getAttribute('data-default-label') || 'Copiar link';
+                    var successIcon = button.getAttribute('data-success-icon') || 'check';
+                    var defaultIcon = button.getAttribute('data-default-icon') || 'link';
+
+                    button.setAttribute('aria-label', successLabel);
+                    button.classList.remove('bg-white/10');
+                    button.classList.add('bg-primary');
+                    icon.textContent = successIcon;
+
+                    window.setTimeout(function () {
+                        button.setAttribute('aria-label', defaultLabel);
+                        button.classList.remove('bg-primary');
+                        button.classList.add('bg-white/10');
+                        icon.textContent = defaultIcon;
+                    }, 2000);
+                }).catch(function () {});
+            });
+        });
+
+        // 4. Formulários de Newsletter ([data-newsletter-form])
+        document.querySelectorAll('[data-newsletter-form]').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var msgEl = form.querySelector('.js-newsletter-msg');
+                var submitBtn = form.querySelector('button[type="submit"]');
+                var emailInput = form.querySelector('input[name="email"]');
+                var hpInput = form.querySelector('input[name="website"]');
+
+                if (!emailInput) return;
+
+                if (submitBtn) submitBtn.disabled = true;
+                if (msgEl) {
+                    msgEl.className = 'js-newsletter-msg text-xs text-slate-300 mt-2 block';
+                    msgEl.textContent = 'Enviando...';
+                }
+
+                fetch('/api/leads/newsletter', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        email: emailInput.value,
+                        origem: form.getAttribute('data-origin') || 'site',
+                        website: hpInput ? hpInput.value : ''
+                    })
+                })
+                .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                .then(function (res) {
+                    if (submitBtn) submitBtn.disabled = false;
+                    if (!msgEl) return;
+                    if (res.ok && res.data && res.data.ok) {
+                        msgEl.className = 'js-newsletter-msg text-xs text-emerald-400 mt-2 block';
+                        msgEl.textContent = res.data.message || 'Inscrição confirmada!';
+                        form.reset();
+                    } else {
+                        msgEl.className = 'js-newsletter-msg text-xs text-red-400 mt-2 block';
+                        msgEl.textContent = (res.data && res.data.error) ? res.data.error : 'Não foi possível concluir sua inscrição.';
+                    }
+                })
+                .catch(function () {
+                    if (submitBtn) submitBtn.disabled = false;
+                    if (msgEl) {
+                        msgEl.className = 'js-newsletter-msg text-xs text-red-400 mt-2 block';
+                        msgEl.textContent = 'Erro de conexão. Tente novamente.';
+                    }
+                });
+            });
+        });
+
+        // 5. Formulários de Contato e Diagnóstico ([data-contact-form])
+        document.querySelectorAll('[data-contact-form]').forEach(function (form) {
+            var loadTimestamp = Math.floor(Date.now() / 1000);
+            var loadField = form.querySelector('input[name="form_load_time"]');
+            if (loadField) {
+                loadField.value = String(loadTimestamp);
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var feedbackEl = form.querySelector('.js-contact-feedback');
+                var submitBtn = form.querySelector('button[type="submit"]');
+                var originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                }
+                if (feedbackEl) {
+                    feedbackEl.className = 'si-form-feedback';
+                    feedbackEl.textContent = '';
+                }
+
+                var formData = new FormData(form);
+                if (!formData.get('form_load_time')) {
+                    formData.set('form_load_time', String(loadTimestamp));
+                }
+
+                fetch('/api/leads/contact', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json'
+                    },
+                    body: formData
+                })
+                .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                .then(function (res) {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        if (originalBtnHtml) submitBtn.innerHTML = originalBtnHtml;
+                    }
+                    if (res.ok && res.data && res.data.ok) {
+                        if (feedbackEl) {
+                            feedbackEl.className = 'si-form-feedback is-success';
+                            feedbackEl.textContent = res.data.message || 'Solicitação enviada com sucesso!';
+                        }
+                        form.reset();
+                        loadTimestamp = Math.floor(Date.now() / 1000);
+                        if (loadField) loadField.value = String(loadTimestamp);
+                    } else {
+                        if (feedbackEl) {
+                            feedbackEl.className = 'si-form-feedback is-error';
+                            feedbackEl.textContent = (res.data && res.data.error) ? res.data.error : 'Não foi possível enviar sua solicitação.';
+                        }
+                    }
+                })
+                .catch(function () {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        if (originalBtnHtml) submitBtn.innerHTML = originalBtnHtml;
+                    }
+                    if (feedbackEl) {
+                        feedbackEl.className = 'si-form-feedback is-error';
+                        feedbackEl.textContent = 'Erro de comunicação com o servidor. Tente novamente.';
+                    }
+                });
+            });
+        });
+    });
+})();

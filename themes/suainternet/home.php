@@ -1,0 +1,227 @@
+<?php
+declare(strict_types=1);
+
+use LightPress\Core\BlockCompiler;
+use LightPress\Core\Security;
+use LightPress\Core\ThemeManager;
+
+require __DIR__ . '/header.php';
+
+$heroBadge = (string)ThemeManager::option('hero_badge', 'Próxima Geração de Tech');
+$heroTitle = (string)ThemeManager::option('hero_title', 'Transformamos empresas em máquinas digitais de alta performance');
+$heroSubtitle = (string)ThemeManager::option('hero_subtitle', 'Especialistas em desenvolvimento de sites de alta performance, análise de dados preditiva e consultoria estratégica em Inteligência Artificial para empresas que buscam o topo.');
+$heroImage = BlockCompiler::sanitizeImageUrl((string)ThemeManager::option('hero_image', '/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg')) ?: '/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg';
+$heroPrimaryText = (string)ThemeManager::option('hero_primary_cta_text', 'Ver Nossos Serviços');
+$heroPrimaryLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('hero_primary_cta_link', '/servicos/')) ?: '/servicos/';
+$heroSecondaryText = (string)ThemeManager::option('hero_secondary_cta_text', 'Agendar Consultoria');
+$heroSecondaryLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('hero_secondary_cta_link', '/contato/')) ?: '/contato/';
+
+$stat1Num = (string)ThemeManager::option('hero_stat_1_num', '50+');
+$stat1Label = (string)ThemeManager::option('hero_stat_1_label', 'Projetos');
+$stat2Num = (string)ThemeManager::option('hero_stat_2_num', '100%');
+$stat2Label = (string)ThemeManager::option('hero_stat_2_label', 'Satisfação');
+$stat3Num = (string)ThemeManager::option('hero_stat_3_num', '24/7');
+$stat3Label = (string)ThemeManager::option('hero_stat_3_label', 'Suporte');
+
+$homeCtaTitle = (string)ThemeManager::option('home_cta_title', 'Pronto para acelerar seu crescimento digital?');
+$homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais de 50 empresas que já transformaram seus negócios com a SuaInternet.COM.');
+?>
+
+<div class="relative">
+    <div class="absolute top-0 left-0 w-full h-screen overflow-hidden -z-10 pointer-events-none">
+        <div class="absolute top-[-10%] right-[-5%] w-[40%] h-[40%] bg-primary/20 blur-[120px] rounded-full"></div>
+        <div class="absolute bottom-[20%] left-[-5%] w-[30%] h-[30%] bg-primary/10 blur-[100px] rounded-full"></div>
+    </div>
+
+    <section class="max-w-7xl mx-auto px-6 py-20 lg:py-32">
+        <div class="hero-grid grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+            <div class="flex flex-col gap-8">
+                <?php if ($heroBadge !== ''): ?>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-primary/10 border border-primary/30 px-4 py-1.5 w-fit">
+                        <span class="relative flex h-2 w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                        </span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-primary"><?= Security::e($heroBadge) ?></span>
+                    </div>
+                <?php endif; ?>
+
+                <div class="space-y-6">
+                    <h1 class="text-5xl md:text-6xl xl:text-7xl font-black leading-[1.1] tracking-tight">
+                        <?= Security::e($heroTitle) ?>
+                    </h1>
+                    <p class="max-w-[540px] text-lg text-muted leading-relaxed">
+                        <?= Security::e($heroSubtitle) ?>
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-4 pt-4">
+                    <?php if ($heroPrimaryText !== ''): ?>
+                        <a href="<?= Security::e($heroPrimaryLink) ?>" class="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-xl text-base font-bold transition-all shadow-lg shadow-red-600/30">
+                            <?= Security::e($heroPrimaryText) ?>
+                            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($heroSecondaryText !== ''): ?>
+                        <a href="<?= Security::e($heroSecondaryLink) ?>" class="flex items-center gap-2 border border-red-500/50 text-white hover:bg-red-600/10 px-8 py-4 rounded-xl text-base font-bold transition-all">
+                            <?= Security::e($heroSecondaryText) ?>
+                        </a>
+                    <?php endif; ?>
+                </div>
+
+                <div class="flex items-center gap-8 pt-10 border-t border-white/5">
+                    <div>
+                        <p class="text-3xl font-bold"><?= Security::e($stat1Num) ?></p>
+                        <p class="text-sm text-muted uppercase tracking-wider"><?= Security::e($stat1Label) ?></p>
+                    </div>
+                    <div class="w-px h-10 bg-white/10"></div>
+                    <div>
+                        <p class="text-3xl font-bold"><?= Security::e($stat2Num) ?></p>
+                        <p class="text-sm text-muted uppercase tracking-wider"><?= Security::e($stat2Label) ?></p>
+                    </div>
+                    <div class="w-px h-10 bg-white/10"></div>
+                    <div>
+                        <p class="text-3xl font-bold"><?= Security::e($stat3Num) ?></p>
+                        <p class="text-sm text-muted uppercase tracking-wider"><?= Security::e($stat3Label) ?></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative">
+                <div class="hero-card-box relative z-10 w-full aspect-square rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-br from-primary/10 to-red-900/20 backdrop-blur-sm border border-white/10 flex items-center justify-center">
+                    <div class="relative h-full w-full flex items-center justify-center">
+                        <img src="<?= Security::e($heroImage) ?>" alt="SuaInternet - Soluções em Alta Performance e IA" width="1024" height="576" fetchpriority="high" loading="eager" decoding="async" class="absolute inset-0 w-full h-full object-cover opacity-20">
+                        <div class="relative z-20 flex flex-col items-center">
+                            <div class="p-8 rounded-full bg-background/80 border border-primary/40 shadow-[0_0_50px_rgba(255,0,0,0.2)]">
+                                <span class="material-symbols-outlined text-8xl text-primary animate-pulse">neurology</span>
+                            </div>
+                        </div>
+
+                        <div class="absolute bottom-8 right-8 bg-black/60 backdrop-blur-xl border border-white/10 p-5 rounded-2xl hidden md:block">
+                            <div class="flex items-center gap-4">
+                                <div class="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+                                    <span class="material-symbols-outlined text-2xl">taunt</span>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] font-medium text-muted uppercase tracking-widest">Otimização</p>
+                                    <p class="text-xl font-bold">+42% de Otimização</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="absolute -top-10 -right-10 w-40 h-40 bg-primary/20 rounded-full blur-[60px] -z-10"></div>
+                    <div class="absolute -bottom-10 -left-10 w-40 h-40 bg-red-800/20 rounded-full blur-[60px] -z-10"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="max-w-7xl mx-auto px-6 py-12 lg:py-20">
+        <div class="glass-card rounded-[2.5rem] p-8 sm:p-12 lg:p-16 border border-white/10 relative overflow-hidden group hover:border-emerald-500/30 transition-all duration-500 shadow-2xl">
+            <div class="absolute -top-24 -right-24 w-80 h-80 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none group-hover:bg-emerald-500/20 transition-all duration-700"></div>
+            <div class="absolute -bottom-24 -left-24 w-80 h-80 bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
+
+            <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                <div class="lg:col-span-7 flex flex-col gap-6">
+                    <div class="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-4 py-1.5 w-fit">
+                        <span class="relative flex h-2 w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                        </span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Serviço em Destaque • Core Web Vitals</span>
+                    </div>
+
+                    <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-tight tracking-tight text-white">
+                        Seu site rápido no celular e <span class="bg-gradient-to-r from-emerald-400 to-green-500 bg-clip-text text-transparent">aprovado pelo Google</span>.
+                    </h2>
+
+                    <p class="text-muted text-base sm:text-lg leading-relaxed max-w-xl">
+                        Ganhe posições no SEO e pare de perder clientes em anúncios por páginas lentas. Eliminamos gargalos de carregamento, reduzimos o custo do tráfego pago e garantimos nota verde nos Core Web Vitals sem alterar seu design.
+                    </p>
+
+                    <div class="flex flex-wrap items-center gap-4 pt-2">
+                        <a href="/otimizacao-core-web-vitals/" class="flex items-center gap-2.5 bg-emerald-600 hover:bg-emerald-500 text-white px-8 py-4 rounded-xl text-base font-bold transition-all shadow-lg shadow-emerald-600/30 transform hover:scale-[1.02]">
+                            <span>Conhecer Otimização Core Web Vitals</span>
+                            <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
+                        </a>
+                        <a href="/otimizacao-core-web-vitals/#diagnostico" class="text-sm font-semibold text-slate-300 hover:text-white px-4 py-2 transition-colors flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-base text-emerald-400">speed</span>
+                            Solicitar Diagnóstico Rápido
+                        </a>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5">
+                    <div class="bg-black/60 rounded-3xl p-6 sm:p-8 border border-white/10 backdrop-blur-xl relative shadow-2xl">
+                        <div class="flex items-center justify-between pb-4 border-b border-white/10">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-red-500"></span>
+                                <span class="w-3 h-3 rounded-full bg-yellow-500"></span>
+                                <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                                <span class="text-xs font-mono text-muted ml-1">Google PageSpeed Insights</span>
+                            </div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Mobile 90+</span>
+                        </div>
+
+                        <div class="py-6 flex items-center justify-around gap-4 text-center">
+                            <div class="flex flex-col items-center">
+                                <div class="w-20 h-20 rounded-full border-4 border-emerald-500 flex flex-col items-center justify-center bg-emerald-500/10 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+                                    <span class="text-2xl font-black text-emerald-400">98</span>
+                                    <span class="text-[8px] font-bold text-muted uppercase">Score</span>
+                                </div>
+                                <span class="text-xs font-bold text-white mt-2">Aprovado</span>
+                            </div>
+
+                            <div class="space-y-2 text-left">
+                                <div class="flex items-center gap-2 text-xs">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    <span class="text-muted">LCP:</span>
+                                    <strong class="text-emerald-400 font-mono">0.9s</strong>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    <span class="text-muted">INP:</span>
+                                    <strong class="text-emerald-400 font-mono">38ms</strong>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    <span class="text-muted">CLS:</span>
+                                    <strong class="text-emerald-400 font-mono">0.00</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-white/5 text-center">
+                            <p class="text-xs text-muted">
+                                <strong class="text-white">Design 100% preservado</strong> e rastreamento de anúncios mantido intacto.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="max-w-7xl mx-auto px-6 py-20">
+        <div class="bg-red-600 rounded-[3rem] p-12 md:p-20 relative overflow-hidden text-center">
+            <div class="absolute top-0 right-0 w-80 h-80 bg-white/10 rounded-full -mr-32 -mt-32 blur-[80px]"></div>
+            <div class="absolute bottom-0 left-0 w-80 h-80 bg-black/20 rounded-full -ml-32 -mb-32 blur-[80px]"></div>
+
+            <div class="relative z-10 max-w-2xl mx-auto flex flex-col gap-6">
+                <h2 class="text-4xl md:text-5xl font-black leading-tight text-white"><?= Security::e($homeCtaTitle) ?></h2>
+                <p class="text-white text-lg font-medium"><?= Security::e($homeCtaSub) ?></p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center mt-4">
+                    <a href="/contato/" class="bg-black text-white px-8 py-4 rounded-xl font-bold hover:bg-neutral-900 transition-all transform hover:scale-105 shadow-xl">
+                        Iniciar um Projeto
+                    </a>
+                    <a href="/portfolio/" class="bg-transparent border-2 border-white text-white px-8 py-4 rounded-xl font-bold hover:bg-white/10 transition-all">
+                        Ver Portfolio
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<?php require __DIR__ . '/footer.php'; ?>
