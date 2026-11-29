@@ -366,11 +366,13 @@ lightpress/
 ├── plugins/                   # Plugins isolados fora da raiz pública
 │   ├── ai-copilot/            # Plugin oficial de IA para linkagem interna e visão computacional
 │   ├── api-publisher/         # Plugin oficial de ingestão REST API com Senhas de Aplicação
+│   ├── contatos-newsletter/   # Plugin reutilizável para captura de contatos e newsletter (tabelas contatos/newsletter)
 │   ├── redis-cache-pro/       # Plugin empresarial de cache persistente em memória RAM com PhpRedis
 │   └── webhook-sender/        # Plugin nativo para envio de webhooks em publicações
 ├── themes/                    # Temas isolados com templates, assets e manifesto theme.json
 │   ├── portal-noticias/       # Tema editorial esportivo/portal com suporte nativo ao SpeedRacing
-│   └── empresa/               # Tema corporativo/institucional com landing page e blog separado
+│   ├── empresa/               # Tema corporativo/institucional com landing page e blog separado
+│   └── suainternet/           # Tema corporativo Dark Mode com ferramentas WASM/IA, 17 subpáginas e tracker Android
 ├── storage/                   # Dados privados; acesso web proibido
 │   ├── staging/               # Originais temporários e conversões em andamento
 │   ├── migration/             # Backups de origem, checkpoints e relatórios
@@ -393,6 +395,7 @@ lightpress/
 │   ├── retry-cache-purge.php  # Retentativa de purgas persistidas
 │   ├── purge-cache.php        # Utilitário CLI para purga seletiva/total (Cloudflare e Nginx)
 │   ├── audit-cache.php        # Auditoria em runtime de OPcache, Redis Cache Pro e sonda HTTP FastCGI
+│   ├── test-suainternet.php   # Suíte automatizada do tema suainternet e do plugin contatos-newsletter
 │   └── cleanup.php            # Expiração de tokens, deduplicação e staging
 └── public/                    # Web Root (Nginx / Servidor Web)
     ├── index.php              # Ponto único de entrada (Front Controller)
@@ -1044,6 +1047,17 @@ O quarto módulo oficial do ecossistema LightPress viabiliza a ingestão contín
   - **Resolução Canônica da Raiz (ARCH-03):** Localizado a 3 níveis de profundidade (`public/api/v1/posts.php`), o arquivo resolve deterministicamente a raiz via `dirname(__DIR__, 3)`, garantindo o carregamento íntegro de `core/bootstrap.php` e dos componentes internos do plugin.
   - **Testabilidade E2E Determinística:** Cobertura de testes automatizados via subprocesso isolado CLI (`proc_open` em `plugins/api-publisher/tests/test-api-e2e.php`), validando isolamento (404), método não permitido (405) e exigência de autenticação Basic Auth (401).
 
+#### 8.13.5. Quinto Plugin Oficial: Contatos & Newsletter (`plugins/contatos-newsletter/`)
+
+Módulo reutilizável para captura de mensagens institucionais e inscrições em newsletter sem acoplar novas tabelas ou rotas no núcleo do CMS, compatível com qualquer tema do LightPress:
+
+* **Criação Idempotente de Tabelas (`src/LeadsService.php`):**
+  - Ao ativar o plugin (hook `activate`) ou sob demanda no primeiro uso, `LeadsService::ensureSchema()` cria automaticamente as tabelas `contatos` (`id`, `nome`, `email`, `telefone`, `assunto`, `mensagem`, `origem`, `respondida`, `anotacoes`, `ip_hash`, `created_at`) e `newsletter` (`id`, `email` único, `nome`, `origem`, `status`, `ip_hash`, `created_at`) com suporte dual a MySQL (`InnoDB`, `utf8mb4`) e SQLite.
+* **Rotas Públicas Desacopladas (`contatos-newsletter.php`):**
+  - Registra `POST /api/leads/contact` e `POST /api/leads/newsletter` via hook `register_routes`, aceitando tanto payloads `application/json` quanto formulários `application/x-www-form-urlencoded`, com validação de e-mail (`filter_var`), limites de tamanho e detecção automática de duplicidade na newsletter (`duplicate: true`).
+* **Gestão Administrativa e Exportação Segura (`settings.php`):**
+  - Painel em `/admin/plugin-settings.php?plugin=contatos-newsletter` protegido por RBAC e CSRF para filtragem, marcação de status (`respondida`), registro de `anotacoes` e exportação CSV com neutralização de células contra fórmulas maliciosas (`LeadsService::sanitizeCsvCell()`).
+
 ---
 
 ### 8.14. Prevenção Contra Redirecionamentos Abertos (Open Redirect / CWE-601)
@@ -1579,6 +1593,10 @@ Para possibilitar a total customização visual e a alternância instantânea en
   - **`empresa`:** Tema corporativo contemporâneo para empresas, consultorias e agências:
     - Landing page modular na raiz (`/`) com seções de Hero (headline, subtítulo e CTA duplo), Serviços em grid de 3 colunas, Métricas de impacto em 4 colunas, Bloco CTA com gradiente e Rodapé comercial com dados de contato e mapa.
     - Blog integrado na rota `/blog/` e folha de estilos limpa com suporte total a Dark Mode em `assets/css/style.css`.
+  - **`suainternet`:** Tema corporativo completo em Dark Mode construído sem alterar nenhum arquivo comum do core (`core/*`, `public/index.php`, `public/admin/*`, `bin/schema.sql`):
+    - **Roteamento Autônomo de Subpáginas:** `themes/suainternet/page.php` despacha dinamicamente `$page['slug']` para 17 templates especializados em `themes/suainternet/pages/page-{slug}.php` (`/jornadas/`, `/servicos/`, `/portfolio/`, `/ferramentas/`, `/contato/`, `/conversor-jpg-webp/`, `/upscaler-imagem/`, `/gerador-de-senhas-seguras/`, `/melhorador-de-prompts/`, `/otimizacao-core-web-vitals/`, `/tracker/` sem autenticação WordPress, estudos de caso e bots), com semeadura CLI idempotente via `php themes/suainternet/install-pages.php`.
+    - **CSP Estrita e Exceções Cirúrgicas:** Zero `<script>` ou `<style>` inline e zero event handlers inline; módulos JS externos residem em `themes/suainternet/assets/js/`. Apenas as rotas que utilizam WASM/Workers (`/conversor-jpg-webp/` e `/upscaler-imagem/` com `'wasm-unsafe-eval'` e `blob:`) ou Leaflet externo (`/tracker/`) sobrescrevem pontualmente o cabeçalho `Content-Security-Policy` via `header(..., true)`, mantendo a CSP global restritiva no restante do site.
+    - **Mídias e Customizador:** Caminhos de upload normalizados de `/wp-content/uploads/...` para `/uploads/...` e opções configuráveis em `themes/suainternet/theme.json` para marca, logotipo, Header CTA, textos/métricas/imagem da Hero, cidade/e-mail/telefone, links do YouTube e Sua Tech Lab, rodapé e Author Box.
 
 * **Interface Administrativa (`public/admin/themes.php`):**
   - Nova aba **"Temas"** no menu unificado da administração (`core/AdminNav.php`) restrita a administradores.
@@ -1937,6 +1955,7 @@ Anexos passam pelo mesmo `ImageProcessor` dos uploads, com deduplicação pelo i
   - [x] **Suíte de Regressão Dedicada (`bin/test-audit-sec-perf.php`):** Nova suíte cobrindo `SEC-01`, `SEC-03` e `SEC-05` (8/8 aprovados) e validação integral das suítes existentes (`bin/test.php` 311/311, `test-sec02`, `test-revision-safety`, `test-perf06`, `test-perf03`, `test-query-indexes` e `diagnose.php`).
   - [x] **Blindagem de Datas em Prévias e Artigos (`templates/post.php`, `themes/portal-noticias/post.php`):** Adicionado fallback seguro (`strtotime(...) ?: time()`) no tratamento de exceções de `$formatPtFullDate` e nas matérias relacionadas, além de sanitização com *null-coalescing* no atributo `<time datetime="...">` para evitar `TypeError` em PHP 8.4+ ao renderizar prévias de rascunhos sem `published_at`.
   - [x] **Preservação de Quebras de Linha ao Colar no Editor Mobile (`public/admin/editor.php`):** Conversão de quebras simples (`\n`) de texto puro e HTML com `white-space: pre*` / `<br>` na raiz em parágrafos `<p>...</p>`, inserção resiliente via `insertHtmlAtCursor()` com fallback DOM para Chrome/Firefox no celular e normalização no `handleFormSubmit()` antes da sanitização no `BlockCompiler`.
+  - [x] **Tema Corporativo `suainternet` e Plugin `contatos-newsletter` (`themes/suainternet/`, `plugins/contatos-newsletter/`, `bin/test-suainternet.php`):** Novo tema corporativo Dark Mode com 17 subpáginas customizadas roteadas de forma autônoma por `themes/suainternet/page.php`, semeador `install-pages.php`, ferramentas client-side WASM/ONNX com CSP pontual, tracker Android sem dependência WP, normalização de `/uploads/...`, plugin reutilizável para captura nas tabelas `contatos` e `newsletter` via `/api/leads/*` e suíte `bin/test-suainternet.php` (69/69 asserções aprovadas).
 
 ---
 

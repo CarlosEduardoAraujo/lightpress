@@ -7,6 +7,25 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Tema Corporativo `suainternet` e Plugin `contatos-newsletter` — 2026-11-29
+
+#### Adicionado
+- **Tema corporativo `themes/suainternet/` (`type: "corporate"`):** Novo tema escuro institucional baseado no layout WordPress de referência, construído de forma 100% independente sem qualquer alteração nos arquivos comuns do core (`core/*`, `public/index.php`, `public/admin/*`, `bin/schema.sql`):
+  - Manifesto `themes/suainternet/theme.json` com suporte a Dark Mode e opções editáveis via customizador visual (nome da marca, logotipo, Header CTA, textos/métricas/imagem da Hero, cidade, e-mail, telefone, links YouTube e Sua Tech Lab, descrição/copyright do rodapé e perfil do Author Box).
+  - Templates base completos (`header.php`, `footer.php`, `home.php`, `blog.php`, `post.php`, `page.php`, `category.php`, `tag.php`, `search.php`, `404.php`, `500.php`) e roteamento autônomo em `page.php` mapeando `$page['slug']` para `pages/page-{slug}.php`.
+  - 17 templates especializados em `themes/suainternet/pages/`: `page-jornadas.php` (slug `/jornadas/`), `page-servicos.php`, `page-portfolio.php`, `page-ferramentas.php` (com link para o Upscaler), `page-contato.php`, `page-conversor-jpg-webp.php`, `page-upscaler-imagem.php`, `page-gerador-de-senhas-seguras.php`, `page-melhorador-de-prompts.php`, `page-otimizacao-core-web-vitals.php`, `page-criacao-de-sites-para-advogados.php`, `page-criacao-de-sites-para-medicos.php`, `page-modernizacao-de-legado-com-ia.php`, `page-nossa-jornada-full-throttle-esports.php`, `page-bot-monitoramento.php`, `page-sua-tech-lab-chat.php` e `page-tracker.php` (monitoramento de dispositivo Android sem dependência de autenticação WordPress).
+  - Script CLI idempotente `themes/suainternet/install-pages.php` para cadastrar automaticamente as 17 páginas customizadas na tabela `pages`.
+  - Assets estáticos organizados em `themes/suainternet/assets/` (e espelhados em `public/assets/themes/suainternet/`): CSS consolidado (`assets/css/custom.css` sem estilos inline), modelos ONNX/WASM e Web Workers (`conversor-*`, `upscaler-*`) apontando para `/assets/themes/suainternet/`, além de módulos JS externos (`suainternet.js`, `tools-passwords.js`, `tools-prompts.js`, `tools-cwv.js`, `tools-jornadas.js`, `tools-conversor-init.js`, `tools-upscaler-init.js`, `tracker.js`) em conformidade integral com a CSP estrita do LightPress.
+  - Sobrescrita pontual de `Content-Security-Policy` via `header(..., true)` exclusivamente nas páginas `/conversor-jpg-webp/`, `/upscaler-imagem/` (`'wasm-unsafe-eval'` e `blob:`) e `/tracker/` (CDN Leaflet e telemetria), preservando a CSP restritiva no restante do site.
+- **Plugin genérico `plugins/contatos-newsletter/` (`Contatos & Newsletter`):** Plugin reutilizável em qualquer tema/site do LightPress:
+  - Criação idempotente das tabelas `contatos` e `newsletter` (MySQL `InnoDB` e SQLite) via `LightPress\Plugin\ContatosNewsletter\LeadsService::ensureSchema()` acionado na ativação e sob demanda.
+  - Rotas públicas `POST /api/leads/contact` e `POST /api/leads/newsletter` registradas pelo hook `register_routes` (suporte a `application/json` e `application/x-www-form-urlencoded`), com validação de e-mail/campos obrigatórios e persistência segura com `PDO`.
+  - Painel administrativo em `plugins/contatos-newsletter/settings.php` (`/admin/plugin-settings.php?plugin=contatos-newsletter`) para triagem de contatos (status `respondida` e `anotacoes`), listagem de inscritos na newsletter e exportação CSV protegida contra CSV Formula Injection (`sanitizeCsvCell()`).
+- **Suíte de testes dedicada `bin/test-suainternet.php`:** Cobertura completa validando manifestos, ativação e assets do tema `suainternet`, isolamento zero-core, ausência de inline scripts/styles e URLs `/wp-content/`, conformidade de CSP por rota e ciclo completo do plugin `contatos-newsletter` (69/69 asserções aprovadas).
+
+#### Alterado
+- `.gitignore`: Ignora o diretório local de referência `themes/suainternet-MODELO/*`.
+
 ### Auditoria e Otimização de Cache (OPcache e Redis Cache Pro) — 2026-11-26
 
 - **Eliminação de Consulta SQL Duplicada no Bootstrap (`core/Settings.php`, `core/PluginManager.php`, `plugins/redis-cache-pro/src/RedisClient.php`):**
