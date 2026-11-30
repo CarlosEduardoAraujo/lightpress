@@ -296,20 +296,8 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
 
     <!-- RIGHT: RACE WEEKEND & OPINION SIDEBAR (4 COLS) -->
     <aside class="lg:col-span-4 flex flex-col gap-space-lg">
-        <!-- Banner Parceiro Oficial (Substitui Próximas Etapas) -->
-        <div class="rounded-xl overflow-hidden border border-subtle-border dark:border-[#2a303c] bg-pure-white dark:bg-carbon-surface shadow-xs p-space-sm flex flex-col items-center">
-            <div class="w-full flex items-center justify-between pb-2 px-1 text-[10px] font-label-category uppercase tracking-widest text-secondary dark:text-secondary-fixed-dim">
-                <span>Publicidade</span>
-                <span class="text-racing-red-text dark:text-racing-red-text-dark font-bold">Parceiro Oficial</span>
-            </div>
-            <a href="/contato/" class="w-full block rounded-lg overflow-hidden group shadow-2xs hover:opacity-95 transition-opacity" title="Parceiro Oficial SpeedRacing">
-                <picture>
-                    <source srcset="/uploads/2026/10/banner-vertical-qr-site.avif" type="image/avif">
-                    <source srcset="/uploads/2026/10/banner-vertical-qr-site.webp" type="image/webp">
-                    <img src="/uploads/2026/10/banner-vertical-qr-site.avif" alt="Parceiro Oficial SpeedRacing" width="400" height="716" class="w-full h-auto object-cover rounded-lg group-hover:scale-[1.02] transition-transform duration-300" loading="lazy">
-                </picture>
-            </a>
-        </div>
+        <!-- Banners Parceiros Oficiais (Substitui Próximas Etapas) -->
+        <?php require __DIR__ . '/partials/partner-banners.php'; ?>
 
         <!-- WIDGET 3: INSTAGRAM COMMUNITY CARD -->
         <div class="bg-pure-white dark:bg-carbon-surface rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c] p-space-md flex flex-col gap-space-sm items-center text-center">

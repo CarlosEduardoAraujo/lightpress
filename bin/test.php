@@ -374,8 +374,38 @@ assertTest("Tipo do tema ativo é 'news'", ThemeManager::getActiveThemeType() ==
 
 // Testes de opções padrão do SpeedRacing no portal-noticias
 assertTest("Opção default 'partner_banner_image' preserva SpeedRacing", ThemeManager::option('partner_banner_image') === '/uploads/2026/10/banner-vertical-qr-site.avif');
+assertTest("Opção default 'partner_banner_link' aponta para jornadas SuaInternet", ThemeManager::option('partner_banner_link') === 'https://suainternet.com/jornadas/');
+assertTest("Opção default 'partner_banner_2_image' aponta para livro parceiro", ThemeManager::option('partner_banner_2_image') === '/uploads/2026/11/2026-livro-um-bloqueio-de-natal-fa87ec09.avif');
+assertTest("Opção default 'partner_banner_2_link' aponta para Amazon preservando query", ThemeManager::option('partner_banner_2_link') === 'https://www.amazon.com.br/dp/B0H6B7GSRZ?ref_=litb_stb_nodl&amp;nodl_android=1' || ThemeManager::option('partner_banner_2_link') === 'https://www.amazon.com.br/dp/B0H6B7GSRZ?ref_=litb_stb_nodl&nodl_android=1');
 assertTest("Opção default 'top_strip_text' preserva SpeedRacing", ThemeManager::option('top_strip_text') === 'Credibilidade no automobilismo desde 2002');
 assertTest("Opção default 'menu_categories' contém categorias editoriais", str_contains((string)ThemeManager::option('menu_categories'), 'formula-1'));
+
+// Teste de renderização do partial de banners de parceiros (tema ativo e legado)
+ob_start();
+require dirname(__DIR__) . '/themes/portal-noticias/partials/partner-banners.php';
+$themePartnersHtml = (string)ob_get_clean();
+assertTest(
+    "Partial de parceiros do tema renderiza os 2 banners em ordem com dimensões e atributos externos",
+    str_contains($themePartnersHtml, '/uploads/2026/10/banner-vertical-qr-site.avif')
+    && str_contains($themePartnersHtml, 'href="https://suainternet.com/jornadas/"')
+    && str_contains($themePartnersHtml, '/uploads/2026/11/2026-livro-um-bloqueio-de-natal-fa87ec09.avif')
+    && str_contains($themePartnersHtml, 'width="578" height="925"')
+    && str_contains($themePartnersHtml, 'href="https://www.amazon.com.br/dp/B0H6B7GSRZ?ref_=litb_stb_nodl&amp;nodl_android=1"')
+    && !str_contains($themePartnersHtml, '&amp;amp;')
+    && str_contains($themePartnersHtml, 'target="_blank" rel="noopener noreferrer sponsored"')
+    && strpos($themePartnersHtml, 'banner-vertical-qr-site.avif') < strpos($themePartnersHtml, '2026-livro-um-bloqueio-de-natal-fa87ec09.avif')
+);
+
+ob_start();
+require dirname(__DIR__) . '/templates/partials/partner-banners.php';
+$legacyPartnersHtml = (string)ob_get_clean();
+assertTest(
+    "Partial de parceiros legado (/templates/) renderiza os 2 banners em ordem com dimensões",
+    str_contains($legacyPartnersHtml, 'href="https://suainternet.com/jornadas/"')
+    && str_contains($legacyPartnersHtml, 'width="578" height="925"')
+    && str_contains($legacyPartnersHtml, 'href="https://www.amazon.com.br/dp/B0H6B7GSRZ?ref_=litb_stb_nodl&amp;nodl_android=1"')
+    && strpos($legacyPartnersHtml, 'banner-vertical-qr-site.avif') < strpos($legacyPartnersHtml, '2026-livro-um-bloqueio-de-natal-fa87ec09.avif')
+);
 
 // Teste de cálculo de URL de assets e cache-busting
 $assetUrl = ThemeManager::asset('css/style.css');
@@ -441,11 +471,15 @@ ThemeManager::setThemeOptions('portal-noticias', [
     'whatsapp_url' => 'javascript:alert(1)',
     'partner_banner_image' => '//evil.com/banner.png',
     'partner_banner_link' => "' onerror='alert(1)",
+    'partner_banner_2_image' => '//evil.com/banner2.png',
+    'partner_banner_2_link' => 'javascript:alert(2)',
 ]);
 $sanitizedOptions = ThemeManager::getThemeOptions('portal-noticias');
 assertTest("SEC-03: ThemeManager::getThemeOptions neutraliza whatsapp_url maliciosa no banco", ($sanitizedOptions['whatsapp_url'] ?? '') === '');
 assertTest("SEC-03: ThemeManager::getThemeOptions neutraliza partner_banner_image protocol-relative no banco", ($sanitizedOptions['partner_banner_image'] ?? '') === '');
 assertTest("SEC-03: ThemeManager::getThemeOptions neutraliza partner_banner_link injetado no banco", ($sanitizedOptions['partner_banner_link'] ?? '') === '');
+assertTest("SEC-03: ThemeManager::getThemeOptions neutraliza partner_banner_2_image protocol-relative no banco", ($sanitizedOptions['partner_banner_2_image'] ?? '') === '');
+assertTest("SEC-03: ThemeManager::getThemeOptions neutraliza partner_banner_2_link javascript: no banco", ($sanitizedOptions['partner_banner_2_link'] ?? '') === '');
 
 // Restaurar opções limpas para portal-noticias
 ThemeManager::setThemeOptions('portal-noticias', []);

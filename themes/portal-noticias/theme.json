@@ -34,13 +34,25 @@
       "type": "image",
       "label": "Imagem do Banner Lateral de Parceiro",
       "default": "/uploads/2026/10/banner-vertical-qr-site.avif",
-      "description": "Banner vertical exibido na barra lateral da Home (ex: 400x716 px)."
+      "description": "Banner vertical exibido na barra lateral (ex: 400x716 px)."
     },
     "partner_banner_link": {
       "type": "url",
       "label": "Link do Banner de Parceiro",
-      "default": "/contato/",
+      "default": "https://suainternet.com/jornadas/",
       "description": "Destino ao clicar no banner do parceiro."
+    },
+    "partner_banner_2_image": {
+      "type": "image",
+      "label": "Imagem do 2º Banner Lateral de Parceiro",
+      "default": "/uploads/2026/11/2026-livro-um-bloqueio-de-natal-fa87ec09.avif",
+      "description": "Segundo banner exibido abaixo do banner principal na barra lateral (ex: 578x925 px)."
+    },
+    "partner_banner_2_link": {
+      "type": "url",
+      "label": "Link do 2º Banner de Parceiro",
+      "default": "https://www.amazon.com.br/dp/B0H6B7GSRZ?ref_=litb_stb_nodl&nodl_android=1",
+      "description": "Destino ao clicar no segundo banner de parceiro."
     },
     "footer_badge_text": {
       "type": "text",

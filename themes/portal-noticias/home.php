@@ -298,26 +298,12 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
 
     <!-- RIGHT: RACE WEEKEND & OPINION SIDEBAR (4 COLS) -->
     <aside class="lg:col-span-4 flex flex-col gap-space-lg">
-        <!-- Banner Parceiro Oficial (Substitui Próximas Etapas) -->
+        <!-- Banners Parceiros Oficiais (Substitui Próximas Etapas) -->
         <?php 
-        $partnerBannerImg = BlockCompiler::sanitizeImageUrl((string)ThemeManager::option('partner_banner_image', '/uploads/2026/10/banner-vertical-qr-site.avif'));
-        $partnerBannerUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('partner_banner_link', '/contato/'));
         $whatsappUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('whatsapp_url', 'https://whatsapp.com/channel/0029VbDiks83GJP7Lbzm2d3c'));
         $instagramUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('instagram_url', 'https://www.instagram.com/speedracing.com.br/'));
+        require __DIR__ . '/partials/partner-banners.php';
         ?>
-        <?php if (!empty($partnerBannerImg)): ?>
-        <div class="rounded-xl overflow-hidden border border-subtle-border dark:border-[#2a303c] bg-pure-white dark:bg-carbon-surface shadow-xs p-space-sm flex flex-col items-center">
-            <div class="w-full flex items-center justify-between pb-2 px-1 text-[10px] font-label-category uppercase tracking-widest text-secondary dark:text-secondary-fixed-dim">
-                <span>Publicidade</span>
-                <span class="text-racing-red-text dark:text-racing-red-text-dark font-bold">Parceiro Oficial</span>
-            </div>
-            <a href="<?= Security::e($partnerBannerUrl) ?>" class="w-full block rounded-lg overflow-hidden group shadow-2xs hover:opacity-95 transition-opacity" title="Parceiro Oficial">
-                <picture>
-                    <img src="<?= Security::e($partnerBannerImg) ?>" alt="Parceiro Oficial" width="400" height="716" class="w-full h-auto object-cover rounded-lg group-hover:scale-[1.02] transition-transform duration-300" loading="lazy">
-                </picture>
-            </a>
-        </div>
-        <?php endif; ?>
 
         <!-- WIDGET 3: INSTAGRAM COMMUNITY CARD -->
         <div class="bg-pure-white dark:bg-carbon-surface rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c] p-space-md flex flex-col gap-space-sm items-center text-center">
