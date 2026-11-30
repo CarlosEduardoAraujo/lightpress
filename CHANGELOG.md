@@ -7,6 +7,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Supressão de Beacon de Visualizações para Bots e Crawlers (`app.js`) — 2026-11-30
+
+#### Alterado
+- **Filtro de Bots/Automação no Disparo de Views (`public/assets/js/app.js`, `public/assets/themes/portal-noticias/js/app.js`, `themes/portal-noticias/assets/js/app.js`):** O cliente passou a verificar `navigator.webdriver` e padrões de `User-Agent` de crawlers e ferramentas de inspeção (`Googlebot`, `Google-InspectionTool`, `AdsBot-Google`, `Mediapartners-Google`, `APIs-Google`, `Storebot-Google`, `GoogleOther`, `Bingbot`, `Applebot`, `Lighthouse`, `HeadlessChrome`, etc.) antes de disparar `navigator.sendBeacon()`/`fetch()` para `/api/view/{id}` ou `/api/view/page/{id}`. Isso evita erros de carregamento de recurso (`Outro erro`) no Teste em Tempo Real do Google Search Console (já que `/api/` é bloqueado no `robots.txt` e o WRS aborta beacons `POST`) e impede que acessos de robôs inflam a contagem em `post_stats.views`.
+
 ### Banners de Parceiros na Barra Lateral (`themes/portal-noticias/`, `templates/`) — 2026-11-30
 
 #### Adicionado
