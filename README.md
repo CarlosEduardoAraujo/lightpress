@@ -1225,9 +1225,9 @@ Com base na auditoria oficial do **Google PageSpeed Insights (Lighthouse 13.6.0 
 
 #### 8.18.1. Eliminação de Cumulative Layout Shift (Zero CLS)
 Para assegurar estabilidade visual absoluta durante o carregamento assíncrono:
-* O banner vertical promocional (`/uploads/2026/10/banner-vertical-qr-site.avif`) recebeu dimensões intrínsecas fixas (`width="400" height="716"`) mantendo proporção fluida responsiva (`w-full h-auto`).
+* Os banners verticais promocionais na barra lateral receberam dimensões intrínsecas fixas mantendo proporção fluida responsiva (`w-full h-auto`): `/uploads/2026/10/banner-vertical-qr-site.avif` (`width="400" height="716"`) e `/uploads/2026/11/2026-livro-um-bloqueio-de-natal-fa87ec09.avif` (`width="578" height="925"`).
 * Essa especificação elimina **0.016 de CLS** identificado no relatório, impedindo saltos nos cards laterais e no fluxo de leitura dos artigos.
-* Aplicado de forma homogênea em todos os templates de exibição (`home.php`, `post.php`, `category.php`, `page.php`, `tag.php` e `search.php`).
+* Aplicado de forma homogênea via partials compartilhados (`themes/portal-noticias/partials/partner-banners.php` e `templates/partials/partner-banners.php`) em todos os templates de exibição (`home.php`, `post.php`, `category.php`, `page.php`, `tag.php` e `search.php`).
 
 #### 8.18.2. Design Tokens de Contraste para Acessibilidade WCAG AA (`racing-red-text` e `racing-red-text-dark`)
 O critério de contraste de cores para textos normais exige no mínimo `4.5:1` segundo as diretrizes WCAG 2.1 AA. O vermelho base de marca `#E10600` atinge `3.99:1` sobre fundos brancos puros (`#FFFFFF`) e apenas `3.37:1` a `3.72:1` sobre os fundos escuros do sistema (`#111418` e `#1A1E24`). Para assegurar nota 100/100 em Acessibilidade em ambos os temas:
@@ -1588,7 +1588,7 @@ Para possibilitar a total customização visual e a alternância instantânea en
   - **`portal-noticias` (Padrão Ativo):** Tema editorial esportivo e jornalístico de alto impacto visual. Mantém total paridade com o SpeedRacing, incluindo:
     - Ordenação editorial de categorias no menu superior através da opção `menu_categories` com cache em memória via `ObjectCache`.
     - Branding dinâmico adaptativo: destaca a primeira palavra em branco e a segunda em vermelho oficial para marcas compostas (ex: `SPEED` + `RACING`) ou renderiza tipografia elegante para marcas simples.
-    - Top strip dinâmico, links sociais (WhatsApp, Instagram, YouTube, X), banners de parceiros e links de comunidade configuráveis.
+    - Top strip dinâmico, links sociais (WhatsApp, Instagram, YouTube, X), dois banners verticais de parceiros configuráveis via `theme.json` (`partner_banner_image`, `partner_banner_link`, `partner_banner_2_image`, `partner_banner_2_link`) renderizados pelo partial `partials/partner-banners.php` nas barras laterais (`home.php`, `post.php`, `category.php`, `tag.php`, `search.php`, `page.php`) e links de comunidade configuráveis.
     - Template dedicado `blog.php` para consumo do feed.
   - **`empresa`:** Tema corporativo contemporâneo para empresas, consultorias e agências:
     - Landing page modular na raiz (`/`) com seções de Hero (headline, subtítulo e CTA duplo), Serviços em grid de 3 colunas, Métricas de impacto em 4 colunas, Bloco CTA com gradiente e Rodapé comercial com dados de contato e mapa.
@@ -1956,6 +1956,7 @@ Anexos passam pelo mesmo `ImageProcessor` dos uploads, com deduplicação pelo i
   - [x] **Blindagem de Datas em Prévias e Artigos (`templates/post.php`, `themes/portal-noticias/post.php`):** Adicionado fallback seguro (`strtotime(...) ?: time()`) no tratamento de exceções de `$formatPtFullDate` e nas matérias relacionadas, além de sanitização com *null-coalescing* no atributo `<time datetime="...">` para evitar `TypeError` em PHP 8.4+ ao renderizar prévias de rascunhos sem `published_at`.
   - [x] **Preservação de Quebras de Linha ao Colar no Editor Mobile (`public/admin/editor.php`):** Conversão de quebras simples (`\n`) de texto puro e HTML com `white-space: pre*` / `<br>` na raiz em parágrafos `<p>...</p>`, inserção resiliente via `insertHtmlAtCursor()` com fallback DOM para Chrome/Firefox no celular e normalização no `handleFormSubmit()` antes da sanitização no `BlockCompiler`.
   - [x] **Tema Corporativo `suainternet` e Plugin `contatos-newsletter` (`themes/suainternet/`, `plugins/contatos-newsletter/`, `bin/test-suainternet.php`):** Novo tema corporativo Dark Mode com 17 subpáginas customizadas roteadas de forma autônoma por `themes/suainternet/page.php`, semeador `install-pages.php`, ferramentas client-side WASM/ONNX com CSP pontual, tracker Android sem dependência WP, normalização de `/uploads/...`, plugin reutilizável para captura nas tabelas `contatos` e `newsletter` via `/api/leads/*` e suíte `bin/test-suainternet.php` (69/69 asserções aprovadas).
+  - [x] **Banners de Parceiros na Barra Lateral (`themes/portal-noticias/`, `templates/`, `bin/test.php`):** Atualizado o link padrão do 1º banner (`https://suainternet.com/jornadas/`), adicionado o 2º banner editável via `theme.json` (`/uploads/2026/11/2026-livro-um-bloqueio-de-natal-fa87ec09.avif`, `578x925`, link Amazon com `target="_blank" rel="noopener noreferrer sponsored"`), centralização via `partials/partner-banners.php` em todas as páginas com barra lateral (preservando o espaço `300x250 • Anuncie Aqui` logo abaixo em `post.php`) e ampliação de `bin/test.php` para 318/318 testes aprovados.
 
 ---
 

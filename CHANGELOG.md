@@ -7,6 +7,17 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Banners de Parceiros na Barra Lateral (`themes/portal-noticias/`, `templates/`) — 2026-11-30
+
+#### Adicionado
+- **2º Banner de Parceiro Editável (`themes/portal-noticias/theme.json`):** Cadastradas as novas opções `partner_banner_2_image` (padrão `/uploads/2026/11/2026-livro-um-bloqueio-de-natal-fa87ec09.avif`) e `partner_banner_2_link` (padrão `https://www.amazon.com.br/dp/B0H6B7GSRZ?ref_=litb_stb_nodl&nodl_android=1`), configuráveis pelo painel **Temas → Personalizar**.
+- **Partials Compartilhados de Publicidade (`themes/portal-noticias/partials/partner-banners.php`, `templates/partials/partner-banners.php`):** Centralização do markup dos dois banners laterais em ordem fixa (Banner 1 `400x716` seguido do Banner 2 `578x925`), com sanitização estrita via `BlockCompiler::sanitizeImageUrl()` / `BlockCompiler::sanitizeUrl()`, escape via `Security::e()` e abertura em nova aba (`target="_blank" rel="noopener noreferrer sponsored"`) para destinos externos.
+- **Testes de Regressão (`bin/test.php`):** Adicionadas asserções cobrindo os valores padrão de `partner_banner_link`, `partner_banner_2_image` e `partner_banner_2_link`, a renderização ordenada de ambos os partials (sem multi-escape de query string) e a neutralização SEC-03 para valores maliciosos salvos no banco (suíte ampliada para 318/318 testes aprovados).
+
+#### Alterado
+- **Link do 1º Banner de Parceiro (`themes/portal-noticias/theme.json`, `templates/partials/partner-banners.php`):** Atualizado o destino padrão do banner `/uploads/2026/10/banner-vertical-qr-site.avif` de `/contato/` para `https://suainternet.com/jornadas/`.
+- **Barra Lateral das Páginas Públicas (`home.php`, `post.php`, `category.php`, `tag.php`, `search.php`, `page.php`):** Substituídos os blocos duplicados em `themes/portal-noticias/` e `templates/` pela inclusão dos partials compartilhados, exibindo os dois banners em sequência em todo o site e mantendo o bloco `Espaço Parceiro SpeedRacing (300x250 • Anuncie Aqui → /contato/)` logo abaixo deles em `post.php`.
+
 ### Tema Corporativo `suainternet` e Plugin `contatos-newsletter` — 2026-11-29
 
 #### Adicionado
