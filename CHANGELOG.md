@@ -7,6 +7,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Exclusão de Usuários com Reatribuição de Autoria (`public/admin/users.php`) — 2026-12-01
+
+#### Adicionado
+- **Exclusão Segura de Contas no Painel (`public/admin/users.php`):**
+  - Adicionado o botão **Excluir** na listagem da **Equipe da Redação** (oculto para a própria conta logada) e o modal de confirmação `#delete-user-modal`.
+  - No backend (`POST` com `action=delete` e validação CSRF via `Security::requireAuth(Authorization::ACTION_MANAGE_USERS)`), bloqueia a exclusão da própria conta logada e impede a remoção do único administrador ativo (`role = 'admin'` e `is_active = 1`).
+  - Quando o usuário alvo possui registros vinculados em `posts` (`user_id`), `post_revisions` (`editor_id`) ou `media` (`user_id`), a interface exibe as quantidades vinculadas e exige a seleção de um usuário ativo de destino (`reassign_to_id`), transferindo toda a autoria atomicamente dentro de `Database::transaction()` antes de executar `DELETE FROM users` e invalidar o cache via `ObjectCache::flushGroup('post_items')`.
+
+#### Corrigido
+- **Despacho das Ações `POST` em `public/admin/users.php`:**
+  - Unificado o tratamento de `toggle_id`, `action=delete` e `create`/`edit` sob o mesmo bloco `POST` com verificação única de token CSRF, evitando que a alternância de status ou a exclusão passem pela validação de campos obrigatórios do formulário de criação/edição.
+
 ### Política de Retenção, Poda Automática e Limpeza Rápida de Revisões (`core/PostService.php`, `bin/cleanup.php`, `dashboard.php`) — 2026-12-01
 
 #### Adicionado
