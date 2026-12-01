@@ -108,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES) && 
 // 2. Exclusão de Mídia Segura (Estritamente via POST com CSRF)
 $delMediaId = $_SERVER['REQUEST_METHOD'] === 'POST' ? trim((string)($_POST['delete_id'] ?? '')) : '';
 $csrfMed = $_POST['_csrf_token'] ?? '';
+$errorItems = [];
 if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
     $mediaId = $delMediaId;
     $mediaItem = Database::fetchOne("SELECT * FROM media WHERE id = ? LIMIT 1", [$mediaId]);
@@ -119,24 +120,7 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
         if (!$canDelete) {
             $error = "Você não tem permissão para excluir esta imagem da biblioteca.";
         } else {
-            // Verificar se alguma das variantes ou o media_id está em uso no banco
-            $isInUse = false;
-
-            // 1. Checagem O(1) indexada na tabela normalizada media_refs
-            $inMediaRefs = (int)Database::fetchValue("SELECT 1 FROM media_refs WHERE media_id = ? LIMIT 1", [$mediaId]);
-            if ($inMediaRefs > 0) {
-                $isInUse = true;
-            }
-
-            // 2. Checagem O(1) indexada em posts.featured_media_id (índice idx_featured_media)
-            if (!$isInUse) {
-                $inFeaturedMedia = (int)Database::fetchValue("SELECT 1 FROM posts WHERE featured_media_id = ? LIMIT 1", [$mediaId]);
-                if ($inFeaturedMedia > 0) {
-                    $isInUse = true;
-                }
-            }
-
-            // 3. Extrair URLs exatas e caminhos únicos normalizados de todas as variantes
+            // Extrair URLs exatas e caminhos únicos normalizados de todas as variantes
             $variants = json_decode((string)($mediaItem['variants_manifest'] ?? ''), true) ?? [];
             $allUrls = [];
             $uniquePaths = [];
@@ -159,51 +143,186 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
             $allUrls = array_values(array_unique(array_filter($allUrls)));
             $uniquePaths = array_keys($uniquePaths);
 
-            // 4. Checagem indexada em posts.featured_image
-            if (!$isInUse && !empty($allUrls)) {
-                $placeholders = implode(',', array_fill(0, count($allUrls), '?'));
-                $inPostsFeatured = (int)Database::fetchValue(
-                    "SELECT 1 FROM posts WHERE featured_image IN ({$placeholders}) LIMIT 1",
-                    $allUrls
-                );
-                if ($inPostsFeatured > 0) { $isInUse = true; }
+            $statusLabels = [
+                'published' => 'Publicado',
+                'scheduled' => 'Agendado',
+                'draft' => 'Rascunho',
+                'pending_review' => 'Em Revisão',
+                'archived' => 'Arquivado',
+            ];
+            $addPostUsage = static function (array $row) use (&$errorItems, $statusLabels): void {
+                $pid = (int)($row['id'] ?? 0);
+                if ($pid <= 0 || isset($errorItems["post:{$pid}"])) {
+                    return;
+                }
+                $st = $statusLabels[$row['status'] ?? ''] ?? (string)($row['status'] ?? '');
+                $title = trim((string)($row['title'] ?? '')) ?: "Sem título";
+                $errorItems["post:{$pid}"] = [
+                    'label' => "Matéria #{$pid} ({$st}): {$title}",
+                    'url' => "/admin/editor.php?id={$pid}",
+                ];
+            };
+            $addRevUsage = static function (array $rev) use (&$errorItems): void {
+                $rid = (int)($rev['id'] ?? 0);
+                $pid = (int)($rev['post_id'] ?? 0);
+                if ($rid <= 0 || isset($errorItems["rev:{$rid}"])) {
+                    return;
+                }
+                $revSt = ($rev['status'] ?? '') === 'pending_review' ? 'Em Revisão' : 'Rascunho de Revisão';
+                $title = trim((string)($rev['title'] ?? '')) ?: "Matéria #{$pid}";
+                $errorItems["rev:{$rid}"] = [
+                    'label' => "Revisão ativa #{$rid} ({$revSt}) em #{$pid}: {$title}",
+                    'url' => "/admin/preview.php?id={$pid}&revision_id={$rid}",
+                ];
+            };
+            $revContainsMedia = static function (array $rev) use ($mediaId, $uniquePaths): bool {
+                $payload = json_decode((string)($rev['payload_json'] ?? ''), true);
+                if (!is_array($payload)) {
+                    $payload = [];
+                }
+                if ((string)($payload['featured_media_id'] ?? '') === $mediaId) {
+                    return true;
+                }
+                $haystack = (string)($rev['content_html'] ?? '')
+                    . ' ' . (string)($payload['featured_image'] ?? '')
+                    . ' ' . (string)($payload['content_html'] ?? '');
+                foreach ($uniquePaths as $path) {
+                    if ($path !== '' && str_contains($haystack, $path)) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            // 1. Checagem O(1) indexada em posts.featured_media_id (índice idx_featured_media)
+            $featuredMediaPosts = Database::fetchAll(
+                "SELECT id, title, status FROM posts WHERE featured_media_id = ? LIMIT 6",
+                [$mediaId]
+            );
+            foreach ($featuredMediaPosts as $row) {
+                $addPostUsage($row);
             }
 
-            // 5. Checagem em pages.featured_image
-            if (!$isInUse && !empty($allUrls)) {
+            // 2. Checagem indexada em posts.featured_image
+            if (!empty($allUrls)) {
                 $placeholders = implode(',', array_fill(0, count($allUrls), '?'));
-                $inPages = (int)Database::fetchValue(
-                    "SELECT 1 FROM pages WHERE featured_image IN ({$placeholders}) LIMIT 1",
+                $featuredImgPosts = Database::fetchAll(
+                    "SELECT id, title, status FROM posts WHERE featured_image IN ({$placeholders}) LIMIT 6",
                     $allUrls
                 );
-                if ($inPages > 0) { $isInUse = true; }
+                foreach ($featuredImgPosts as $row) {
+                    $addPostUsage($row);
+                }
             }
 
-            // 6. Checagem em users.avatar
-            if (!$isInUse && !empty($allUrls)) {
-                $placeholders = implode(',', array_fill(0, count($allUrls), '?'));
-                $inUsersAvatar = (int)Database::fetchValue(
-                    "SELECT 1 FROM users WHERE avatar IN ({$placeholders}) LIMIT 1",
-                    $allUrls
-                );
-                if ($inUsersAvatar > 0) { $isInUse = true; }
-            }
+            // 3. Checagem O(1) indexada na tabela normalizada media_refs, validando se o uso ainda é ativo
+            // (ignora revisões históricas antigas já substituídas/aplicadas no passado)
+            $hasMediaRefs = (int)Database::fetchValue("SELECT 1 FROM media_refs WHERE media_id = ? LIMIT 1", [$mediaId]) > 0;
+            if ($hasMediaRefs) {
+                $refPostRows = Database::fetchAll("SELECT DISTINCT post_id FROM media_refs WHERE media_id = ?", [$mediaId]);
+                $candidatePostIds = array_values(array_filter(array_map(fn($r) => (int)($r['post_id'] ?? 0), $refPostRows), fn($id) => $id > 0));
 
-            // 7. Checagem em configurações dinâmicas (site_favicon, theme_options_*) em RAM
-            if (!$isInUse && !empty($allUrls)) {
-                $allSettings = Settings::getAll();
-                foreach ($allUrls as $u) {
-                    foreach ($allSettings as $settingKey => $settingVal) {
-                        if (is_string($settingVal) && ($settingVal === $u || str_contains($settingVal, $u))) {
-                            $isInUse = true;
-                            break 2;
+                if (!empty($candidatePostIds)) {
+                    $postIdPh = implode(',', array_fill(0, count($candidatePostIds), '?'));
+
+                    if (!empty($uniquePaths)) {
+                        $likeClauses = [];
+                        $likeParams = [];
+                        foreach ($uniquePaths as $path) {
+                            $likeClauses[] = "content_html LIKE ?";
+                            $likeParams[] = '%' . Security::escapeLike($path) . '%';
+                        }
+                        $orContent = implode(' OR ', $likeClauses);
+                        $postsInContent = Database::fetchAll(
+                            "SELECT id, title, status FROM posts WHERE id IN ({$postIdPh}) AND ({$orContent}) LIMIT 6",
+                            array_merge($candidatePostIds, $likeParams)
+                        );
+                        foreach ($postsInContent as $row) {
+                            $addPostUsage($row);
+                        }
+                    }
+
+                    // Verifica apenas revisões pendentes/rascunho ativas da versão atual (não histórico antigo)
+                    $activeRevs = Database::fetchAll(
+                        "SELECT pr.id, pr.post_id, pr.status, pr.content_html, pr.payload_json, p.title
+                         FROM post_revisions pr
+                         JOIN posts p ON p.id = pr.post_id
+                         WHERE pr.post_id IN ({$postIdPh})
+                           AND pr.status IN ('draft', 'pending_review')
+                           AND pr.base_version >= p.version
+                           AND pr.id = (
+                               SELECT MAX(pr2.id)
+                               FROM post_revisions pr2
+                               WHERE pr2.post_id = pr.post_id
+                                 AND pr2.base_version >= p.version
+                                 AND pr2.status IN ('draft', 'pending_review')
+                           )",
+                        $candidatePostIds
+                    );
+                    foreach ($activeRevs as $rev) {
+                        if ($revContainsMedia($rev)) {
+                            $addRevUsage($rev);
                         }
                     }
                 }
             }
 
-            // 8. Checagem preventiva em páginas institucionais com conjunto normalizado uniquePaths (poucas linhas, < 1ms)
-            if (!$isInUse && !empty($uniquePaths)) {
+            // 4. Checagem em pages.featured_image
+            if (!empty($allUrls)) {
+                $placeholders = implode(',', array_fill(0, count($allUrls), '?'));
+                $pagesFeatured = Database::fetchAll(
+                    "SELECT id, title FROM pages WHERE featured_image IN ({$placeholders}) LIMIT 6",
+                    $allUrls
+                );
+                foreach ($pagesFeatured as $pg) {
+                    $pgId = (int)($pg['id'] ?? 0);
+                    if ($pgId > 0 && !isset($errorItems["page:{$pgId}"])) {
+                        $errorItems["page:{$pgId}"] = [
+                            'label' => "Página #{$pgId}: " . (trim((string)($pg['title'] ?? '')) ?: 'Sem título'),
+                            'url' => "/admin/page-edit.php?id={$pgId}",
+                        ];
+                    }
+                }
+            }
+
+            // 5. Checagem em users.avatar
+            if (!empty($allUrls)) {
+                $placeholders = implode(',', array_fill(0, count($allUrls), '?'));
+                $usersAvatar = Database::fetchAll(
+                    "SELECT id, name, username FROM users WHERE avatar IN ({$placeholders}) LIMIT 6",
+                    $allUrls
+                );
+                foreach ($usersAvatar as $u) {
+                    $uId = (int)($u['id'] ?? 0);
+                    if ($uId > 0 && !isset($errorItems["user:{$uId}"])) {
+                        $uName = trim((string)($u['name'] ?? '')) ?: (string)($u['username'] ?? '');
+                        $errorItems["user:{$uId}"] = [
+                            'label' => "Avatar do usuário: {$uName}",
+                            'url' => "/admin/users.php",
+                        ];
+                    }
+                }
+            }
+
+            // 6. Checagem em configurações dinâmicas (site_favicon, theme_options_*) em RAM
+            if (!empty($allUrls)) {
+                $allSettings = Settings::getAll();
+                foreach ($allUrls as $u) {
+                    foreach ($allSettings as $settingKey => $settingVal) {
+                        if (is_string($settingVal) && ($settingVal === $u || str_contains($settingVal, $u))) {
+                            if (!isset($errorItems["setting:{$settingKey}"])) {
+                                $errorItems["setting:{$settingKey}"] = [
+                                    'label' => "Configuração do site ({$settingKey})",
+                                    'url' => "/admin/settings.php",
+                                ];
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 7. Checagem preventiva em páginas institucionais com conjunto normalizado uniquePaths (poucas linhas, < 1ms)
+            if (!empty($uniquePaths)) {
                 $likeClauses = [];
                 $likeParams = [];
                 foreach ($uniquePaths as $path) {
@@ -211,16 +330,24 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
                     $likeParams[] = '%' . Security::escapeLike($path) . '%';
                 }
                 $orContent = implode(' OR ', $likeClauses);
-                $inPagesContent = (int)Database::fetchValue(
-                    "SELECT 1 FROM pages WHERE ({$orContent}) LIMIT 1",
+                $pagesInContent = Database::fetchAll(
+                    "SELECT id, title FROM pages WHERE ({$orContent}) LIMIT 6",
                     $likeParams
                 );
-                if ($inPagesContent > 0) { $isInUse = true; }
+                foreach ($pagesInContent as $pg) {
+                    $pgId = (int)($pg['id'] ?? 0);
+                    if ($pgId > 0 && !isset($errorItems["page:{$pgId}"])) {
+                        $errorItems["page:{$pgId}"] = [
+                            'label' => "Página #{$pgId}: " . (trim((string)($pg['title'] ?? '')) ?: 'Sem título'),
+                            'url' => "/admin/page-edit.php?id={$pgId}",
+                        ];
+                    }
+                }
             }
 
-            // 9. Fallback legado para posts.content_html e post_revisions:
+            // 8. Fallback legado para posts.content_html e revisões ativas:
             // Executado EXCLUSIVAMENTE se media_refs não estiver populada no banco de dados
-            if (!$isInUse && !empty($uniquePaths)) {
+            if (empty($errorItems) && !empty($uniquePaths)) {
                 $hasMediaRefsPopulated = (int)Database::fetchValue("SELECT 1 FROM media_refs LIMIT 1") > 0;
                 if (!$hasMediaRefsPopulated) {
                     $likeClauses = [];
@@ -231,24 +358,36 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
                     }
                     $orContent = implode(' OR ', $likeClauses);
 
-                    $inPostsContent = (int)Database::fetchValue(
-                        "SELECT 1 FROM posts WHERE ({$orContent}) LIMIT 1",
+                    $postsLegacy = Database::fetchAll(
+                        "SELECT id, title, status FROM posts WHERE ({$orContent}) LIMIT 6",
                         $likeParams
                     );
-                    if ($inPostsContent > 0) { $isInUse = true; }
+                    foreach ($postsLegacy as $row) {
+                        $addPostUsage($row);
+                    }
 
-                    if (!$isInUse) {
-                        $inRevsContent = (int)Database::fetchValue(
-                            "SELECT 1 FROM post_revisions WHERE ({$orContent}) LIMIT 1",
-                            $likeParams
+                    if (empty($errorItems)) {
+                        $activeRevsLegacy = Database::fetchAll(
+                            "SELECT pr.id, pr.post_id, pr.status, pr.content_html, pr.payload_json, p.title
+                             FROM post_revisions pr
+                             JOIN posts p ON p.id = pr.post_id
+                             WHERE pr.status IN ('draft', 'pending_review')
+                               AND pr.base_version >= p.version
+                             ORDER BY pr.id DESC
+                             LIMIT 20"
                         );
-                        if ($inRevsContent > 0) { $isInUse = true; }
+                        foreach ($activeRevsLegacy as $rev) {
+                            if ($revContainsMedia($rev)) {
+                                $addRevUsage($rev);
+                            }
+                        }
                     }
                 }
             }
 
+            $isInUse = !empty($errorItems);
             if ($isInUse) {
-                $error = "Esta imagem não pode ser excluída pois está em uso como destaque ou no conteúdo de matérias, páginas ou revisões históricas do acervo.";
+                $error = "Esta imagem não pode ser excluída pois está em uso nos seguintes locais:";
             } else {
                 $publicPath = $config['paths']['public'] ?? (dirname(__DIR__, 2) . '/public');
                 $uploadDir = $config['media']['upload_dir'] ?? ($publicPath . '/uploads');
@@ -601,7 +740,29 @@ require __DIR__ . '/header.php';
 
         <div id="dynamicAlert"></div>
         <?php if (!empty($message)): ?><div class="alert-success"><?= Security::e($message) ?></div><?php endif; ?>
-        <?php if (!empty($error)): ?><div class="alert-error"><?= Security::e($error) ?></div><?php endif; ?>
+        <?php if (!empty($error)): ?>
+            <div class="alert-error">
+                <div><strong><?= Security::e($error) ?></strong></div>
+                <?php if (!empty($errorItems)): ?>
+                    <ul style="margin: 0.5rem 0 0 1.25rem; padding: 0; font-size: 0.88rem; line-height: 1.55;">
+                        <?php foreach (array_slice(array_values($errorItems), 0, 10) as $ei): ?>
+                            <li>
+                                <?php if (!empty($ei['url'])): ?>
+                                    <a href="<?= Security::e($ei['url']) ?>" style="color: inherit; font-weight: 700; text-decoration: underline;">
+                                        <?= Security::e($ei['label']) ?>
+                                    </a>
+                                <?php else: ?>
+                                    <?= Security::e($ei['label']) ?>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                        <?php if (count($errorItems) > 10): ?>
+                            <li><em>... e mais <?= count($errorItems) - 10 ?> outro(s) local(is).</em></li>
+                        <?php endif; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
 
         <!-- Formulário de Upload Rápido / Drag and Drop -->
         <div class="card-upload" id="dropZone" onclick="handleDropZoneClick(event)">

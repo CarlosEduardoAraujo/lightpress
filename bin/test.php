@@ -750,7 +750,7 @@ assertTest("AUD-PERF-02: core/Schema.php invoca ensureMediaFulltextSchema após 
 $mediaPhp = file_get_contents(dirname(__DIR__) . '/public/admin/media.php');
 assertTest("AUD-PERF-02: media.php importa Settings", str_contains($mediaPhp, 'use LightPress\Core\Settings;'));
 assertTest("AUD-PERF-02: media.php checa media_refs com SELECT 1 LIMIT 1", str_contains($mediaPhp, 'SELECT 1 FROM media_refs WHERE media_id = ? LIMIT 1'));
-assertTest("AUD-PERF-02: media.php checa posts.featured_media_id com SELECT 1 LIMIT 1", str_contains($mediaPhp, 'SELECT 1 FROM posts WHERE featured_media_id = ? LIMIT 1'));
+assertTest("AUD-PERF-02: media.php checa posts.featured_media_id com SELECT indexado e LIMIT", str_contains($mediaPhp, 'FROM posts WHERE featured_media_id = ? LIMIT'));
 assertTest("AUD-PERF-02: media.php checa posts.featured_image com IN (...) LIMIT 1", str_contains($mediaPhp, 'posts WHERE featured_image IN'));
 assertTest("AUD-PERF-02: media.php checa pages.featured_image com IN (...) LIMIT 1", str_contains($mediaPhp, 'pages WHERE featured_image IN'));
 assertTest("AUD-PERF-02: media.php checa users.avatar com IN (...) LIMIT 1", str_contains($mediaPhp, 'users WHERE avatar IN'));
@@ -1009,6 +1009,24 @@ assertTest("BUG-08: src/input.css suprime figcaption apenas em .article-body-pos
 assertTest("BUG-08: src/input.css NÃO suprime figcaption genérico de .article-body", !str_contains($inputCss, ".article-body figcaption {"));
 $compiledCss = file_get_contents(dirname(__DIR__) . '/public/assets/style.css');
 assertTest("BUG-08: CSS compilado contém .article-body-post figcaption{display:none}", str_contains($compiledCss, ".article-body-post figcaption{display:none}"));
+
+// -------------------------------------------------------------
+// [17] Exclusão Segura de Mídias (Histórico Antigo) & Revisões Antigas no Dashboard
+// -------------------------------------------------------------
+echo "\n[17] Testando Exclusão Segura de Mídias e Gerenciamento de Revisões Antigas\n";
+
+$mediaPhp = file_get_contents(dirname(__DIR__) . '/public/admin/media.php');
+$dashboardPhp = file_get_contents(dirname(__DIR__) . '/public/admin/dashboard.php');
+
+assertTest("MEDIA-REV-01: media.php valida se referências em media_refs pertencem a posts ou revisões ativas", str_contains($mediaPhp, 'SELECT DISTINCT post_id FROM media_refs WHERE media_id = ?') && str_contains($mediaPhp, "pr.base_version >= p.version"));
+assertTest("MEDIA-REV-02: media.php coleta lista detalhada de locais bloqueando exclusão (\$errorItems)", str_contains($mediaPhp, '$errorItems') && str_contains($mediaPhp, '/admin/editor.php?id='));
+assertTest("MEDIA-REV-03: media.php exibe links clicáveis dos locais em uso no alerta de erro", str_contains($mediaPhp, 'foreach (array_slice(array_values($errorItems), 0, 10)'));
+assertTest("MEDIA-REV-04: media.php no fallback legado verifica apenas revisões ativas da versão atual", str_contains($mediaPhp, "WHERE pr.status IN ('draft', 'pending_review')") && !str_contains($mediaPhp, "SELECT 1 FROM post_revisions WHERE ("));
+
+assertTest("DASH-REV-01: dashboard.php exibe 'Revisões Antigas' na aba rápida (pill) e no <select>", str_contains($dashboardPhp, "['status' => 'old_revisions'") && str_contains($dashboardPhp, '<option value="old_revisions"'));
+assertTest("DASH-REV-02: dashboard.php suporta exclusão individual de revisão (delete_revision_id) limpando media_refs", str_contains($dashboardPhp, "delete_revision_id") && str_contains($dashboardPhp, "DELETE FROM media_refs WHERE revision_id = ?") && str_contains($dashboardPhp, "DELETE FROM post_revisions WHERE id = ?"));
+assertTest("DASH-REV-03: dashboard.php suporta exclusão em massa de revisões (delete_revisions) sem alterar posts", str_contains($dashboardPhp, "bulkAction === 'delete_revisions'") && str_contains($dashboardPhp, "DELETE FROM media_refs WHERE revision_id IN"));
+assertTest("DASH-REV-04: dashboard.php verifica Authorization::ACTION_DELETE_POST ao excluir revisões", str_contains($dashboardPhp, "Authorization::can(\$currentUser, Authorization::ACTION_DELETE_POST, ['id' => \$targetRev['post_id'], 'user_id' => \$targetRev['user_id']])"));
 
 // -------------------------------------------------------------
 // Relatório Final

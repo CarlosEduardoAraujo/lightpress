@@ -131,11 +131,34 @@ if ($delPostId > 0 && Security::verifyCsrfToken($tokenDel)) {
             }
 
             $queryParams = $_GET;
-            unset($queryParams['delete_id'], $queryParams['_csrf_token']);
+            unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['rev_deleted'], $queryParams['_csrf_token']);
             $qs = !empty($queryParams) ? '?' . http_build_query($queryParams) : '';
             header('Location: /admin/dashboard.php' . $qs);
             exit;
         }
+    }
+}
+
+// Excluir revisão definitivamente sem alterar a publicação principal (Estritamente via POST com CSRF)
+$delRevId = $_SERVER['REQUEST_METHOD'] === 'POST' ? (int)($_POST['delete_revision_id'] ?? 0) : 0;
+$tokenDelRev = $_POST['_csrf_token'] ?? '';
+if ($delRevId > 0 && Security::verifyCsrfToken($tokenDelRev)) {
+    $targetRev = Database::fetchOne(
+        "SELECT r.id, r.post_id, p.user_id FROM post_revisions r JOIN posts p ON p.id = r.post_id WHERE r.id = ? LIMIT 1",
+        [$delRevId]
+    );
+    if ($targetRev && Authorization::can($currentUser, Authorization::ACTION_DELETE_POST, ['id' => $targetRev['post_id'], 'user_id' => $targetRev['user_id']])) {
+        Database::transaction(function () use ($delRevId): void {
+            Database::query("DELETE FROM media_refs WHERE revision_id = ?", [$delRevId]);
+            Database::query("DELETE FROM post_revisions WHERE id = ?", [$delRevId]);
+        });
+
+        $queryParams = $_GET;
+        unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['bulk_ok'], $queryParams['_csrf_token']);
+        $queryParams['rev_deleted'] = 1;
+        $qs = !empty($queryParams) ? '?' . http_build_query($queryParams) : '';
+        header('Location: /admin/dashboard.php' . $qs);
+        exit;
     }
 }
 
@@ -150,68 +173,89 @@ if ($bulkAction !== '' && Security::verifyCsrfToken($tokenBulk)) {
 
     if (!empty($bulkIds)) {
         $placeholders = implode(',', array_fill(0, count($bulkIds), '?'));
-        $targetPosts = Database::fetchAll("SELECT id, slug, category, status, user_id FROM posts WHERE id IN ({$placeholders})", $bulkIds);
         $purgeUrls = ['/', '/blog/', '/feed.xml', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-news.xml'];
-
         $allowedIds = [];
-        foreach ($targetPosts as $tp) {
-            if ($bulkAction === 'delete') {
-                if (Authorization::can($currentUser, Authorization::ACTION_DELETE_POST, $tp)) {
-                    $allowedIds[] = (int)$tp['id'];
-                    $purgeUrls[] = '/' . $tp['slug'] . '/';
-                    $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
-                }
-            } elseif ($bulkAction === 'publish') {
-                if (Authorization::can($currentUser, Authorization::ACTION_PUBLISH_POST, $tp)) {
-                    $allowedIds[] = (int)$tp['id'];
-                    $purgeUrls[] = '/' . $tp['slug'] . '/';
-                    $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
-                }
-            } elseif (in_array($bulkAction, ['draft', 'category'], true)) {
-                if (Authorization::can($currentUser, Authorization::ACTION_EDIT_POST, $tp)) {
-                    $allowedIds[] = (int)$tp['id'];
-                    $purgeUrls[] = '/' . $tp['slug'] . '/';
-                    $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
+
+        if ($bulkAction === 'delete_revisions') {
+            $targetRevs = Database::fetchAll(
+                "SELECT r.id, r.post_id, p.user_id FROM post_revisions r JOIN posts p ON p.id = r.post_id WHERE r.id IN ({$placeholders})",
+                $bulkIds
+            );
+            foreach ($targetRevs as $tr) {
+                if (Authorization::can($currentUser, Authorization::ACTION_DELETE_POST, ['id' => $tr['post_id'], 'user_id' => $tr['user_id']])) {
+                    $allowedIds[] = (int)$tr['id'];
                 }
             }
-        }
+            if (!empty($allowedIds)) {
+                $idPh = implode(',', array_fill(0, count($allowedIds), '?'));
+                Database::transaction(function () use ($allowedIds, $idPh, &$affectedCount): void {
+                    Database::query("DELETE FROM media_refs WHERE revision_id IN ({$idPh})", $allowedIds);
+                    Database::query("DELETE FROM post_revisions WHERE id IN ({$idPh})", $allowedIds);
+                    $affectedCount = count($allowedIds);
+                });
+            }
+        } else {
+            $targetPosts = Database::fetchAll("SELECT id, slug, category, status, user_id FROM posts WHERE id IN ({$placeholders})", $bulkIds);
 
-        if (!empty($allowedIds)) {
-            $idPh = implode(',', array_fill(0, count($allowedIds), '?'));
-            Database::transaction(function () use ($bulkAction, $bulkCategory, $allowedIds, $idPh, &$affectedCount): void {
+            foreach ($targetPosts as $tp) {
                 if ($bulkAction === 'delete') {
-                    Database::query("DELETE FROM post_stats WHERE post_id IN ({$idPh})", $allowedIds);
-                    Database::query("DELETE FROM post_revisions WHERE post_id IN ({$idPh})", $allowedIds);
-                    Database::query("DELETE FROM posts WHERE id IN ({$idPh})", $allowedIds);
-                    $affectedCount = count($allowedIds);
+                    if (Authorization::can($currentUser, Authorization::ACTION_DELETE_POST, $tp)) {
+                        $allowedIds[] = (int)$tp['id'];
+                        $purgeUrls[] = '/' . $tp['slug'] . '/';
+                        $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
+                    }
                 } elseif ($bulkAction === 'publish') {
-                    Database::query("UPDATE posts SET status = 'published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE id IN ({$idPh})", $allowedIds);
-                    $affectedCount = count($allowedIds);
-                } elseif ($bulkAction === 'draft') {
-                    Database::query("UPDATE posts SET status = 'draft', updated_at = CURRENT_TIMESTAMP WHERE id IN ({$idPh})", $allowedIds);
-                    $affectedCount = count($allowedIds);
-                } elseif ($bulkAction === 'category' && $bulkCategory !== '') {
-                    $catExists = Database::fetchValue("SELECT COUNT(*) FROM categories WHERE slug = ? AND is_active = 1", [$bulkCategory]);
-                    if ((int)$catExists > 0) {
-                        Database::query("UPDATE posts SET category = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN ({$idPh})", array_merge([$bulkCategory], $allowedIds));
-                        $affectedCount = count($allowedIds);
+                    if (Authorization::can($currentUser, Authorization::ACTION_PUBLISH_POST, $tp)) {
+                        $allowedIds[] = (int)$tp['id'];
+                        $purgeUrls[] = '/' . $tp['slug'] . '/';
+                        $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
+                    }
+                } elseif (in_array($bulkAction, ['draft', 'category'], true)) {
+                    if (Authorization::can($currentUser, Authorization::ACTION_EDIT_POST, $tp)) {
+                        $allowedIds[] = (int)$tp['id'];
+                        $purgeUrls[] = '/' . $tp['slug'] . '/';
+                        $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
                     }
                 }
-            });
+            }
 
-            if ($affectedCount > 0) {
-                ObjectCache::flushGroup('posts');
-                try {
-                    $cacheMgr->purgeUrls(array_values(array_unique($purgeUrls)));
-                } catch (\Throwable $e) {
-                    error_log("[Dashboard Bulk Purge Error] " . $e->getMessage());
+            if (!empty($allowedIds)) {
+                $idPh = implode(',', array_fill(0, count($allowedIds), '?'));
+                Database::transaction(function () use ($bulkAction, $bulkCategory, $allowedIds, $idPh, &$affectedCount): void {
+                    if ($bulkAction === 'delete') {
+                        Database::query("DELETE FROM post_stats WHERE post_id IN ({$idPh})", $allowedIds);
+                        Database::query("DELETE FROM post_revisions WHERE post_id IN ({$idPh})", $allowedIds);
+                        Database::query("DELETE FROM posts WHERE id IN ({$idPh})", $allowedIds);
+                        $affectedCount = count($allowedIds);
+                    } elseif ($bulkAction === 'publish') {
+                        Database::query("UPDATE posts SET status = 'published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE id IN ({$idPh})", $allowedIds);
+                        $affectedCount = count($allowedIds);
+                    } elseif ($bulkAction === 'draft') {
+                        Database::query("UPDATE posts SET status = 'draft', updated_at = CURRENT_TIMESTAMP WHERE id IN ({$idPh})", $allowedIds);
+                        $affectedCount = count($allowedIds);
+                    } elseif ($bulkAction === 'category' && $bulkCategory !== '') {
+                        $catExists = Database::fetchValue("SELECT COUNT(*) FROM categories WHERE slug = ? AND is_active = 1", [$bulkCategory]);
+                        if ((int)$catExists > 0) {
+                            Database::query("UPDATE posts SET category = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN ({$idPh})", array_merge([$bulkCategory], $allowedIds));
+                            $affectedCount = count($allowedIds);
+                        }
+                    }
+                });
+
+                if ($affectedCount > 0) {
+                    ObjectCache::flushGroup('posts');
+                    try {
+                        $cacheMgr->purgeUrls(array_values(array_unique($purgeUrls)));
+                    } catch (\Throwable $e) {
+                        error_log("[Dashboard Bulk Purge Error] " . $e->getMessage());
+                    }
                 }
             }
         }
     }
 
     $queryParams = $_GET;
-    unset($queryParams['delete_id'], $queryParams['toggle_featured_id'], $queryParams['_csrf_token']);
+    unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['rev_deleted'], $queryParams['toggle_featured_id'], $queryParams['_csrf_token']);
     if ($affectedCount > 0) {
         $queryParams['bulk_ok'] = $affectedCount;
     }
@@ -227,6 +271,7 @@ $scheduledPosts = (int)Database::fetchValue("SELECT COUNT(*) FROM posts WHERE (s
 $publishedPosts = (int)Database::fetchValue("SELECT COUNT(*) FROM posts WHERE (status = 'published' AND (published_at IS NULL OR published_at <= ?)) OR (status = 'scheduled' AND published_at <= ?)", [$nowUtc, $nowUtc]);
 $draftPosts = (int)Database::fetchValue("SELECT COUNT(*) FROM posts WHERE status IN ('draft', 'pending_review')");
 $featuredPosts = (int)Database::fetchValue("SELECT COUNT(*) FROM posts WHERE is_featured = 1");
+$oldRevisionsCount = (int)Database::fetchValue("SELECT COUNT(*) FROM post_revisions");
 $totalViews = (int)Database::fetchValue("SELECT COALESCE(SUM(views), 0) FROM post_stats");
 
 // Carregar Categorias e Autores para os filtros
@@ -239,21 +284,24 @@ $filterCategory = Security::getSafeString($_GET, 'category');
 $filterAuthor = (int)($_GET['author_id'] ?? 0);
 $filterSearch = Security::getSafeString($_GET, 'q');
 $filterFeatured = !empty($_GET['featured']) ? 1 : 0;
+$isOldRevisionsMode = ($filterStatus === 'old_revisions');
 
 $whereClauses = ["1=1"];
 $params = [];
 
-if ($filterStatus === 'scheduled') {
-    $whereClauses[] = "((p.status = 'scheduled' AND p.published_at > ?) OR (p.status = 'published' AND p.published_at > ?))";
-    $params[] = $nowUtc;
-    $params[] = $nowUtc;
-} elseif ($filterStatus === 'published') {
-    $whereClauses[] = "((p.status = 'published' AND (p.published_at IS NULL OR p.published_at <= ?)) OR (p.status = 'scheduled' AND p.published_at <= ?))";
-    $params[] = $nowUtc;
-    $params[] = $nowUtc;
-} elseif (!empty($filterStatus)) {
-    $whereClauses[] = "p.status = ?";
-    $params[] = $filterStatus;
+if (!$isOldRevisionsMode) {
+    if ($filterStatus === 'scheduled') {
+        $whereClauses[] = "((p.status = 'scheduled' AND p.published_at > ?) OR (p.status = 'published' AND p.published_at > ?))";
+        $params[] = $nowUtc;
+        $params[] = $nowUtc;
+    } elseif ($filterStatus === 'published') {
+        $whereClauses[] = "((p.status = 'published' AND (p.published_at IS NULL OR p.published_at <= ?)) OR (p.status = 'scheduled' AND p.published_at <= ?))";
+        $params[] = $nowUtc;
+        $params[] = $nowUtc;
+    } elseif (!empty($filterStatus)) {
+        $whereClauses[] = "p.status = ?";
+        $params[] = $filterStatus;
+    }
 }
 
 if (!empty($filterCategory)) {
@@ -262,8 +310,14 @@ if (!empty($filterCategory)) {
 }
 
 if ($filterAuthor > 0) {
-    $whereClauses[] = "p.user_id = ?";
-    $params[] = $filterAuthor;
+    if ($isOldRevisionsMode) {
+        $whereClauses[] = "(p.user_id = ? OR r.editor_id = ?)";
+        $params[] = $filterAuthor;
+        $params[] = $filterAuthor;
+    } else {
+        $whereClauses[] = "p.user_id = ?";
+        $params[] = $filterAuthor;
+    }
 }
 
 if (!empty($filterSearch)) {
@@ -301,27 +355,53 @@ $whereSql = implode(" AND ", $whereClauses);
 $page = min(10000, max(1, (int)($_GET['page'] ?? 1)));
 $perPage = 25;
 
-$filteredCount = (int)Database::fetchValue(
-    "SELECT COUNT(*) FROM posts p WHERE {$whereSql}",
-    $params
-);
+if ($isOldRevisionsMode) {
+    $filteredCount = (int)Database::fetchValue(
+        "SELECT COUNT(*) FROM post_revisions r JOIN posts p ON p.id = r.post_id WHERE {$whereSql}",
+        $params
+    );
+} else {
+    $filteredCount = (int)Database::fetchValue(
+        "SELECT COUNT(*) FROM posts p WHERE {$whereSql}",
+        $params
+    );
+}
+
 $totalPages = max(1, (int)ceil($filteredCount / $perPage));
 if ($page > $totalPages && $filteredCount > 0) {
     $page = $totalPages;
 }
 $offset = ($page - 1) * $perPage;
 
-$querySql = "SELECT p.id, p.user_id, p.title, p.slug, p.category, p.tags, p.featured_image, p.status, p.is_featured, p.updated_at, p.published_at,
-                    u.name as author_name, COALESCE(s.views, 0) as views
-             FROM posts p
-             JOIN users u ON u.id = p.user_id
-             LEFT JOIN post_stats s ON s.post_id = p.id
-             WHERE {$whereSql}
-             ORDER BY COALESCE(p.published_at, p.updated_at) DESC, p.id DESC
-             LIMIT ? OFFSET ?";
-
 $queryParams = array_merge($params, [$perPage, $offset]);
-$posts = Database::fetchAll($querySql, $queryParams);
+$posts = [];
+$oldRevisions = [];
+
+if ($isOldRevisionsMode) {
+    $querySql = "SELECT r.id, r.post_id, r.editor_id, r.base_version, r.status AS revision_status,
+                        r.payload_json, r.created_at,
+                        p.user_id AS post_user_id, p.title AS post_title, p.slug AS post_slug,
+                        p.category AS post_category, p.featured_image AS post_featured_image,
+                        p.version AS post_version, p.status AS post_status,
+                        u.name AS editor_name
+                 FROM post_revisions r
+                 JOIN posts p ON p.id = r.post_id
+                 LEFT JOIN users u ON u.id = r.editor_id
+                 WHERE {$whereSql}
+                 ORDER BY r.id DESC
+                 LIMIT ? OFFSET ?";
+    $oldRevisions = Database::fetchAll($querySql, $queryParams);
+} else {
+    $querySql = "SELECT p.id, p.user_id, p.title, p.slug, p.category, p.tags, p.featured_image, p.status, p.is_featured, p.updated_at, p.published_at,
+                        u.name as author_name, COALESCE(s.views, 0) as views
+                 FROM posts p
+                 JOIN users u ON u.id = p.user_id
+                 LEFT JOIN post_stats s ON s.post_id = p.id
+                 WHERE {$whereSql}
+                 ORDER BY COALESCE(p.published_at, p.updated_at) DESC, p.id DESC
+                 LIMIT ? OFFSET ?";
+    $posts = Database::fetchAll($querySql, $queryParams);
+}
 
 $csrfToken = Security::generateCsrfToken();
 
@@ -340,7 +420,7 @@ $formatDisplayDate = function(?string $dateStr, string $format = 'd/m/Y \à\s H:
 // Função auxiliar para montar links de paginação e filtros
 function buildFilterUrl(array $overrides = []): string {
     $current = $_GET;
-    unset($current['delete_id'], $current['toggle_featured_id'], $current['_csrf_token']);
+    unset($current['delete_id'], $current['delete_revision_id'], $current['rev_deleted'], $current['bulk_ok'], $current['toggle_featured_id'], $current['_csrf_token']);
     $merged = array_merge($current, $overrides);
     // Remove chaves vazias
     $cleaned = array_filter($merged, fn($v) => $v !== '' && $v !== null && $v !== 0);
@@ -514,7 +594,12 @@ require __DIR__ . '/header.php';
             <div>
                 <h1 class="page-title">Gerenciador de Notícias</h1>
                 <p class="page-subtitle">
-                    Exibindo <strong class="tabular-nums"><?= number_format($filteredCount, 0, ',', '.') ?></strong> <?= $filteredCount === 1 ? 'matéria' : 'matérias' ?> encontradas
+                    Exibindo <strong class="tabular-nums"><?= number_format($filteredCount, 0, ',', '.') ?></strong>
+                    <?php if ($isOldRevisionsMode): ?>
+                        <?= $filteredCount === 1 ? 'revisão encontrada' : 'revisões encontradas' ?>
+                    <?php else: ?>
+                        <?= $filteredCount === 1 ? 'matéria encontrada' : 'matérias encontradas' ?>
+                    <?php endif; ?>
                 </p>
             </div>
             <a href="/admin/editor.php" class="btn">
@@ -546,7 +631,10 @@ require __DIR__ . '/header.php';
             <a href="<?= buildFilterUrl(['status' => 'pending_review', 'featured' => 0, 'page' => 1]) ?>" style="<?= $pillBase . ($filterStatus === 'pending_review' ? $pillActive : $pillIdle) ?>">
                 Em Revisão
             </a>
-            <a href="<?= buildFilterUrl(['status' => '', 'featured' => 1, 'page' => 1]) ?>" style="<?= $pillBase . ($filterFeatured ? $pillActive : $pillIdle) ?>">
+            <a href="<?= buildFilterUrl(['status' => 'old_revisions', 'featured' => 0, 'page' => 1]) ?>" style="<?= $pillBase . ($isOldRevisionsMode ? $pillActive : $pillIdle) ?>">
+                <?= \LightPress\Core\Icon::svg('history', '', 13) ?> Revisões Antigas <span class="tabular-nums" style="opacity: 0.8;">(<?= number_format($oldRevisionsCount, 0, ',', '.') ?>)</span>
+            </a>
+            <a href="<?= buildFilterUrl(['status' => '', 'featured' => 1, 'page' => 1]) ?>" style="<?= $pillBase . ($filterFeatured && !$isOldRevisionsMode ? $pillActive : $pillIdle) ?>">
                 <?= \LightPress\Core\Icon::svg('star_filled', '', 12) ?> Destaques <span class="tabular-nums" style="opacity: 0.8;">(<?= number_format($featuredPosts, 0, ',', '.') ?>)</span>
             </a>
         </div>
@@ -560,22 +648,28 @@ require __DIR__ . '/header.php';
                 <span>Ações em massa:</span>
             </div>
             <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                <?php if (Authorization::can($currentUser, Authorization::ACTION_PUBLISH_POST)): ?>
-                    <button type="submit" name="bulk_action" value="publish" class="btn btn-sm">Publicar</button>
+                <?php if ($isOldRevisionsMode): ?>
+                    <button type="button" onclick="confirmBulkDelete('delete_revisions')" class="btn btn-danger-soft btn-sm">
+                        <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Excluir Revisões
+                    </button>
+                <?php else: ?>
+                    <?php if (Authorization::can($currentUser, Authorization::ACTION_PUBLISH_POST)): ?>
+                        <button type="submit" name="bulk_action" value="publish" class="btn btn-sm">Publicar</button>
+                    <?php endif; ?>
+                    <button type="submit" name="bulk_action" value="draft" class="btn btn-secondary btn-sm">Mover p/ Rascunho</button>
+                    <div style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                        <select name="bulk_category" class="form-select" style="padding: 0.35rem 0.6rem; font-size: 0.8rem;">
+                            <option value="">Alterar categoria...</option>
+                            <?php foreach ($categories as $cat): ?>
+                                <option value="<?= Security::e($cat['slug']) ?>"><?= Security::e($cat['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="submit" name="bulk_action" value="category" class="btn btn-secondary btn-sm">Aplicar</button>
+                    </div>
+                    <button type="button" onclick="confirmBulkDelete('delete')" class="btn btn-danger-soft btn-sm">
+                        <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Excluir
+                    </button>
                 <?php endif; ?>
-                <button type="submit" name="bulk_action" value="draft" class="btn btn-secondary btn-sm">Mover p/ Rascunho</button>
-                <div style="display: inline-flex; align-items: center; gap: 0.35rem;">
-                    <select name="bulk_category" class="form-select" style="padding: 0.35rem 0.6rem; font-size: 0.8rem;">
-                        <option value="">Alterar categoria...</option>
-                        <?php foreach ($categories as $cat): ?>
-                            <option value="<?= Security::e($cat['slug']) ?>"><?= Security::e($cat['name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <button type="submit" name="bulk_action" value="category" class="btn btn-secondary btn-sm">Aplicar</button>
-                </div>
-                <button type="button" onclick="confirmBulkDelete()" class="btn btn-danger-soft btn-sm">
-                    <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Excluir
-                </button>
             </div>
         </form>
 
@@ -591,6 +685,7 @@ require __DIR__ . '/header.php';
                     <option value="draft" <?= $filterStatus === 'draft' ? 'selected' : '' ?>>Rascunhos</option>
                     <option value="pending_review" <?= $filterStatus === 'pending_review' ? 'selected' : '' ?>>Em Revisão</option>
                     <option value="archived" <?= $filterStatus === 'archived' ? 'selected' : '' ?>>Arquivados</option>
+                    <option value="old_revisions" <?= $filterStatus === 'old_revisions' ? 'selected' : '' ?>>Revisões Antigas</option>
                 </select>
 
                 <select name="category" class="form-select">
@@ -639,17 +734,144 @@ require __DIR__ . '/header.php';
                             <th style="width: 38px; text-align: center;">
                                 <input type="checkbox" id="bulkSelectAll" title="Selecionar todas" style="cursor: pointer;">
                             </th>
-                            <th style="width: 40%;">Título / Manchete</th>
-                            <th>Autor</th>
-                            <th>Categoria</th>
-                            <th>Status</th>
-                            <th style="text-align: right;">Views</th>
-                            <th>Data</th>
-                            <th style="text-align: right;">Ações</th>
+                            <?php if ($isOldRevisionsMode): ?>
+                                <th style="width: 40%;">Revisão / Snapshot</th>
+                                <th>Editor</th>
+                                <th>Categoria</th>
+                                <th>Status da Revisão</th>
+                                <th style="text-align: right;">Versão</th>
+                                <th>Data</th>
+                                <th style="text-align: right;">Ações</th>
+                            <?php else: ?>
+                                <th style="width: 40%;">Título / Manchete</th>
+                                <th>Autor</th>
+                                <th>Categoria</th>
+                                <th>Status</th>
+                                <th style="text-align: right;">Views</th>
+                                <th>Data</th>
+                                <th style="text-align: right;">Ações</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if (empty($posts)): ?>
+                        <?php if ($isOldRevisionsMode): ?>
+                            <?php if (empty($oldRevisions)): ?>
+                                <tr>
+                                    <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 3rem;">
+                                        Nenhuma revisão encontrada com os filtros selecionados.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($oldRevisions as $rev): ?>
+                                    <?php
+                                        $snap = json_decode((string)($rev['payload_json'] ?? ''), true);
+                                        if (!is_array($snap)) {
+                                            $snap = [];
+                                        }
+                                        $snapTitle = trim((string)($snap['title'] ?? '')) ?: (string)$rev['post_title'];
+                                        $snapCat = trim((string)($snap['category'] ?? '')) ?: (string)$rev['post_category'];
+                                        $snapImg = trim((string)($snap['featured_image'] ?? '')) ?: (string)($rev['post_featured_image'] ?? '');
+                                        $revBaseVer = (int)$rev['base_version'];
+                                        $postCurVer = (int)$rev['post_version'];
+                                        $revStatus = (string)$rev['revision_status'];
+                                        $revBadgeClass = match ($revStatus) {
+                                            'applied' => 'status-published',
+                                            'pending_review' => 'status-pending_review',
+                                            'draft' => 'status-draft',
+                                            default => 'status-archived',
+                                        };
+                                        $revStatusLabel = match ($revStatus) {
+                                            'superseded' => 'Substituída',
+                                            'applied' => $revBaseVer < $postCurVer ? 'Aplicada (Histórica)' : 'Aplicada (Atual)',
+                                            'draft' => $revBaseVer < $postCurVer ? 'Rascunho (Antigo)' : 'Rascunho',
+                                            'pending_review' => $revBaseVer < $postCurVer ? 'Em Revisão (Antiga)' : 'Em Revisão',
+                                            default => $revStatus,
+                                        };
+                                        $canDeleteRev = Authorization::can($currentUser, Authorization::ACTION_DELETE_POST, [
+                                            'id' => $rev['post_id'],
+                                            'user_id' => $rev['post_user_id'],
+                                        ]);
+                                    ?>
+                                    <tr>
+                                        <td style="text-align: center;">
+                                            <input type="checkbox" class="js-bulk-cb" value="<?= (int)$rev['id'] ?>" style="cursor: pointer;">
+                                        </td>
+                                        <td>
+                                            <div style="display: flex; align-items: center; gap: 0.9rem;">
+                                                <a href="/admin/preview.php?id=<?= (int)$rev['post_id'] ?>&revision_id=<?= (int)$rev['id'] ?>" target="_blank" style="flex-shrink: 0; display: block;" title="Visualizar snapshot da revisão">
+                                                    <?php if (!empty($snapImg)): ?>
+                                                        <img src="<?= Security::e(ImageProcessor::toThumbUrl($snapImg, 'avif')) ?>"
+                                                             alt=""
+                                                             loading="lazy"
+                                                             style="width: 76px; height: 48px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border); display: block; background: var(--surface-hover);">
+                                                    <?php else: ?>
+                                                        <div style="width: 76px; height: 48px; border-radius: var(--radius-sm); border: 1px dashed var(--border-strong); background: var(--surface-subtle); display: flex; align-items: center; justify-content: center; color: var(--text-muted);">
+                                                            <?= \LightPress\Core\Icon::svg('image', '', 18) ?>
+                                                        </div>
+                                                    <?php endif; ?>
+                                                </a>
+
+                                                <div style="flex-grow: 1; min-width: 0;">
+                                                    <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem;">
+                                                        <a href="/admin/preview.php?id=<?= (int)$rev['post_id'] ?>&revision_id=<?= (int)$rev['id'] ?>" target="_blank" style="color: var(--primary); text-decoration: none; font-weight: 700; font-size: 0.94rem; line-height: 1.35;">
+                                                            <?= Security::e($snapTitle) ?>
+                                                        </a>
+                                                    </div>
+                                                    <div style="font-size: 0.77rem; color: var(--text-muted); margin-top: 0.25rem;">
+                                                        Revisão <strong>#<?= (int)$rev['id'] ?></strong> &bull; Matéria <strong>#<?= (int)$rev['post_id'] ?></strong> &bull; <code>/<?= Security::e($rev['post_slug']) ?>/</code>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span style="font-weight: 600; font-size: 0.86rem;"><?= Security::e($rev['editor_name'] ?? 'Desconhecido') ?></span>
+                                        </td>
+                                        <td>
+                                            <span class="badge" style="background: var(--primary-light); color: var(--primary-accent);">
+                                                <?= Security::e($snapCat) ?>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="status-badge <?= Security::e($revBadgeClass) ?>">
+                                                <?= Security::e($revStatusLabel) ?>
+                                            </span>
+                                        </td>
+                                        <td class="tabular-nums" style="text-align: right; font-weight: 700; color: var(--primary); white-space: nowrap;">
+                                            v.<?= $revBaseVer ?>
+                                            <div style="font-size: 0.72rem; font-weight: 500; color: var(--text-muted);">atual v.<?= $postCurVer ?></div>
+                                        </td>
+                                        <td class="tabular-nums" style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">
+                                            <?= $formatDisplayDate($rev['created_at']) ?>
+                                        </td>
+                                        <td style="text-align: right; white-space: nowrap;">
+                                            <div style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                                                <a href="/admin/preview.php?id=<?= (int)$rev['post_id'] ?>&revision_id=<?= (int)$rev['id'] ?>" target="_blank" class="btn btn-secondary btn-sm btn-icon" title="Visualizar snapshot da revisão" aria-label="Visualizar snapshot da revisão">
+                                                    <?= \LightPress\Core\Icon::svg('eye', '', 14) ?>
+                                                </a>
+
+                                                <a href="/admin/revisions.php?post_id=<?= (int)$rev['post_id'] ?>" class="btn btn-secondary btn-sm btn-icon" title="Ver histórico da matéria" aria-label="Ver histórico da matéria">
+                                                    <?= \LightPress\Core\Icon::svg('history', '', 14) ?>
+                                                </a>
+
+                                                <a href="/admin/editor.php?id=<?= (int)$rev['post_id'] ?>" class="btn btn-sm btn-icon" style="background: var(--warning-bg); color: var(--warning-text);" title="Editar matéria atual" aria-label="Editar matéria atual">
+                                                    <?= \LightPress\Core\Icon::svg('edit', '', 14) ?>
+                                                </a>
+
+                                                <?php if ($canDeleteRev): ?>
+                                                    <form method="POST" action="<?= buildFilterUrl([]) ?>" style="display:inline;" data-confirm="Tem certeza que deseja excluir definitivamente esta revisão? A matéria principal não será alterada." data-confirm-title="Excluir Revisão" data-confirm-btn="Excluir Revisão">
+                                                        <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
+                                                        <input type="hidden" name="delete_revision_id" value="<?= (int)$rev['id'] ?>">
+                                                        <button type="submit" class="btn btn-danger-soft btn-sm btn-icon" title="Excluir Revisão Definitivamente">
+                                                            <?= \LightPress\Core\Icon::svg('trash', '', 14) ?>
+                                                        </button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        <?php elseif (empty($posts)): ?>
                             <tr>
                                 <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 3rem;">
                                     Nenhuma publicação encontrada com os filtros selecionados.
@@ -910,32 +1132,43 @@ require __DIR__ . '/header.php';
                 }
             });
 
-            window.confirmBulkDelete = function () {
+            window.confirmBulkDelete = function (mode) {
                 var count = document.querySelectorAll('.js-bulk-cb:checked').length;
                 if (count === 0) return;
+                var actionValue = (mode === 'delete_revisions') ? 'delete_revisions' : 'delete';
+                var confirmMsg = (actionValue === 'delete_revisions')
+                    ? 'Deseja realmente excluir definitivamente as ' + count + ' revisões selecionadas? As matérias originais permanecerão intactas.'
+                    : 'Deseja realmente excluir as ' + count + ' publicações selecionadas? Esta ação é irreversível.';
+                var confirmTitle = (actionValue === 'delete_revisions') ? 'Excluir Revisões em Massa' : 'Exclusão em Massa';
                 var doSubmit = function () {
                     var act = document.createElement('input');
                     act.type = 'hidden';
                     act.name = 'bulk_action';
-                    act.value = 'delete';
+                    act.value = actionValue;
                     bulkForm.appendChild(act);
                     bulkForm.submit();
                 };
                 if (window.LPAdmin) {
                     window.LPAdmin.confirm(
-                        'Deseja realmente excluir as ' + count + ' publicações selecionadas? Esta ação é irreversível.',
+                        confirmMsg,
                         doSubmit,
-                        { title: 'Exclusão em Massa', confirmText: 'Excluir Selecionadas', danger: true }
+                        { title: confirmTitle, confirmText: 'Excluir Selecionadas', danger: true }
                     );
-                } else if (confirm('Excluir ' + count + ' publicações selecionadas?')) {
+                } else if (confirm(confirmMsg)) {
                     doSubmit();
                 }
             };
 
-            <?php if (!empty($_GET['bulk_ok'])): ?>
+            <?php if (!empty($_GET['rev_deleted'])): ?>
                 document.addEventListener('DOMContentLoaded', function () {
                     if (window.LPAdmin) {
-                        window.LPAdmin.toast('Ação em massa aplicada em <?= (int)$_GET['bulk_ok'] ?> matéria(s).', 'success');
+                        window.LPAdmin.toast('Revisão excluída definitivamente! A matéria original foi preservada.', 'success');
+                    }
+                });
+            <?php elseif (!empty($_GET['bulk_ok'])): ?>
+                document.addEventListener('DOMContentLoaded', function () {
+                    if (window.LPAdmin) {
+                        window.LPAdmin.toast('Ação em massa aplicada em <?= (int)$_GET['bulk_ok'] ?> <?= $isOldRevisionsMode ? 'revisão(ões)' : 'matéria(s)' ?>.', 'success');
                     }
                 });
             <?php endif; ?>
