@@ -7,6 +7,23 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Exclusão Inteligente de Mídias e Gerenciamento de Revisões Antigas (`public/admin/media.php`, `public/admin/dashboard.php`) — 2026-12-01
+
+#### Adicionado
+- **Filtro e Exclusão de Revisões Antigas no Painel (`public/admin/dashboard.php`):**
+  - Adicionada a opção **Revisões Antigas** (`status=old_revisions`) tanto nas abas rápidas (pills com contador em tempo real) quanto no seletor `<select name="status">`, compatível com busca textual, categoria e autor.
+  - A listagem exibe todas as revisões registradas em `post_revisions` com título/miniatura do snapshot, `#ID` da revisão e da matéria, editor responsável, status (`Substituída`, `Aplicada (Histórica/Atual)`, `Rascunho`, `Em Revisão`), versão base vs. versão atual e ações rápidas (preview do snapshot, histórico completo e edição da matéria atual).
+  - Adicionada exclusão individual (`delete_revision_id`) e em massa (`bulk_action = 'delete_revisions'`) protegidas por CSRF e `Authorization::ACTION_DELETE_POST`, removendo os registros de `post_revisions` e seus vínculos em `media_refs` (`WHERE revision_id ...`) dentro de transação **sem alterar a publicação principal em `posts`**.
+- **Mensagem de Bloqueio Detalhada na Biblioteca de Mídias (`public/admin/media.php`):**
+  - Ao impedir a exclusão de uma imagem em uso, o alerta de erro passou a listar até 10 locais exatos com links clicáveis (matérias em `posts` com `#ID` e status, revisões ativas com link para preview, páginas em `pages`, avatares em `users` e chaves em `settings`).
+- **Testes Automatizados (`bin/test.php`):**
+  - Adicionada a seção `[17]` com 8 novas asserções validando a checagem ativa de `media_refs`, a listagem detalhada `$errorItems` e o fluxo completo de `old_revisions` no `dashboard.php` (326/326 testes aprovados), além do ajuste da asserção `AUD-PERF-02` para o novo `SELECT` com colunas de identificação.
+
+#### Alterado
+- **Liberação de Mídias Referenciadas Apenas por Histórico Antigo (`public/admin/media.php`):**
+  - A checagem $O(1)$ em `media_refs` agora valida se a imagem continua efetivamente presente no conteúdo/destaque atual de `posts` (restrito aos `post_id`s candidatos) ou em revisões pendentes/rascunho ativas da versão vigente (`status IN ('draft', 'pending_review') AND base_version >= p.version`). Imagens que permaneceram apenas em revisões históricas já substituídas ou aplicadas anteriormente não bloqueiam mais a exclusão.
+  - O fallback legado (acionado somente quando `media_refs` estiver vazia) também passou a verificar apenas `posts` e revisões ativas da versão atual.
+
 ### Supressão de Beacon de Visualizações para Bots e Crawlers (`app.js`) — 2026-11-30
 
 #### Alterado
