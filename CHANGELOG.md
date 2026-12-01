@@ -11,12 +11,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 #### Adicionado
 - **Limite de Revisões Históricas por Artigo e Poda Automática (`core/PostService.php`, `public/admin/editor.php`, `public/admin/revisions.php`):**
-  - Definidas as constantes `PostService::MAX_REVISIONS_PER_POST = 5` e `PostService::REVISION_RETENTION_DAYS = 30` junto aos helpers estáticos `enforceRevisionLimit()`, `pruneSupersededRevisions()` e `pruneOldRevisions()`, com limpeza sincronizada de `media_refs`.
+  - Definidas as constantes `PostService::MAX_REVISIONS_PER_POST = 5` e `PostService::REVISION_RETENTION_DAYS = 30` junto aos helpers estáticos `enforceRevisionLimit()`, `pruneSupersededRevisions()`, `pruneHistoricalRevisions()` e `pruneOldRevisions()`, com limpeza sincronizada de `media_refs`.
   - `PostService::publishOrUpdate()`, `public/admin/editor.php` e `public/admin/revisions.php` passam a aplicar `enforceRevisionLimit($postId)` a cada gravação/restauração, preservando sempre as revisões ativas (`draft`/`pending_review`) da versão atual e mantendo no máximo as 5 revisões históricas mais recentes por matéria.
 - **Poda Diária no Cron (`bin/cleanup.php`):**
   - Adicionada etapa automática executando `PostService::pruneOldRevisions(PostService::REVISION_RETENTION_DAYS)` diariamente para remover revisões históricas com mais de 30 dias (e seus vínculos em `media_refs`) sem afetar posts nem revisões pendentes da versão vigente.
 - **Limpeza Rápida em Lote no Painel (`public/admin/dashboard.php`):**
-  - Na aba **Revisões Antigas** (`status=old_revisions`), administradores passaram a contar com os botões **Excluir Todas Substituídas** (`superseded`) e **Limpar Histórico (> 30 dias)** protegidos por CSRF e confirmação modal, sem alterar as publicações principais.
+  - Na aba **Revisões Antigas** (`status=old_revisions`), administradores passaram a contar com os botões **Excluir Substituídas** (`superseded`), **Mais de 30 dias** (`older_than_30d`) e **Limpar Histórico Aplicado/Antigo** (`historical` — removendo snapshots `applied`/`superseded` e rascunhos desatualizados, mesmo com menos de 30 dias), cada um exibindo a contagem exata de itens elegíveis e protegido por CSRF e confirmação modal, sem alterar as publicações principais.
 - **Testes Automatizados (`bin/test.php`):**
   - Adicionadas 5 novas asserções (`REV-PRUNE-01` a `REV-PRUNE-05`) validando constantes, helpers, integração no editor/revisões/cron e limpeza rápida restrita a `admin` no dashboard (331/331 testes aprovados).
 

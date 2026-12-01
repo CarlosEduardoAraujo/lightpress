@@ -863,6 +863,12 @@ class PostService
     }
 
     /**
+     * Condição SQL (ANSI compatível com MySQL e SQLite) que identifica revisões históricas
+     * preservando rascunhos/revisões pendentes ativas da versão vigente em `posts`.
+     */
+    private const HISTORICAL_REVISION_CONDITION = "status IN ('superseded', 'applied') OR base_version < COALESCE((SELECT p.version FROM posts p WHERE p.id = post_revisions.post_id), 0)";
+
+    /**
      * Remove todas as revisões com status 'superseded' e seus vínculos em media_refs.
      */
     public static function pruneSupersededRevisions(): int
@@ -879,6 +885,24 @@ class PostService
     }
 
     /**
+     * Remove todas as revisões históricas (aplicadas, substituídas e rascunhos desatualizados),
+     * preservando os posts e eventuais revisões ativas da versão atual.
+     */
+    public static function pruneHistoricalRevisions(): int
+    {
+        $deleted = 0;
+        Database::transaction(static function () use (&$deleted): void {
+            $condition = self::HISTORICAL_REVISION_CONDITION;
+            Database::query(
+                "DELETE FROM media_refs WHERE revision_id IN (SELECT id FROM post_revisions WHERE {$condition})"
+            );
+            $stmt = Database::query("DELETE FROM post_revisions WHERE {$condition}");
+            $deleted = $stmt->rowCount();
+        });
+        return $deleted;
+    }
+
+    /**
      * Remove revisões históricas mais antigas que N dias, preservando posts e revisões ativas da versão atual.
      */
     public static function pruneOldRevisions(int $days = self::REVISION_RETENTION_DAYS): int
@@ -888,7 +912,7 @@ class PostService
         $deleted = 0;
 
         Database::transaction(static function () use ($cutoffUtc, &$deleted): void {
-            $condition = "created_at < ? AND (status IN ('superseded', 'applied') OR base_version < COALESCE((SELECT p.version FROM posts p WHERE p.id = post_revisions.post_id), 0))";
+            $condition = "created_at < ? AND (" . self::HISTORICAL_REVISION_CONDITION . ")";
             Database::query(
                 "DELETE FROM media_refs WHERE revision_id IN (SELECT id FROM post_revisions WHERE {$condition})",
                 [$cutoffUtc]

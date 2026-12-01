@@ -165,11 +165,13 @@ if ($delRevId > 0 && Security::verifyCsrfToken($tokenDelRev)) {
 // Limpeza rápida em lote de revisões antigas (Estritamente via POST com CSRF; exclusivo para Admin)
 $pruneRevsMode = $_SERVER['REQUEST_METHOD'] === 'POST' ? Security::getSafeString($_POST, 'prune_revisions_mode') : '';
 $tokenPruneRevs = $_POST['_csrf_token'] ?? '';
-if (in_array($pruneRevsMode, ['superseded', 'older_than_30d'], true) && Security::verifyCsrfToken($tokenPruneRevs)) {
+if (in_array($pruneRevsMode, ['superseded', 'historical', 'older_than_30d'], true) && Security::verifyCsrfToken($tokenPruneRevs)) {
     if (($currentUser['role'] ?? '') === Authorization::ROLE_ADMIN) {
-        $prunedCount = ($pruneRevsMode === 'superseded')
-            ? \LightPress\Core\PostService::pruneSupersededRevisions()
-            : \LightPress\Core\PostService::pruneOldRevisions(\LightPress\Core\PostService::REVISION_RETENTION_DAYS);
+        $prunedCount = match ($pruneRevsMode) {
+            'superseded' => \LightPress\Core\PostService::pruneSupersededRevisions(),
+            'historical' => \LightPress\Core\PostService::pruneHistoricalRevisions(),
+            default => \LightPress\Core\PostService::pruneOldRevisions(\LightPress\Core\PostService::REVISION_RETENTION_DAYS),
+        };
 
         $queryParams = $_GET;
         unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['rev_deleted'], $queryParams['bulk_ok'], $queryParams['_csrf_token']);
@@ -658,23 +660,37 @@ require __DIR__ . '/header.php';
         </div>
 
         <?php if ($isOldRevisionsMode && ($currentUser['role'] ?? '') === Authorization::ROLE_ADMIN): ?>
+            <?php
+                $cutoff30d = gmdate('Y-m-d H:i:s', time() - (\LightPress\Core\PostService::REVISION_RETENTION_DAYS * 86400));
+                $supersededRevsCount = (int)Database::fetchValue("SELECT COUNT(*) FROM post_revisions WHERE status = 'superseded'");
+                $histCond = "status IN ('superseded', 'applied') OR base_version < COALESCE((SELECT p.version FROM posts p WHERE p.id = post_revisions.post_id), 0)";
+                $historicalRevsCount = (int)Database::fetchValue("SELECT COUNT(*) FROM post_revisions WHERE {$histCond}");
+                $older30dRevsCount = (int)Database::fetchValue("SELECT COUNT(*) FROM post_revisions WHERE created_at < ? AND ({$histCond})", [$cutoff30d]);
+            ?>
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1.15rem; margin-bottom: 1rem;">
                 <div style="font-size: 0.85rem; color: var(--text-muted);">
                     <strong style="color: var(--primary);">Limpeza rápida:</strong> remove apenas snapshots antigos (os posts publicados e rascunhos ativos não são alterados).
                 </div>
                 <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                    <form method="POST" action="<?= buildFilterUrl([]) ?>" style="display:inline;" data-confirm="Deseja excluir definitivamente todas as revisões com status 'Substituída' (superseded)? Os posts originais permanecerão intactos." data-confirm-title="Limpar Substituídas" data-confirm-btn="Excluir Substituídas">
+                    <form method="POST" action="<?= buildFilterUrl([]) ?>" style="display:inline;" data-confirm="Deseja excluir definitivamente todas as <?= number_format($supersededRevsCount, 0, ',', '.') ?> revisões com status 'Substituída' (superseded)? Os posts originais permanecerão intactos." data-confirm-title="Limpar Substituídas" data-confirm-btn="Excluir Substituídas">
                         <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
                         <input type="hidden" name="prune_revisions_mode" value="superseded">
-                        <button type="submit" class="btn btn-secondary btn-sm">
-                            <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Excluir Todas Substituídas
+                        <button type="submit" class="btn btn-secondary btn-sm" <?= $supersededRevsCount === 0 ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : '' ?>>
+                            <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Excluir Substituídas (<?= number_format($supersededRevsCount, 0, ',', '.') ?>)
                         </button>
                     </form>
-                    <form method="POST" action="<?= buildFilterUrl([]) ?>" style="display:inline;" data-confirm="Deseja excluir definitivamente todas as revisões históricas com mais de 30 dias? Os posts originais e revisões pendentes ativas permanecerão intactos." data-confirm-title="Limpar Histórico (> 30 dias)" data-confirm-btn="Limpar (> 30 dias)">
+                    <form method="POST" action="<?= buildFilterUrl([]) ?>" style="display:inline;" data-confirm="Deseja excluir definitivamente todas as <?= number_format($older30dRevsCount, 0, ',', '.') ?> revisões históricas com mais de 30 dias? Os posts originais e revisões pendentes ativas permanecerão intactos." data-confirm-title="Limpar Histórico (> 30 dias)" data-confirm-btn="Limpar (> 30 dias)">
                         <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
                         <input type="hidden" name="prune_revisions_mode" value="older_than_30d">
-                        <button type="submit" class="btn btn-danger-soft btn-sm">
-                            <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Limpar Histórico (&gt; 30 dias)
+                        <button type="submit" class="btn btn-secondary btn-sm" <?= $older30dRevsCount === 0 ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : '' ?>>
+                            <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Mais de 30 dias (<?= number_format($older30dRevsCount, 0, ',', '.') ?>)
+                        </button>
+                    </form>
+                    <form method="POST" action="<?= buildFilterUrl([]) ?>" style="display:inline;" data-confirm="Deseja excluir definitivamente todo o histórico aplicado/antigo (<?= number_format($historicalRevsCount, 0, ',', '.') ?> revisões)? Os posts publicados e eventuais rascunhos ativos da versão atual permanecerão intactos." data-confirm-title="Limpar Histórico Completo" data-confirm-btn="Limpar Histórico">
+                        <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
+                        <input type="hidden" name="prune_revisions_mode" value="historical">
+                        <button type="submit" class="btn btn-danger-soft btn-sm" <?= $historicalRevsCount === 0 ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : '' ?>>
+                            <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Limpar Histórico Aplicado/Antigo (<?= number_format($historicalRevsCount, 0, ',', '.') ?>)
                         </button>
                     </form>
                 </div>
