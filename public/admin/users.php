@@ -26,10 +26,153 @@ if ($editId > 0) {
     $editUser = Database::fetchOne("SELECT * FROM users WHERE id = ? LIMIT 1", [$editId]);
 }
 
-// 1. Processar Criação ou Edição
+// 1. Processar Ações POST (Alternar Status, Excluir, Criar ou Editar)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Security::verifyCsrfToken(Security::getSafeString($_POST, '_csrf_token'))) {
         $error = "Token CSRF inválido ou expirado.";
+    } elseif ((int)($_POST['toggle_id'] ?? 0) > 0) {
+        $toggleUserId = (int)$_POST['toggle_id'];
+        if ($toggleUserId === (int)$currentUser['id']) {
+            $error = "Você não pode desativar seu próprio usuário.";
+        } else {
+            try {
+                Database::transaction(function () use ($toggleUserId): void {
+                    $forUpdate = Database::getDriver() === 'mysql' ? ' FOR UPDATE' : '';
+                    $targetToggle = Database::fetchOne(
+                        "SELECT id, role, is_active FROM users WHERE id = ?" . $forUpdate,
+                        [$toggleUserId]
+                    );
+
+                    if (!$targetToggle) {
+                        throw new \RuntimeException("Usuário não encontrado.");
+                    }
+
+                    if ($targetToggle['role'] === 'admin' && (int)$targetToggle['is_active'] === 1) {
+                        $otherAdmins = (int)Database::fetchValue(
+                            "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1 AND id != ?" . $forUpdate,
+                            [$toggleUserId]
+                        );
+                        if ($otherAdmins === 0) {
+                            throw new \RuntimeException("Não é permitido desativar o único administrador ativo do sistema.");
+                        }
+                    }
+
+                    Database::query(
+                        "UPDATE users SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END, session_version = session_version + 1 WHERE id = ?",
+                        [$toggleUserId]
+                    );
+                    Database::query(
+                        "UPDATE user_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND used_at IS NULL",
+                        [$toggleUserId]
+                    );
+                });
+
+                header("Location: /admin/users.php");
+                exit;
+            } catch (\Throwable $e) {
+                $error = $e->getMessage();
+            }
+        }
+    } elseif (Security::getSafeString($_POST, 'action', 'create') === 'delete') {
+        $deleteId = (int)($_POST['delete_id'] ?? 0);
+        $reassignToId = (int)($_POST['reassign_to_id'] ?? 0);
+
+        if ($deleteId <= 0) {
+            $error = "Usuário inválido para exclusão.";
+        } elseif ($deleteId === (int)$currentUser['id']) {
+            $error = "Você não pode excluir sua própria conta.";
+        } else {
+            try {
+                $deletedName = '';
+                $reassignedToName = '';
+                $reassignedCounts = ['posts' => 0, 'revisions' => 0, 'media' => 0];
+
+                Database::transaction(function () use ($deleteId, $reassignToId, &$deletedName, &$reassignedToName, &$reassignedCounts): void {
+                    $forUpdate = Database::getDriver() === 'mysql' ? ' FOR UPDATE' : '';
+                    $targetRow = Database::fetchOne(
+                        "SELECT id, name, role, is_active FROM users WHERE id = ?" . $forUpdate,
+                        [$deleteId]
+                    );
+
+                    if (!$targetRow) {
+                        throw new \RuntimeException("Usuário não encontrado.");
+                    }
+
+                    if ($targetRow['role'] === 'admin' && (int)$targetRow['is_active'] === 1) {
+                        $otherAdmins = (int)Database::fetchValue(
+                            "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1 AND id != ?" . $forUpdate,
+                            [$deleteId]
+                        );
+                        if ($otherAdmins === 0) {
+                            throw new \RuntimeException("Não é permitido excluir o único administrador ativo do sistema.");
+                        }
+                    }
+
+                    $postsCount = (int)Database::fetchValue(
+                        "SELECT COUNT(*) FROM posts WHERE user_id = ?" . $forUpdate,
+                        [$deleteId]
+                    );
+                    $revisionsCount = (int)Database::fetchValue(
+                        "SELECT COUNT(*) FROM post_revisions WHERE editor_id = ?" . $forUpdate,
+                        [$deleteId]
+                    );
+                    $mediaCount = (int)Database::fetchValue(
+                        "SELECT COUNT(*) FROM media WHERE user_id = ?" . $forUpdate,
+                        [$deleteId]
+                    );
+
+                    $hasLinkedContent = ($postsCount + $revisionsCount + $mediaCount) > 0;
+                    if ($hasLinkedContent) {
+                        if ($reassignToId <= 0 || $reassignToId === $deleteId) {
+                            throw new \RuntimeException(
+                                "Este usuário possui conteúdos vinculados ({$postsCount} matéria(s), {$revisionsCount} revisão(ões), {$mediaCount} mídia(s)). Selecione um usuário para reatribuir a autoria antes de excluir."
+                            );
+                        }
+
+                        $reassignTarget = Database::fetchOne(
+                            "SELECT id, name, is_active FROM users WHERE id = ?" . $forUpdate,
+                            [$reassignToId]
+                        );
+                        if (!$reassignTarget || (int)$reassignTarget['is_active'] !== 1) {
+                            throw new \RuntimeException("Usuário de destino para reatribuição não encontrado ou inativo.");
+                        }
+
+                        if ($postsCount > 0) {
+                            Database::query("UPDATE posts SET user_id = ? WHERE user_id = ?", [$reassignToId, $deleteId]);
+                        }
+                        if ($revisionsCount > 0) {
+                            Database::query("UPDATE post_revisions SET editor_id = ? WHERE editor_id = ?", [$reassignToId, $deleteId]);
+                        }
+                        if ($mediaCount > 0) {
+                            Database::query("UPDATE media SET user_id = ? WHERE user_id = ?", [$reassignToId, $deleteId]);
+                        }
+
+                        $reassignedToName = (string)$reassignTarget['name'];
+                        $reassignedCounts = [
+                            'posts' => $postsCount,
+                            'revisions' => $revisionsCount,
+                            'media' => $mediaCount,
+                        ];
+                    }
+
+                    Database::query("DELETE FROM users WHERE id = ?", [$deleteId]);
+                    $deletedName = (string)$targetRow['name'];
+                });
+
+                ObjectCache::flushGroup('post_items');
+                if ($editUser && (int)$editUser['id'] === $deleteId) {
+                    $editUser = null;
+                }
+
+                if ($reassignedToName !== '') {
+                    $message = "Usuário '{$deletedName}' excluído com sucesso! Conteúdos vinculados ({$reassignedCounts['posts']} matéria(s), {$reassignedCounts['revisions']} revisão(ões), {$reassignedCounts['media']} mídia(s)) foram reatribuídos para '{$reassignedToName}'.";
+                } else {
+                    $message = "Usuário '{$deletedName}' excluído com sucesso!";
+                }
+            } catch (\Throwable $e) {
+                $error = $e->getMessage();
+            }
+        }
     } else {
         $action = Security::getSafeString($_POST, 'action', 'create');
         $name = Security::getSafeString($_POST, 'name');
@@ -190,61 +333,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// 2. Alternar Status Ativo / Bloqueado (Estritamente via POST com CSRF)
-$toggleUserId = $_SERVER['REQUEST_METHOD'] === 'POST' ? (int)($_POST['toggle_id'] ?? 0) : 0;
-$csrfUsr = Security::getSafeString($_POST, '_csrf_token');
-if ($toggleUserId > 0 && Security::verifyCsrfToken($csrfUsr)) {
-    if ($toggleUserId === (int)$currentUser['id']) {
-        $error = "Você não pode desativar seu próprio usuário.";
-    } else {
-        try {
-            Database::transaction(function () use ($toggleUserId): void {
-                $forUpdate = Database::getDriver() === 'mysql' ? ' FOR UPDATE' : '';
-                $targetToggle = Database::fetchOne(
-                    "SELECT id, role, is_active FROM users WHERE id = ?" . $forUpdate,
-                    [$toggleUserId]
-                );
-
-                if (!$targetToggle) {
-                    throw new \RuntimeException("Usuário não encontrado.");
-                }
-
-                if ($targetToggle['role'] === 'admin' && (int)$targetToggle['is_active'] === 1) {
-                    $otherAdmins = (int)Database::fetchValue(
-                        "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1 AND id != ?" . $forUpdate,
-                        [$toggleUserId]
-                    );
-                    if ($otherAdmins === 0) {
-                        throw new \RuntimeException("Não é permitido desativar o único administrador ativo do sistema.");
-                    }
-                }
-
-                Database::query(
-                    "UPDATE users SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END, session_version = session_version + 1 WHERE id = ?",
-                    [$toggleUserId]
-                );
-                Database::query(
-                    "UPDATE user_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND used_at IS NULL",
-                    [$toggleUserId]
-                );
-            });
-
-            header("Location: /admin/users.php");
-            exit;
-        } catch (\Throwable $e) {
-            $error = $e->getMessage();
-        }
-    }
-}
-
-// Listar todos os usuários com contagem de matérias
+// Listar todos os usuários com contagem de matérias, revisões e mídias
 $users = Database::fetchAll(
-    "SELECT u.*, COUNT(p.id) as total_posts 
+    "SELECT u.*,
+            COUNT(p.id) as total_posts,
+            (SELECT COUNT(*) FROM posts p2 WHERE p2.user_id = u.id) as total_all_posts,
+            (SELECT COUNT(*) FROM post_revisions pr WHERE pr.editor_id = u.id) as total_revisions,
+            (SELECT COUNT(*) FROM media m WHERE m.user_id = u.id) as total_media
      FROM users u
      LEFT JOIN posts p ON p.user_id = u.id AND p.status = 'published'
      GROUP BY u.id
      ORDER BY u.name ASC"
 );
+
+$activeUsersForReassign = array_values(array_filter($users, static function (array $u): bool {
+    return (int)($u['is_active'] ?? 0) === 1;
+}));
 
 $csrfToken = Security::generateCsrfToken();
 $pageTitle = 'Gerenciador de Usuários e Autores';
@@ -261,6 +365,15 @@ require __DIR__ . '/header.php';
     input:focus, select:focus, textarea:focus { border-color: var(--primary-accent); box-shadow: 0 0 0 3px var(--primary-focus); }
     .token-box { background: var(--info-bg); border: 1px solid rgba(37, 99, 235, 0.25); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem; }
     .token-input { font-family: monospace; font-size: 0.85rem; background: var(--surface); margin-top: 0.25rem; cursor: pointer; }
+    .lp-modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none; align-items: center; justify-content: center; padding: 1rem; z-index: 1000; }
+    .lp-modal-backdrop.is-open { display: flex; }
+    .lp-modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); max-width: 480px; width: 100%; padding: 1.5rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); }
+    .lp-modal-title { font-size: 1.15rem; font-weight: 800; color: var(--primary); margin: 0 0 0.75rem; }
+    .lp-modal-summary { font-size: 0.9rem; color: var(--text); line-height: 1.5; margin-bottom: 1rem; }
+    .lp-modal-warn { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: var(--radius-sm); padding: 0.75rem; font-size: 0.84rem; margin-bottom: 1rem; }
+    .lp-modal-actions { display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1.25rem; }
+    .btn-danger { background: #dc2626; color: #fff; border: none; padding: 0.6rem 1.1rem; border-radius: var(--radius-sm); font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+    .btn-danger:hover { background: #b91c1c; }
 </style>
 
     <div class="container">
@@ -406,13 +519,24 @@ require __DIR__ . '/header.php';
                                     </a>
 
                                     <?php if ((int)$u['id'] !== (int)$currentUser['id']): ?>
-                                        <form method="POST" action="/admin/users.php" style="display:inline;" onsubmit="return confirm('Alternar status deste usuário? Se for bloqueado, suas sessões ativas serão canceladas imediatamente.');">
+                                        <form method="POST" action="/admin/users.php" style="display:inline; margin-right: 0.5rem;" onsubmit="return confirm('Alternar status deste usuário? Se for bloqueado, suas sessões ativas serão canceladas imediatamente.');">
                                             <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
                                             <input type="hidden" name="toggle_id" value="<?= (int)$u['id'] ?>">
-                                            <button type="submit" style="background:none; border:none; cursor:pointer; color: <?= $u['is_active'] ? '#dc2626' : '#16a34a' ?>; font-size: 0.85rem; font-weight: 600; padding:0;">
+                                            <button type="submit" style="background:none; border:none; cursor:pointer; color: <?= $u['is_active'] ? '#d97706' : '#16a34a' ?>; font-size: 0.85rem; font-weight: 600; padding:0;">
                                                 <?= $u['is_active'] ? 'Bloquear' : 'Ativar' ?>
                                             </button>
                                         </form>
+                                        <button type="button"
+                                                class="js-open-delete-user"
+                                                data-id="<?= (int)$u['id'] ?>"
+                                                data-name="<?= Security::e($u['name']) ?>"
+                                                data-username="<?= Security::e($u['username']) ?>"
+                                                data-posts="<?= (int)$u['total_all_posts'] ?>"
+                                                data-revisions="<?= (int)$u['total_revisions'] ?>"
+                                                data-media="<?= (int)$u['total_media'] ?>"
+                                                style="background:none; border:none; cursor:pointer; color: #dc2626; font-size: 0.85rem; font-weight: 700; padding:0;">
+                                            Excluir
+                                        </button>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -422,4 +546,109 @@ require __DIR__ . '/header.php';
             </div>
         </div>
     </div>
+
+    <!-- Modal de Exclusão e Reatribuição de Autoria -->
+    <div id="delete-user-modal" class="lp-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+        <div class="lp-modal">
+            <h3 id="delete-modal-title" class="lp-modal-title">Excluir Conta de Usuário</h3>
+            <form method="POST" action="/admin/users.php" id="delete-user-form">
+                <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="delete_id" id="delete-user-id" value="">
+
+                <p class="lp-modal-summary" id="delete-modal-summary"></p>
+
+                <div id="delete-reassign-box" style="display:none;">
+                    <div class="lp-modal-warn" id="delete-linked-info"></div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="reassign-to-id">Reatribuir autoria para:</label>
+                        <select name="reassign_to_id" id="reassign-to-id">
+                            <?php foreach ($activeUsersForReassign as $candidate): ?>
+                                <option value="<?= (int)$candidate['id'] ?>" <?= (int)$candidate['id'] === (int)$currentUser['id'] ? 'selected' : '' ?>>
+                                    <?= Security::e($candidate['name']) ?> (@<?= Security::e($candidate['username']) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 0.35rem;">
+                            Todas as matérias, revisões editoriais e mídias deste usuário passarão para o autor selecionado antes da exclusão.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="lp-modal-actions">
+                    <button type="button" class="btn btn-secondary" id="delete-modal-cancel">Cancelar</button>
+                    <button type="submit" class="btn-danger" id="delete-modal-submit">Confirmar Exclusão</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var modal = document.getElementById('delete-user-modal');
+            var deleteIdInput = document.getElementById('delete-user-id');
+            var summaryEl = document.getElementById('delete-modal-summary');
+            var reassignBox = document.getElementById('delete-reassign-box');
+            var linkedInfoEl = document.getElementById('delete-linked-info');
+            var reassignSelect = document.getElementById('reassign-to-id');
+            var cancelBtn = document.getElementById('delete-modal-cancel');
+            var submitBtn = document.getElementById('delete-modal-submit');
+            var currentUserId = <?= (int)$currentUser['id'] ?>;
+
+            function closeModal() {
+                modal.classList.remove('is-open');
+            }
+
+            document.querySelectorAll('.js-open-delete-user').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var id = parseInt(btn.getAttribute('data-id'), 10);
+                    var name = btn.getAttribute('data-name') || '';
+                    var username = btn.getAttribute('data-username') || '';
+                    var posts = parseInt(btn.getAttribute('data-posts'), 10) || 0;
+                    var revisions = parseInt(btn.getAttribute('data-revisions'), 10) || 0;
+                    var media = parseInt(btn.getAttribute('data-media'), 10) || 0;
+                    var hasLinked = (posts + revisions + media) > 0;
+
+                    deleteIdInput.value = String(id);
+                    summaryEl.textContent = 'Tem certeza que deseja excluir permanentemente a conta de ' + name + ' (@' + username + ')? Esta ação não pode ser desfeita.';
+
+                    var firstValidValue = '';
+                    Array.prototype.forEach.call(reassignSelect.options, function (opt) {
+                        var isSameUser = parseInt(opt.value, 10) === id;
+                        opt.disabled = isSameUser;
+                        opt.hidden = isSameUser;
+                        if (!isSameUser && firstValidValue === '') {
+                            firstValidValue = opt.value;
+                        }
+                    });
+
+                    if (hasLinked) {
+                        reassignBox.style.display = 'block';
+                        reassignSelect.required = true;
+                        reassignSelect.value = (currentUserId !== id) ? String(currentUserId) : firstValidValue;
+                        linkedInfoEl.textContent = 'Este usuário possui conteúdos vinculados: ' + posts + ' matéria(s), ' + revisions + ' revisão(ões) e ' + media + ' mídia(s).';
+                        submitBtn.textContent = 'Reatribuir e Excluir';
+                    } else {
+                        reassignBox.style.display = 'none';
+                        reassignSelect.required = false;
+                        submitBtn.textContent = 'Confirmar Exclusão';
+                    }
+
+                    modal.classList.add('is-open');
+                });
+            });
+
+            cancelBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+                    closeModal();
+                }
+            });
+        })();
+    </script>
     <?php require __DIR__ . '/footer.php'; ?>
