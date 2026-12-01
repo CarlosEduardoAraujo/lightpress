@@ -154,8 +154,26 @@ if ($delRevId > 0 && Security::verifyCsrfToken($tokenDelRev)) {
         });
 
         $queryParams = $_GET;
-        unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['bulk_ok'], $queryParams['_csrf_token']);
+        unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['bulk_ok'], $queryParams['pruned_revs'], $queryParams['_csrf_token']);
         $queryParams['rev_deleted'] = 1;
+        $qs = !empty($queryParams) ? '?' . http_build_query($queryParams) : '';
+        header('Location: /admin/dashboard.php' . $qs);
+        exit;
+    }
+}
+
+// Limpeza rápida em lote de revisões antigas (Estritamente via POST com CSRF; exclusivo para Admin)
+$pruneRevsMode = $_SERVER['REQUEST_METHOD'] === 'POST' ? Security::getSafeString($_POST, 'prune_revisions_mode') : '';
+$tokenPruneRevs = $_POST['_csrf_token'] ?? '';
+if (in_array($pruneRevsMode, ['superseded', 'older_than_30d'], true) && Security::verifyCsrfToken($tokenPruneRevs)) {
+    if (($currentUser['role'] ?? '') === Authorization::ROLE_ADMIN) {
+        $prunedCount = ($pruneRevsMode === 'superseded')
+            ? \LightPress\Core\PostService::pruneSupersededRevisions()
+            : \LightPress\Core\PostService::pruneOldRevisions(\LightPress\Core\PostService::REVISION_RETENTION_DAYS);
+
+        $queryParams = $_GET;
+        unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['rev_deleted'], $queryParams['bulk_ok'], $queryParams['_csrf_token']);
+        $queryParams['pruned_revs'] = $prunedCount;
         $qs = !empty($queryParams) ? '?' . http_build_query($queryParams) : '';
         header('Location: /admin/dashboard.php' . $qs);
         exit;
@@ -420,7 +438,7 @@ $formatDisplayDate = function(?string $dateStr, string $format = 'd/m/Y \à\s H:
 // Função auxiliar para montar links de paginação e filtros
 function buildFilterUrl(array $overrides = []): string {
     $current = $_GET;
-    unset($current['delete_id'], $current['delete_revision_id'], $current['rev_deleted'], $current['bulk_ok'], $current['toggle_featured_id'], $current['_csrf_token']);
+    unset($current['delete_id'], $current['delete_revision_id'], $current['rev_deleted'], $current['bulk_ok'], $current['pruned_revs'], $current['toggle_featured_id'], $current['_csrf_token']);
     $merged = array_merge($current, $overrides);
     // Remove chaves vazias
     $cleaned = array_filter($merged, fn($v) => $v !== '' && $v !== null && $v !== 0);
@@ -638,6 +656,30 @@ require __DIR__ . '/header.php';
                 <?= \LightPress\Core\Icon::svg('star_filled', '', 12) ?> Destaques <span class="tabular-nums" style="opacity: 0.8;">(<?= number_format($featuredPosts, 0, ',', '.') ?>)</span>
             </a>
         </div>
+
+        <?php if ($isOldRevisionsMode && ($currentUser['role'] ?? '') === Authorization::ROLE_ADMIN): ?>
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1.15rem; margin-bottom: 1rem;">
+                <div style="font-size: 0.85rem; color: var(--text-muted);">
+                    <strong style="color: var(--primary);">Limpeza rápida:</strong> remove apenas snapshots antigos (os posts publicados e rascunhos ativos não são alterados).
+                </div>
+                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                    <form method="POST" action="<?= buildFilterUrl([]) ?>" style="display:inline;" data-confirm="Deseja excluir definitivamente todas as revisões com status 'Substituída' (superseded)? Os posts originais permanecerão intactos." data-confirm-title="Limpar Substituídas" data-confirm-btn="Excluir Substituídas">
+                        <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
+                        <input type="hidden" name="prune_revisions_mode" value="superseded">
+                        <button type="submit" class="btn btn-secondary btn-sm">
+                            <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Excluir Todas Substituídas
+                        </button>
+                    </form>
+                    <form method="POST" action="<?= buildFilterUrl([]) ?>" style="display:inline;" data-confirm="Deseja excluir definitivamente todas as revisões históricas com mais de 30 dias? Os posts originais e revisões pendentes ativas permanecerão intactos." data-confirm-title="Limpar Histórico (> 30 dias)" data-confirm-btn="Limpar (> 30 dias)">
+                        <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
+                        <input type="hidden" name="prune_revisions_mode" value="older_than_30d">
+                        <button type="submit" class="btn btn-danger-soft btn-sm">
+                            <?= \LightPress\Core\Icon::svg('trash', '', 14) ?> Limpar Histórico (&gt; 30 dias)
+                        </button>
+                    </form>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <!-- Barra Contextual de Ações em Massa -->
         <form id="bulkActionForm" method="POST" action="<?= buildFilterUrl([]) ?>" style="display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; background: var(--surface); border: 1px solid var(--primary-accent); border-radius: var(--radius); padding: 0.75rem 1.15rem; margin-bottom: 1rem; box-shadow: var(--shadow-md);">
@@ -1159,7 +1201,14 @@ require __DIR__ . '/header.php';
                 }
             };
 
-            <?php if (!empty($_GET['rev_deleted'])): ?>
+            <?php if (isset($_GET['pruned_revs'])): ?>
+                document.addEventListener('DOMContentLoaded', function () {
+                    if (window.LPAdmin) {
+                        <?php $prunedRes = (int)$_GET['pruned_revs']; ?>
+                        window.LPAdmin.toast('<?= $prunedRes > 0 ? "Limpeza concluída: {$prunedRes} revisão(ões) removida(s) sem alterar os posts." : "Nenhuma revisão antiga elegível encontrada para remoção." ?>', '<?= $prunedRes > 0 ? 'success' : 'info' ?>');
+                    }
+                });
+            <?php elseif (!empty($_GET['rev_deleted'])): ?>
                 document.addEventListener('DOMContentLoaded', function () {
                     if (window.LPAdmin) {
                         window.LPAdmin.toast('Revisão excluída definitivamente! A matéria original foi preservada.', 'success');

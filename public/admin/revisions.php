@@ -116,6 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['restore_revision_id']
 
                         $newRevId = (int)Database::getConnection()->lastInsertId();
                         ImageProcessor::syncRefs($postId, $newRevId > 0 ? $newRevId : null, $rev['content_html'], $payload['featured_image'] ?? null);
+                        PostService::enforceRevisionLimit($postId);
 
                         $message = "A revisão #{$revId} foi restaurada como uma NOVA REVISÃO PENDENTE de aprovação. O artigo público no ar permaneceu inalterado.";
                     } else {
@@ -168,6 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['restore_revision_id']
 
                             $newRevId = (int)Database::getConnection()->lastInsertId();
                             ImageProcessor::syncRefs($postId, $newRevId > 0 ? $newRevId : null, $rev['content_html'], $payload['featured_image'] ?? null);
+                            PostService::enforceRevisionLimit($postId);
 
                             $message = "O artigo foi alterado ou publicado concorrentemente. A revisão foi restaurada com segurança como uma REVISÃO PENDENTE de aprovação para não sobrescrever a versão pública aprovada.";
                         } else {
@@ -186,6 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['restore_revision_id']
 
                             $newRevId = (int)Database::getConnection()->lastInsertId();
                             ImageProcessor::syncRefs($postId, $newRevId > 0 ? $newRevId : null, $rev['content_html'], $payload['featured_image'] ?? null);
+                            PostService::enforceRevisionLimit($postId);
 
                             $message = "Revisão #{$revId} restaurada no rascunho com sucesso!";
                         }

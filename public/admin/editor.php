@@ -333,6 +333,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                             $revId = (int)Database::getConnection()->lastInsertId();
                             ImageProcessor::syncRefs($postId, $revId > 0 ? $revId : null, $cleanHtml, $featuredImage);
+                            PostService::enforceRevisionLimit($postId);
 
                             $message = $canPublish
                                 ? "Esta matéria está publicada ou agendada. Suas alterações foram salvas como um RASCUNHO DE REVISÃO privada. A versão pública atual permaneceu inalterada. Clique em 'Publicar Alterações' quando desejar aplicar as mudanças no site."
@@ -418,6 +419,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         $revId = (int)Database::getConnection()->lastInsertId();
                         ImageProcessor::syncRefs($postId, $revId > 0 ? $revId : null, $cleanHtml, $featuredImage);
+                        PostService::enforceRevisionLimit($postId);
 
                         $message = ($statusVal === 'pending_review')
                             ? "Artigo enviado para revisão editorial com sucesso!"

@@ -506,6 +506,7 @@ class PostService
 
             $revId = (int)Database::getConnection()->lastInsertId();
             ImageProcessor::syncRefs($postId, $revId > 0 ? $revId : null, $contentHtml, $featuredImage);
+            self::enforceRevisionLimit($postId);
 
             // Invalidação e registro de purga de cache (LP-09)
             $newPublishedCount = (int)Database::fetchValue("SELECT COUNT(*) FROM posts WHERE status = 'published' AND published_at <= CURRENT_TIMESTAMP");
@@ -814,5 +815,104 @@ class PostService
 
         // 4. Fallback de alta concorrência/colisão: gera sufixo pseudoaleatório curto
         return "{$baseSlug}-" . bin2hex(random_bytes(3));
+    }
+
+    /**
+     * Limite padrão de revisões históricas preservadas por artigo.
+     */
+    public const MAX_REVISIONS_PER_POST = 5;
+
+    /**
+     * Retenção padrão em dias para poda automática de revisões históricas.
+     */
+    public const REVISION_RETENTION_DAYS = 30;
+
+    /**
+     * Remove revisões históricas excedentes de um artigo mantendo as mais recentes
+     * e preservando intactas revisões ativas ('draft' / 'pending_review') da versão atual.
+     */
+    public static function enforceRevisionLimit(int $postId, int $maxHistory = self::MAX_REVISIONS_PER_POST): int
+    {
+        if ($postId <= 0 || $maxHistory < 1) {
+            return 0;
+        }
+
+        $currentVersion = (int)(Database::fetchValue("SELECT version FROM posts WHERE id = ? LIMIT 1", [$postId]) ?? 0);
+        if ($currentVersion <= 0) {
+            return 0;
+        }
+
+        $rows = Database::fetchAll(
+            "SELECT id FROM post_revisions
+             WHERE post_id = ?
+               AND (status IN ('superseded', 'applied') OR base_version < ?)
+             ORDER BY id DESC",
+            [$postId, $currentVersion]
+        );
+
+        if (count($rows) <= $maxHistory) {
+            return 0;
+        }
+
+        $excessIds = array_values(array_filter(
+            array_map(static fn(array $r): int => (int)($r['id'] ?? 0), array_slice($rows, $maxHistory)),
+            static fn(int $id): bool => $id > 0
+        ));
+
+        return self::deleteRevisionIds($excessIds);
+    }
+
+    /**
+     * Remove todas as revisões com status 'superseded' e seus vínculos em media_refs.
+     */
+    public static function pruneSupersededRevisions(): int
+    {
+        $deleted = 0;
+        Database::transaction(static function () use (&$deleted): void {
+            Database::query(
+                "DELETE FROM media_refs WHERE revision_id IN (SELECT id FROM post_revisions WHERE status = 'superseded')"
+            );
+            $stmt = Database::query("DELETE FROM post_revisions WHERE status = 'superseded'");
+            $deleted = $stmt->rowCount();
+        });
+        return $deleted;
+    }
+
+    /**
+     * Remove revisões históricas mais antigas que N dias, preservando posts e revisões ativas da versão atual.
+     */
+    public static function pruneOldRevisions(int $days = self::REVISION_RETENTION_DAYS): int
+    {
+        $days = max(1, $days);
+        $cutoffUtc = gmdate('Y-m-d H:i:s', time() - ($days * 86400));
+        $deleted = 0;
+
+        Database::transaction(static function () use ($cutoffUtc, &$deleted): void {
+            $condition = "created_at < ? AND (status IN ('superseded', 'applied') OR base_version < COALESCE((SELECT p.version FROM posts p WHERE p.id = post_revisions.post_id), 0))";
+            Database::query(
+                "DELETE FROM media_refs WHERE revision_id IN (SELECT id FROM post_revisions WHERE {$condition})",
+                [$cutoffUtc]
+            );
+            $stmt = Database::query("DELETE FROM post_revisions WHERE {$condition}", [$cutoffUtc]);
+            $deleted = $stmt->rowCount();
+        });
+
+        return $deleted;
+    }
+
+    /**
+     * Remove uma lista específica de revisões e seus vínculos em media_refs.
+     *
+     * @param int[] $revisionIds
+     */
+    private static function deleteRevisionIds(array $revisionIds): int
+    {
+        if (empty($revisionIds)) {
+            return 0;
+        }
+        $ph = implode(',', array_fill(0, count($revisionIds), '?'));
+        Database::query("DELETE FROM media_refs WHERE revision_id IN ({$ph})", $revisionIds);
+        $stmt = Database::query("DELETE FROM post_revisions WHERE id IN ({$ph})", $revisionIds);
+        return $stmt->rowCount();
     }
 }

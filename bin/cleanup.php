@@ -84,4 +84,12 @@ if (is_dir($logDir)) {
 }
 echo "  - Arquivos de rate-limit expirados removidos: {$deletedRateLimits}\n";
 
+// 6. Poda automática de revisões históricas com mais de 30 dias (preserva posts e revisões ativas)
+try {
+    $prunedRevisions = \LightPress\Core\PostService::pruneOldRevisions(\LightPress\Core\PostService::REVISION_RETENTION_DAYS);
+    echo "  - Revisões históricas (> 30 dias) podadas: {$prunedRevisions}\n";
+} catch (\Throwable $e) {
+    echo "  [ERRO] Falha ao podar revisões antigas: " . $e->getMessage() . "\n";
+}
+
 echo "[LightPress Cleanup] Concluído com sucesso.\n";

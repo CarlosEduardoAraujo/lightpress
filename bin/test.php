@@ -1028,6 +1028,17 @@ assertTest("DASH-REV-02: dashboard.php suporta exclusão individual de revisão 
 assertTest("DASH-REV-03: dashboard.php suporta exclusão em massa de revisões (delete_revisions) sem alterar posts", str_contains($dashboardPhp, "bulkAction === 'delete_revisions'") && str_contains($dashboardPhp, "DELETE FROM media_refs WHERE revision_id IN"));
 assertTest("DASH-REV-04: dashboard.php verifica Authorization::ACTION_DELETE_POST ao excluir revisões", str_contains($dashboardPhp, "Authorization::can(\$currentUser, Authorization::ACTION_DELETE_POST, ['id' => \$targetRev['post_id'], 'user_id' => \$targetRev['user_id']])"));
 
+$cleanupPhp = file_get_contents(dirname(__DIR__) . '/bin/cleanup.php');
+$editorPhp = file_get_contents(dirname(__DIR__) . '/public/admin/editor.php');
+$revisionsPhp = file_get_contents(dirname(__DIR__) . '/public/admin/revisions.php');
+$postServicePhp = file_get_contents(dirname(__DIR__) . '/core/PostService.php');
+
+assertTest("REV-PRUNE-01: PostService define MAX_REVISIONS_PER_POST = 5 e REVISION_RETENTION_DAYS = 30", \LightPress\Core\PostService::MAX_REVISIONS_PER_POST === 5 && \LightPress\Core\PostService::REVISION_RETENTION_DAYS === 30);
+assertTest("REV-PRUNE-02: PostService possui enforceRevisionLimit, pruneSupersededRevisions e pruneOldRevisions", str_contains($postServicePhp, 'function enforceRevisionLimit') && str_contains($postServicePhp, 'function pruneSupersededRevisions') && str_contains($postServicePhp, 'function pruneOldRevisions'));
+assertTest("REV-PRUNE-03: PostService::publishOrUpdate, editor.php e revisions.php aplicam enforceRevisionLimit", str_contains($postServicePhp, 'self::enforceRevisionLimit($postId)') && str_contains($editorPhp, 'PostService::enforceRevisionLimit($postId)') && str_contains($revisionsPhp, 'PostService::enforceRevisionLimit($postId)'));
+assertTest("REV-PRUNE-04: bin/cleanup.php executa PostService::pruneOldRevisions(30d) diariamente", str_contains($cleanupPhp, 'PostService::pruneOldRevisions'));
+assertTest("REV-PRUNE-05: dashboard.php possui limpeza rápida em lote (superseded e older_than_30d) restrita a admin", str_contains($dashboardPhp, 'prune_revisions_mode') && str_contains($dashboardPhp, 'pruneSupersededRevisions()') && str_contains($dashboardPhp, 'Authorization::ROLE_ADMIN'));
+
 // -------------------------------------------------------------
 // Relatório Final
 // -------------------------------------------------------------
