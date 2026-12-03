@@ -91,8 +91,8 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
         <link rel="icon" href="/favicon.ico">
     <?php endif; ?>
 
-    <?= Seo::renderMetaTags($post ?? null, $config) ?>
-    <?= Seo::renderJsonLd($post ?? null, $config) ?>
+    <?= Seo::renderMetaTags($post ?? null, $config, $seoContext ?? []) ?>
+    <?= Seo::renderJsonLd($post ?? null, $config, $seoContext ?? []) ?>
 
     <?php if (!empty($post['featured_image'])):
         $heroPreloadImg = (string)$post['featured_image'];

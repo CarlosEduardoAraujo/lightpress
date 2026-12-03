@@ -1207,7 +1207,10 @@ class ImageProcessor
             file_exists("{$targetDir}/{$fileBase}-thumb.webp") || 
             file_exists("{$targetDir}/{$fileBase}-thumb.avif") || 
             file_exists("{$targetDir}/{$fileBase}-1920.webp") || 
-            file_exists("{$targetDir}/{$fileBase}-1920.avif")
+            file_exists("{$targetDir}/{$fileBase}-1920.avif") ||
+            file_exists("{$targetDir}/{$fileBase}-16x9.webp") ||
+            file_exists("{$targetDir}/{$fileBase}-4x3.webp") ||
+            file_exists("{$targetDir}/{$fileBase}-1x1.webp")
         ) {
             $fileBase = "{$cleanSlug}-{$shortToken}-{$counter}";
             $counter++;
@@ -1338,6 +1341,62 @@ class ImageProcessor
                 unset($resized);
             }
 
+            // Recortes WebP de alta resolução para Google Discover / JSON-LD (16:9, 4:3 e 1:1) sem upscaling
+            $discoverSpecs = [
+                'discover_16x9' => ['ratio_w' => 16, 'ratio_h' => 9, 'max_w' => 1600, 'suffix' => '16x9'],
+                'discover_4x3'  => ['ratio_w' => 4,  'ratio_h' => 3, 'max_w' => 1200, 'suffix' => '4x3'],
+                'discover_1x1'  => ['ratio_w' => 1,  'ratio_h' => 1, 'max_w' => 1200, 'suffix' => '1x1'],
+            ];
+
+            foreach ($discoverSpecs as $dKey => $dSpec) {
+                $cropped = $this->cropAspectWithoutUpscale(
+                    $source,
+                    $origWidth,
+                    $origHeight,
+                    $dSpec['ratio_w'],
+                    $dSpec['ratio_h'],
+                    $dSpec['max_w']
+                );
+                if ($cropped === null) {
+                    continue;
+                }
+
+                $dw = imagesx($cropped);
+                $dh = imagesy($cropped);
+                $dFilename = "{$fileBase}-{$dSpec['suffix']}.webp";
+                $dStaging = "{$this->stagingDir}/{$mediaId}_{$dFilename}";
+                $dTarget = "{$targetDir}/{$dFilename}";
+
+                imagewebp($cropped, $dStaging, $this->webpQuality);
+                unset($cropped);
+
+                if (file_exists($dStaging) && filesize($dStaging) > 0) {
+                    $dSize = filesize($dStaging);
+                    $targetFh = @fopen($dTarget, 'xb');
+                    if ($targetFh !== false) {
+                        $stagingFh = fopen($dStaging, 'rb');
+                        if ($stagingFh !== false) {
+                            stream_copy_to_stream($stagingFh, $targetFh);
+                            fclose($stagingFh);
+                            fclose($targetFh);
+                            @unlink($dStaging);
+                            @chmod($dTarget, 0664);
+                            $manifest['variants'][$dKey]['webp'] = [
+                                'url' => "{$relativeDir}/{$dFilename}",
+                                'width' => $dw,
+                                'height' => $dh,
+                                'mime' => 'image/webp',
+                                'size' => $dSize,
+                            ];
+                            continue;
+                        }
+                        fclose($targetFh);
+                        @unlink($dTarget);
+                    }
+                }
+                @unlink($dStaging);
+            }
+
             unset($source);
 
             // Remover arquivo temporário de origem
@@ -1431,6 +1490,110 @@ class ImageProcessor
 
         imagecopyresampled($dest, $source, 0, 0, $cropX, $cropY, $targetW, $targetH, $cropW, $cropH);
         return $dest;
+    }
+
+    /**
+     * Realiza corte centralizado na proporção exata sem jamais ampliar a imagem (no upscaling).
+     * Retorna null se o recorte resultar em menos de 50.000 pixels (mínimo exigido pelo Google).
+     */
+    private function cropAspectWithoutUpscale(\GdImage $source, int $origW, int $origH, int $ratioW, int $ratioH, int $maxTargetW): ?\GdImage
+    {
+        if ($origW <= 0 || $origH <= 0 || $ratioW <= 0 || $ratioH <= 0) {
+            return null;
+        }
+
+        $targetRatio = $ratioW / $ratioH;
+        $srcRatio = $origW / $origH;
+
+        if ($srcRatio > $targetRatio) {
+            $cropH = $origH;
+            $cropW = (int)floor($origH * $targetRatio);
+            $cropX = (int)floor(($origW - $cropW) / 2);
+            $cropY = 0;
+        } else {
+            $cropW = $origW;
+            $cropH = (int)floor($origW / $targetRatio);
+            $cropX = 0;
+            $cropY = (int)floor(($origH - $cropH) / 2);
+        }
+
+        if ($cropW <= 0 || $cropH <= 0) {
+            return null;
+        }
+
+        if ($cropW > $maxTargetW) {
+            $outW = $maxTargetW;
+            $outH = max(1, (int)round($maxTargetW / $targetRatio));
+        } else {
+            $outW = $cropW;
+            $outH = $cropH;
+        }
+
+        // Requisito mínimo do Google Article Structured Data: >= 50.000 pixels
+        if (($outW * $outH) < 50000) {
+            return null;
+        }
+
+        $dest = imagecreatetruecolor($outW, $outH);
+        imagealphablending($dest, false);
+        imagesavealpha($dest, true);
+        imagecopyresampled($dest, $source, 0, 0, $cropX, $cropY, $outW, $outH, $cropW, $cropH);
+
+        return $dest;
+    }
+
+    /**
+     * Retorna array de URLs absolutas em múltiplas proporções (16:9, 4:3 e 1:1) para Schema.org / Google Discover.
+     * Faz fallback transparente para a URL WebP principal caso a mídia seja legada sem recortes.
+     *
+     * @return list<string>
+     */
+    public static function getSchemaImageUrls(string $imageUrl, ?string $mediaId = null, string $canonicalOrigin = ''): array
+    {
+        if ($imageUrl === '') {
+            return [];
+        }
+
+        $origin = rtrim($canonicalOrigin, '/');
+        $makeAbsolute = static function (string $u) use ($origin): string {
+            if ($u === '') {
+                return '';
+            }
+            if (str_starts_with($u, 'http://') || str_starts_with($u, 'https://')) {
+                return $u;
+            }
+            return $origin !== '' ? $origin . '/' . ltrim($u, '/') : '/' . ltrim($u, '/');
+        };
+
+        $path = self::descriptionPath($imageUrl);
+        $manifest = $path !== '' ? self::getManifestForPath($path, $mediaId) : null;
+
+        $urls = [];
+        if (is_array($manifest)) {
+            $rawVariants = (isset($manifest['variants']) && is_array($manifest['variants']))
+                ? $manifest['variants']
+                : $manifest;
+
+            foreach (['discover_16x9', 'discover_4x3', 'discover_1x1'] as $k) {
+                $cand = $rawVariants[$k]['webp']['url'] ?? '';
+                if (is_string($cand) && $cand !== '') {
+                    $abs = $makeAbsolute($cand);
+                    if ($abs !== '' && !in_array($abs, $urls, true)) {
+                        $urls[] = $abs;
+                    }
+                }
+            }
+        }
+
+        if (empty($urls)) {
+            $webpFallback = self::toWebpUrl($imageUrl);
+            $absFallback = $makeAbsolute($webpFallback !== '' ? $webpFallback : $imageUrl);
+            if ($absFallback !== '') {
+                $urls[] = $absFallback;
+            }
+        }
+
+        return $urls;
     }
 
     /**

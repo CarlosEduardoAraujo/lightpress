@@ -16,7 +16,7 @@ class PostService
 {
     public const RESERVED_SLUGS = [
         'admin', 'api', 'uploads', 'assets', 'storage', 'busca', 'feed',
-        'feed.xml', 'sitemap', 'sitemap.xml', 'sitemap-main.xml', 'page', 'categoria', 'tag', 'noticia', 'blog'
+        'feed.xml', 'sitemap', 'sitemap.xml', 'sitemap-main.xml', 'page', 'categoria', 'tag', 'noticia', 'blog', 'autor'
     ];
 
     /**
@@ -63,6 +63,7 @@ class PostService
             }
 
             Schema::ensureRevisionsSchema(Database::getConnection(), $driver);
+            Schema::ensureDiscoverSeoSchema(Database::getConnection(), $driver);
             self::$enumChecked = true;
         } catch (\Throwable $e) {
             throw $e;
@@ -240,26 +241,28 @@ class PostService
         $seoTitle = $data['seo_title'] ?? null;
         $seoDesc = $data['seo_description'] ?? null;
         $focusKw = $data['focus_keyword'] ?? null;
+        $discoverTitle = isset($data['discover_title']) ? (trim((string)$data['discover_title']) ?: null) : null;
+        $keyTakeaways = self::normalizeKeyTakeaways($data['key_takeaways'] ?? null);
 
         return Database::transaction(function (\PDO $pdo) use (
             $userId, $slug, $title, $summary, $category, $tags, $featuredImage, $featuredMediaId,
-            $contentJson, $contentHtml, $seoTitle, $seoDesc, $focusKw, &$createdRevId
+            $contentJson, $contentHtml, $seoTitle, $seoDesc, $focusKw, $discoverTitle, $keyTakeaways, &$createdRevId
         ): int {
             // 1. Inserir artigo em posts
             Database::query(
                 "INSERT INTO posts (
                     user_id, slug, title, summary, category, tags, featured_image, featured_media_id,
                     content_json, content_html, status, is_featured, version,
-                    seo_title, seo_description, focus_keyword, published_at, updated_at
+                    seo_title, seo_description, focus_keyword, discover_title, key_takeaways, published_at, updated_at
                 ) VALUES (
                     ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, 'draft', 0, 1,
-                    ?, ?, ?, NULL, CURRENT_TIMESTAMP
+                    ?, ?, ?, ?, ?, NULL, CURRENT_TIMESTAMP
                 )",
                 [
                     $userId, $slug, $title, $summary, $category, $tags, $featuredImage, $featuredMediaId,
                     $contentJson, $contentHtml,
-                    $seoTitle, $seoDesc, $focusKw
+                    $seoTitle, $seoDesc, $focusKw, $discoverTitle, $keyTakeaways
                 ]
             );
 
@@ -284,6 +287,8 @@ class PostService
                 'seo_title' => $seoTitle,
                 'seo_description' => $seoDesc,
                 'focus_keyword' => $focusKw,
+                'discover_title' => $discoverTitle,
+                'key_takeaways' => $keyTakeaways,
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
             Database::query(
@@ -331,6 +336,9 @@ class PostService
                 "SELECT id, user_id, slug, category, tags, status, is_featured, version, published_at FROM posts WHERE id = ?" . (Database::getDriver() === 'mysql' ? ' FOR UPDATE' : ''),
                 [$postId]
             );
+            $currentUpdatedAt = $current
+                ? (string)(Database::fetchValue("SELECT updated_at FROM posts WHERE id = ? LIMIT 1", [$postId]) ?? '')
+                : '';
 
             $prevCatCount = (!empty($current) && !empty($current['category'])) 
                 ? (int)Database::fetchValue("SELECT COUNT(*) FROM posts WHERE category = ? AND status = 'published' AND published_at <= CURRENT_TIMESTAMP", [$current['category']]) 
@@ -417,6 +425,8 @@ class PostService
             $seoTitle = $data['seo_title'] ?? null;
             $seoDesc = $data['seo_description'] ?? null;
             $focusKw = $data['focus_keyword'] ?? null;
+            $discoverTitle = isset($data['discover_title']) ? (trim((string)$data['discover_title']) ?: null) : null;
+            $keyTakeaways = self::normalizeKeyTakeaways($data['key_takeaways'] ?? null);
 
             // Tratamento de Data de Publicação e Agendamento (em UTC estrito)
             $nowUtc = gmdate('Y-m-d H:i:s');
@@ -459,6 +469,15 @@ class PostService
 
             $isNowPublished = ($targetStatus === 'published');
             $isFirstPublish = ($isNowPublished && ($current['status'] ?? '') !== 'published');
+            $isSignificantUpdate = !array_key_exists('is_significant_update', $data) || !empty($data['is_significant_update']);
+
+            if (($current['status'] ?? '') === 'published' && $isNowPublished && !$isSignificantUpdate) {
+                $updatedAtVal = $currentUpdatedAt !== '' ? $currentUpdatedAt : $nowUtc;
+            } elseif ($isFirstPublish) {
+                $updatedAtVal = $publishedAt;
+            } else {
+                $updatedAtVal = $nowUtc;
+            }
 
             $newVersion = (int)$current['version'] + 1;
 
@@ -467,12 +486,14 @@ class PostService
                 "UPDATE posts SET
                     slug = ?, title = ?, summary = ?, category = ?, tags = ?, featured_image = ?, featured_media_id = ?,
                     content_json = ?, content_html = ?, status = ?, is_featured = ?, version = ?,
-                    seo_title = ?, seo_description = ?, focus_keyword = ?, published_at = ?, updated_at = CURRENT_TIMESTAMP
+                    seo_title = ?, seo_description = ?, focus_keyword = ?, discover_title = ?, key_takeaways = ?,
+                    published_at = ?, updated_at = ?
                  WHERE id = ? AND version = ?",
                 [
                     $slug, $title, $summary, $category, $tags, $featuredImage, $featuredMediaId,
                     $contentJson, $contentHtml, $targetStatus, $isFeatured, $newVersion,
-                    $seoTitle, $seoDesc, $focusKw, $publishedAt,
+                    $seoTitle, $seoDesc, $focusKw, $discoverTitle, $keyTakeaways,
+                    $publishedAt, $updatedAtVal,
                     $postId, $knownVersion
                 ]
             );
@@ -760,6 +781,34 @@ class PostService
             }
         }
 
+        // Página pública do autor (/autor/{username}/)
+        $authorIds = array_values(array_unique(array_filter([
+            (int)($post['user_id'] ?? 0),
+            (int)($previous['user_id'] ?? 0),
+        ])));
+        if (!empty($authorIds)) {
+            try {
+                $ph = implode(',', array_fill(0, count($authorIds), '?'));
+                $authors = Database::fetchAll("SELECT id, username FROM users WHERE id IN ({$ph})", $authorIds);
+                foreach ($authors as $au) {
+                    $uName = trim((string)($au['username'] ?? ''));
+                    if ($uName !== '') {
+                        $urls[] = "/autor/{$uName}/";
+                        $aTotal = (int)Database::fetchValue(
+                            "SELECT COUNT(*) FROM posts WHERE user_id = ? AND status = 'published' AND published_at <= CURRENT_TIMESTAMP",
+                            [(int)$au['id']]
+                        );
+                        $aPages = min($maxAllowedPages, max(1, (int)ceil($aTotal / $perPage)));
+                        for ($p = 2; $p <= $aPages; $p++) {
+                            $urls[] = "/autor/{$uName}/page/{$p}/";
+                        }
+                    }
+                }
+            } catch (\Throwable) {
+                // Silencioso se o banco estiver indisponível durante testes isolados
+            }
+        }
+
         $allUrls = array_merge($urls, $sitemapPartUrls);
         return array_values(array_unique($allUrls));
     }
@@ -951,5 +1000,59 @@ class PostService
         Database::query("DELETE FROM media_refs WHERE revision_id IN ({$ph})", $revisionIds);
         $stmt = Database::query("DELETE FROM post_revisions WHERE id IN ({$ph})", $revisionIds);
         return $stmt->rowCount();
+    }
+
+    /**
+     * Normaliza os tópicos do bloco "Em Resumo" para armazenamento seguro em JSON.
+     */
+    public static function normalizeKeyTakeaways(mixed $raw): ?string
+    {
+        $items = self::parseKeyTakeaways($raw);
+        if (empty($items)) {
+            return null;
+        }
+        return json_encode($items, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Converte key_takeaways (JSON, array ou texto com quebras de linha) em lista limpa de até 5 tópicos.
+     *
+     * @return list<string>
+     */
+    public static function parseKeyTakeaways(mixed $raw): array
+    {
+        $candidates = [];
+        if (is_array($raw)) {
+            $candidates = $raw;
+        } elseif (is_string($raw)) {
+            $trimmed = trim($raw);
+            if ($trimmed === '') {
+                return [];
+            }
+            if (str_starts_with($trimmed, '[')) {
+                $decoded = json_decode($trimmed, true);
+                if (is_array($decoded)) {
+                    $candidates = $decoded;
+                }
+            } else {
+                $candidates = preg_split('/\r?\n/', $trimmed) ?: [];
+            }
+        }
+
+        $result = [];
+        foreach ($candidates as $item) {
+            if (!is_scalar($item)) {
+                continue;
+            }
+            $clean = trim(strip_tags((string)$item));
+            if ($clean !== '') {
+                $result[] = mb_substr($clean, 0, 280);
+            }
+            if (count($result) >= 5) {
+                break;
+            }
+        }
+
+        return $result;
     }
 }

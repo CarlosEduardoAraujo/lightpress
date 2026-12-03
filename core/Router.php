@@ -222,6 +222,12 @@ class Router
             return null;
         }
 
+        // Canonicalização de Autor: /autor/{username}/page/1 -> /autor/{username}/ (301)
+        if (preg_match('~^/autor/([^/]+)/page/1/?$~', $path, $matches)) {
+            $this->redirect('/autor/' . $matches[1] . '/', 301);
+            return null;
+        }
+
         // Redirecionamento de compatibilidade: /noticia/{slug} -> /{slug}/ (301)
         if (preg_match('~^/noticia/([^/]+)/?$~', $path, $matches)) {
             $this->redirect('/' . $matches[1] . '/', 301);

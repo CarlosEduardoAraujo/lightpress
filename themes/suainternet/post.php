@@ -5,6 +5,7 @@ use LightPress\Core\BlockCompiler;
 use LightPress\Core\Database;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\ObjectCache;
+use LightPress\Core\PostService;
 use LightPress\Core\Security;
 use LightPress\Core\ThemeManager;
 
@@ -23,10 +24,26 @@ $shareWhatsappUrl = 'https://wa.me/?text=' . rawurlencode($shareText);
 $shareTelegramUrl = 'https://t.me/share/url?url=' . rawurlencode($sharePermalink) . '&text=' . rawurlencode($shareTitle);
 $shareEmailUrl = 'mailto:?subject=' . rawurlencode($shareTitle) . '&body=' . rawurlencode($shareText);
 
-$authorBoxName = (string)ThemeManager::option('author_box_name', 'Carlos Araújo');
-$authorBoxAvatarOpt = trim((string)ThemeManager::option('author_box_avatar', '/uploads/2026/04/carlos-araujo-perfil.webp'));
-$authorBoxAvatar = $authorBoxAvatarOpt !== '' ? BlockCompiler::sanitizeImageUrl($authorBoxAvatarOpt) : '';
-$authorBoxBio = (string)ThemeManager::option('author_box_bio', 'Especialista em tecnologia e fundador da SuaInternet.COM. Com sólida experiência em desenvolvimento de software e inteligência artificial, dedica-se a criar soluções de alta performance e sites otimizados que conectam marcas a resultados. Entusiasta de sistemas Linux e automação, partilha aqui análises técnicas e tendências do ecossistema digital.');
+$fallbackAuthorName = trim((string)ThemeManager::option('author_box_name', 'Equipe SuaInternet.COM'));
+$authorName = trim((string)($post['author_name'] ?? ''));
+if ($authorName === '') {
+    $authorName = $fallbackAuthorName !== '' ? $fallbackAuthorName : 'Equipe SuaInternet.COM';
+}
+$authorInitial = mb_strtoupper(mb_substr($authorName, 0, 1, 'UTF-8'), 'UTF-8');
+
+$rawAuthorAvatar = trim((string)($post['author_avatar'] ?? ''));
+$authorAvatar = $rawAuthorAvatar !== '' ? BlockCompiler::sanitizeImageUrl($rawAuthorAvatar) : '';
+
+$authorBio = trim((string)($post['author_bio'] ?? ''));
+if ($authorBio === '') {
+    $authorBio = 'Conteúdo produzido pela equipe editorial da SuaInternet.COM.';
+}
+$authorUsername = trim((string)($post['author_username'] ?? ''));
+$authorUrl = $authorUsername !== '' ? '/autor/' . rawurlencode($authorUsername) . '/' : '';
+$pubTs = !empty($post['published_at']) ? strtotime((string)$post['published_at']) : false;
+$modTs = !empty($post['updated_at']) ? strtotime((string)$post['updated_at']) : false;
+$showUpdatedBadge = ($pubTs !== false && $modTs !== false && ($modTs - $pubTs) > 300);
+$takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
 
 $recentSidebarPosts = ObjectCache::remember('suainternet_recent_posts_sidebar:' . $postId, 300, static function () use ($postId): array {
     $nowUtc = gmdate('Y-m-d H:i:s');
@@ -69,13 +86,27 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
         </h1>
 
         <div class="flex items-center gap-4 mb-8 border-b border-white/10 pb-6">
-            <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary overflow-hidden">
-                <span class="material-symbols-outlined">person</span>
+            <div class="w-10 h-10 rounded-full bg-primary/20 border border-white/10 flex items-center justify-center text-primary font-bold overflow-hidden shrink-0">
+                <?php if ($authorAvatar !== ''): ?>
+                    <img src="<?= Security::e($authorAvatar) ?>" alt="<?= Security::e($authorName) ?>" class="w-full h-full object-cover" loading="eager">
+                <?php else: ?>
+                    <span><?= Security::e($authorInitial) ?></span>
+                <?php endif; ?>
             </div>
             <div>
-                <p class="text-white text-sm font-bold">Por <?= Security::e((string)($post['author_name'] ?? 'Equipe')) ?></p>
+                <p class="text-white text-sm font-bold flex items-center gap-1.5">
+                    <?php if ($authorUrl !== ''): ?>
+                        <a href="<?= Security::e($authorUrl) ?>" class="hover:text-primary transition-colors">Por <?= Security::e($authorName) ?></a>
+                    <?php else: ?>
+                        <span>Por <?= Security::e($authorName) ?></span>
+                    <?php endif; ?>
+                    <span class="material-symbols-outlined text-emerald-400 text-base" title="Autor Verificado">verified</span>
+                </p>
                 <p class="text-white/60 text-xs">
-                    <?= date('d/m/Y', strtotime((string)($post['published_at'] ?? 'now')) ?: time()) ?>
+                    <time datetime="<?= Security::e((string)($post['published_at'] ?? '')) ?>">Publicado em <?= date('d/m/Y', $pubTs ?: time()) ?></time>
+                    <?php if ($showUpdatedBadge): ?>
+                        &bull; <time datetime="<?= Security::e((string)($post['updated_at'] ?? '')) ?>">Atualizado em <?= date('d/m/Y \à\s H:i', $modTs ?: time()) ?></time>
+                    <?php endif; ?>
                     &bull; <?= (int)($readingTime ?? 2) ?> min de leitura
                 </p>
             </div>
@@ -100,26 +131,22 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
         <article class="lg:col-span-8" <?= empty($isPreview) ? 'data-view-endpoint="/api/view/' . (int)$post['id'] . '"' : '' ?>>
+            <?php if (!empty($takeaways)): ?>
+                <aside class="lp-key-takeaways" aria-label="Em resumo">
+                    <h2>O que você precisa saber</h2>
+                    <ul>
+                        <?php foreach ($takeaways as $tkItem): ?>
+                            <li><?= Security::e($tkItem) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </aside>
+            <?php endif; ?>
             <div class="si-prose max-w-none">
                 <?= $post['content_html'] ?>
             </div>
 
-            <div class="mt-16 bg-[#111] border border-white/10 rounded-xl p-6 md:p-8 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
-                <div class="w-24 h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex-shrink-0 bg-primary/20 flex items-center justify-center border border-white/10 shadow-lg">
-                    <?php if ($authorBoxAvatar !== ''): ?>
-                        <img src="<?= Security::e($authorBoxAvatar) ?>" alt="<?= Security::e($authorBoxName) ?>" class="w-full h-full object-cover" loading="lazy">
-                    <?php else: ?>
-                        <span class="material-symbols-outlined text-5xl text-primary">person_pin</span>
-                    <?php endif; ?>
-                </div>
-                <div class="text-center sm:text-left">
-                    <h3 class="text-white font-bold text-2xl mb-2"><?= Security::e($authorBoxName) ?></h3>
-                    <p class="text-white/70 text-base leading-relaxed"><?= Security::e($authorBoxBio) ?></p>
-                </div>
-            </div>
-
             <?php if (!empty($tagsList)): ?>
-                <div class="mt-12 pt-8 border-t border-white/10">
+                <div class="mt-12 pt-8 pb-8 border-t border-b border-white/10">
                     <h4 class="text-white font-bold mb-4">Tags:</h4>
                     <div class="flex gap-2 flex-wrap">
                         <?php foreach ($tagsList as $tagLabel): ?>
@@ -130,6 +157,25 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                     </div>
                 </div>
             <?php endif; ?>
+
+            <aside class="mt-10 bg-[#111] border border-white/10 rounded-xl p-6 md:p-8 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+                <div class="w-20 h-20 md:w-24 md:h-24 rounded-full overflow-hidden shrink-0 bg-primary/20 flex items-center justify-center border border-white/10 shadow-lg font-bold text-primary text-2xl">
+                    <?php if ($authorAvatar !== ''): ?>
+                        <img src="<?= Security::e($authorAvatar) ?>" alt="<?= Security::e($authorName) ?>" class="w-full h-full object-cover" loading="lazy">
+                    <?php else: ?>
+                        <span><?= Security::e($authorInitial) ?></span>
+                    <?php endif; ?>
+                </div>
+                <div class="text-center sm:text-left">
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 mb-2">
+                        <h3 class="text-white font-bold text-2xl"><?= Security::e($authorName) ?></h3>
+                        <span class="px-2 py-0.5 bg-white/10 border border-white/10 text-white/90 text-[10px] font-bold uppercase tracking-wider rounded">
+                            Redação Oficial
+                        </span>
+                    </div>
+                    <p class="text-white/70 text-base leading-relaxed"><?= Security::e($authorBio) ?></p>
+                </div>
+            </aside>
 
             <section class="mt-12">
                 <h3 class="text-white font-bold text-2xl mb-6">Artigos Relacionados</h3>

@@ -1,10 +1,14 @@
 <?php
 declare(strict_types=1);
 use LightPress\Core\ImageProcessor;
+use LightPress\Core\PostService;
 use LightPress\Core\Security;
 use LightPress\Core\Icon;
+use LightPress\Core\Seo;
 
 require __DIR__ . '/header.php';
+
+$post = isset($post) && is_array($post) ? $post : [];
 
 // Formatador de data por extenso em português
 $ptMonths = [
@@ -38,9 +42,20 @@ $postUrl = $canonicalBase . '/' . rawurlencode($post['slug']) . '/';
 $postTitleEncoded = rawurlencode($post['title']);
 $postUrlEncoded = rawurlencode($postUrl);
 
-// Tags
+// Tags & Freshness & Author URL
 $tagsList = !empty($post['tags']) ? array_filter(array_map('trim', explode(',', $post['tags']))) : [];
 $primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $post['category'];
+$authorUsername = trim((string)($post['author_username'] ?? ''));
+$authorUrl = $authorUsername !== '' ? '/autor/' . rawurlencode($authorUsername) . '/' : '';
+$pubTs = !empty($post['published_at']) ? strtotime((string)$post['published_at']) : false;
+$modTs = !empty($post['updated_at']) ? strtotime((string)$post['updated_at']) : false;
+$showUpdatedBadge = ($pubTs !== false && $modTs !== false && ($modTs - $pubTs) > 300);
+$takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
+$authorSocials = [
+    'X' => trim((string)($post['author_social_x'] ?? '')),
+    'LinkedIn' => trim((string)($post['author_social_linkedin'] ?? '')),
+    'Instagram' => trim((string)($post['author_social_instagram'] ?? '')),
+];
 ?>
 
 <div class="flex flex-col w-full">
@@ -110,14 +125,27 @@ $primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $post['category'];
                             <?php endif; ?>
                         </div>
                         <div class="flex flex-col">
-                            <div class="flex items-center gap-1">
-                                <span class="font-headline-sm text-body-md font-bold text-carbon-black dark:text-pure-white">
-                                    <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
-                                </span>
+                            <div class="flex items-center gap-1 flex-wrap">
+                                <?php if ($authorUrl !== ''): ?>
+                                    <a href="<?= Security::e($authorUrl) ?>" class="font-headline-sm text-body-md font-bold text-carbon-black dark:text-pure-white hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors">
+                                        <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
+                                    </a>
+                                <?php else: ?>
+                                    <span class="font-headline-sm text-body-md font-bold text-carbon-black dark:text-pure-white">
+                                        <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
+                                    </span>
+                                <?php endif; ?>
                                 <span title="Jornalista Verificado SpeedRacing"><?= Icon::svg('verified', 'text-flag-green', 15) ?></span>
+                                <?php if (!empty($post['author_job_title'])): ?>
+                                    <span class="text-label-meta text-secondary dark:text-secondary-fixed-dim">• <?= Security::e((string)$post['author_job_title']) ?></span>
+                                <?php endif; ?>
                             </div>
-                            <div class="flex items-center gap-2 text-label-meta font-label-meta text-secondary dark:text-secondary-fixed-dim">
-                                <time datetime="<?= Security::e((string)($post['published_at'] ?? '')) ?>"><?= $formatPtFullDate($post['published_at'] ?? null) ?></time>
+                            <div class="flex flex-wrap items-center gap-2 text-label-meta font-label-meta text-secondary dark:text-secondary-fixed-dim">
+                                <time datetime="<?= Security::e((string)($post['published_at'] ?? '')) ?>">Publicado em <?= $formatPtFullDate($post['published_at'] ?? null) ?></time>
+                                <?php if ($showUpdatedBadge): ?>
+                                    <span>•</span>
+                                    <time datetime="<?= Security::e((string)($post['updated_at'] ?? '')) ?>" class="font-semibold text-carbon-black dark:text-pure-white">Atualizado em <?= $formatPtFullDate($post['updated_at'] ?? null) ?></time>
+                                <?php endif; ?>
                                 <span>•</span>
                                 <span class="flex items-center gap-1 text-carbon-black dark:text-pure-white">
                                     <?= Icon::svg('schedule', 'text-carbon-black dark:text-pure-white', 14) ?> <?= (int)($readingTime ?? 3) ?> min de leitura
@@ -174,6 +202,18 @@ $primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $post['category'];
                 </figure>
             <?php endif; ?>
 
+            <!-- 2.5 Bloco "Em Resumo" (Key Takeaways para Google Discover & AI Overviews) -->
+            <?php if (!empty($takeaways)): ?>
+                <aside class="lp-key-takeaways" aria-label="Em resumo">
+                    <h2>O que você precisa saber</h2>
+                    <ul>
+                        <?php foreach ($takeaways as $tkItem): ?>
+                            <li><?= Security::e($tkItem) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </aside>
+            <?php endif; ?>
+
             <!-- 3. Main Narrative Body (HTML Compilado & Sanitizado) -->
             <section class="article-body article-body-post flex flex-col gap-space-md">
                 <?= $post['content_html'] ?>
@@ -202,17 +242,41 @@ $primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $post['category'];
                         <?php endif; ?>
                     </div>
                     <div class="flex flex-col">
-                        <div class="flex items-center gap-2">
-                            <h4 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">
-                                <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
-                            </h4>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <?php if ($authorUrl !== ''): ?>
+                                <h4 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">
+                                    <a href="<?= Security::e($authorUrl) ?>" class="hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors">
+                                        <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
+                                    </a>
+                                </h4>
+                            <?php else: ?>
+                                <h4 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">
+                                    <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
+                                </h4>
+                            <?php endif; ?>
                             <span class="px-1.5 py-0.5 bg-carbon-black dark:bg-[#252b36] text-pure-white text-[10px] font-label-category rounded uppercase">
-                                Redação Oficial
+                                <?= !empty($post['author_job_title']) ? Security::e((string)$post['author_job_title']) : 'Redação Oficial' ?>
                             </span>
                         </div>
                         <p class="font-body-sm text-body-sm text-secondary dark:text-secondary-fixed-dim mt-1 max-w-xl">
                             <?= Security::e($post['author_bio'] ?? 'Cobertura técnica in loco, telemetria de precisão e bastidores do automobilismo mundial pelo SpeedRacing desde 2002.') ?>
                         </p>
+                        <?php
+                            $validAuthorLinks = array_filter($authorSocials, static fn(string $u): bool => $u !== '');
+                        ?>
+                        <?php if ($authorUrl !== '' || !empty($validAuthorLinks)): ?>
+                            <div class="flex flex-wrap items-center gap-3 mt-2 text-label-meta font-label-meta">
+                                <?php if ($authorUrl !== ''): ?>
+                                    <a href="<?= Security::e($authorUrl) ?>" class="text-racing-red-text dark:text-racing-red-text-dark font-semibold hover:underline">Ver todos os artigos &rarr;</a>
+                                <?php endif; ?>
+                                <?php foreach ($validAuthorLinks as $label => $sUrl):
+                                    $safeSUrl = \LightPress\Core\BlockCompiler::sanitizeUrl($sUrl);
+                                    if ($safeSUrl === '') continue;
+                                ?>
+                                    <a href="<?= Security::e($safeSUrl) ?>" target="_blank" rel="noopener noreferrer me" class="text-secondary dark:text-secondary-fixed-dim hover:text-racing-red-text dark:hover:text-racing-red-text-dark underline"><?= Security::e($label) ?></a>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </aside>

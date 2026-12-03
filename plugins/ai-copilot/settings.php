@@ -71,12 +71,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $visionModel = trim((string)($_POST['vision_model'] ?? ''));
         Settings::set('ai_copilot_vision_model', $visionModel);
 
+        $faqModel = trim((string)($_POST['faq_model'] ?? ''));
+        Settings::set('ai_copilot_faq_model', $faqModel);
+
         // Módulos
         $linkingEnabled = isset($_POST['linking_enabled']) ? '1' : '0';
         Settings::set('ai_copilot_linking_enabled', $linkingEnabled);
 
         $visionEnabled = isset($_POST['vision_enabled']) ? '1' : '0';
         Settings::set('ai_copilot_vision_enabled', $visionEnabled);
+
+        $faqEnabled = isset($_POST['faq_enabled']) ? '1' : '0';
+        Settings::set('ai_copilot_faq_enabled', $faqEnabled);
 
         $visionMode = trim((string)($_POST['vision_mode'] ?? 'auto'));
         Settings::set('ai_copilot_vision_mode', $visionMode === 'manual' ? 'manual' : 'auto');
@@ -103,9 +109,11 @@ $currentCustomEndpoint = (string)Settings::get('ai_copilot_custom_endpoint', 'ht
 $currentModel = (string)Settings::get('ai_copilot_model', '');
 $currentLinkingModel = (string)Settings::get('ai_copilot_linking_model', '');
 $currentVisionModel = (string)Settings::get('ai_copilot_vision_model', '');
+$currentFaqModel = (string)Settings::get('ai_copilot_faq_model', '');
 
 $linkingEnabled = Settings::get('ai_copilot_linking_enabled', '1') === '1';
 $visionEnabled = Settings::get('ai_copilot_vision_enabled', '1') === '1';
+$faqEnabled = Settings::get('ai_copilot_faq_enabled', '1') === '1';
 $visionMode = Settings::get('ai_copilot_vision_mode', 'auto');
 $currentTimeout = AiClient::getTimeout();
 
@@ -305,6 +313,26 @@ require dirname(__DIR__, 2) . '/public/admin/header.php';
                            value="<?= Security::e($currentVisionModel) ?>" 
                            placeholder="Vazio herda o modelo padrão">
                 </div>
+            </div>
+        </div>
+
+        <!-- Bloco 4: Módulo de Geração de FAQs (AI Overviews / PAA) -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2 style="font-size: 1.15rem; font-weight: 700; margin: 0;">❓ Módulo 3: Gerador de FAQs de Serviço (AI Overviews)</h2>
+                <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 700; font-size: 0.9rem;">
+                    <input type="checkbox" name="faq_enabled" value="1" <?= $faqEnabled ? 'checked' : '' ?>>
+                    Ativar no Editor
+                </label>
+            </div>
+            <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+                Extrai 3 perguntas e respostas objetivas da matéria para inserção em blocos nativos <code>&lt;details&gt;</code> com Schema.org <code>FAQPage</code> automático.
+            </p>
+            <div class="form-group">
+                <label for="faq_model">Modelo Específico para FAQs (Opcional)</label>
+                <input type="text" name="faq_model" id="faq_model" class="input-control"
+                       value="<?= Security::e($currentFaqModel) ?>"
+                       placeholder="Vazio herda o modelo padrão">
             </div>
         </div>
 

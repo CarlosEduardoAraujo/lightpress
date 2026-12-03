@@ -24,6 +24,7 @@ use LightPress\Core\PluginManager;
 use LightPress\Core\Security;
 use LightPress\Core\Settings;
 use LightPress\Plugin\AiCopilot\AiClient;
+use LightPress\Plugin\AiCopilot\FaqGenerator;
 use LightPress\Plugin\AiCopilot\InternalLinker;
 use LightPress\Plugin\AiCopilot\MediaVision;
 
@@ -174,6 +175,20 @@ try {
             }
 
             $result = MediaVision::saveMediaMeta($mediaId, $altText, $caption, $aiTags);
+            echo json_encode($result);
+            break;
+
+        case 'generate_faq':
+            if (Settings::get('ai_copilot_faq_enabled', '1') !== '1') {
+                http_response_code(400);
+                echo json_encode(['ok' => false, 'error' => 'O módulo de geração de FAQs está desativado nas configurações.']);
+                exit;
+            }
+
+            $title = trim((string)($_POST['title'] ?? ''));
+            $contentText = (string)($_POST['content_text'] ?? '');
+
+            $result = FaqGenerator::generate($title, $contentText);
             echo json_encode($result);
             break;
 

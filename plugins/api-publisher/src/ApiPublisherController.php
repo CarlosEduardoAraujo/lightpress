@@ -99,6 +99,8 @@ final class ApiPublisherController
         $focusKeyword = trim((string)($input['focus_keyword'] ?? $input['primary_focus_keyword'] ?? ''));
         $seoTitle = trim((string)($input['seo_title'] ?? ''));
         $seoDescription = trim((string)($input['seo_description'] ?? ''));
+        $discoverTitle = trim((string)($input['discover_title'] ?? ''));
+        $keyTakeaways = $input['key_takeaways'] ?? null;
         $slug = trim((string)($input['slug'] ?? ''));
         $tagsInput = $input['tags'] ?? null;
 
@@ -133,6 +135,12 @@ final class ApiPublisherController
         if ($seoTitle !== '' && mb_strlen($seoTitle) > 255) {
             http_response_code(422);
             echo json_encode(['ok' => false, 'error' => 'O campo "seo_title" excede o limite máximo permitido de 255 caracteres.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($discoverTitle !== '' && mb_strlen($discoverTitle) > 255) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'error' => 'O campo "discover_title" excede o limite máximo permitido de 255 caracteres.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
@@ -203,6 +211,8 @@ final class ApiPublisherController
             'seo_title' => $seoTitle !== '' ? $seoTitle : null,
             'seo_description' => $seoDescription !== '' ? $seoDescription : null,
             'focus_keyword' => $focusKeyword !== '' ? $focusKeyword : null,
+            'discover_title' => $discoverTitle !== '' ? $discoverTitle : null,
+            'key_takeaways' => $keyTakeaways,
         ];
 
         // 12. Ingestão Atômica com PostService e Log de Idempotência

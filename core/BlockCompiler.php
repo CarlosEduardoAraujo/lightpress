@@ -58,6 +58,7 @@ class BlockCompiler
                 'table' => self::compileTable($block),
                 'image' => self::compileImage($block, $isFirstImage),
                 'video', 'youtube' => self::compileVideo($block),
+                'faq' => self::compileFaq($block),
                 default => '', // Blocos desconhecidos são sumariamente ignorados
             };
 
@@ -89,7 +90,7 @@ class BlockCompiler
             'h2', 'h3', 'h4', 'p', 'br', 'hr', 'strong', 'b', 'em', 'i', 'u', 's',
             'blockquote', 'cite', 'ul', 'ol', 'li', 'a', 'figure', 'picture', 'source',
             'img', 'figcaption', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
-            'iframe'
+            'iframe', 'details', 'summary', 'div'
         ];
 
         // Tags ativas/perigosas cujo nó e todo o conteúdo interno devem ser eliminados
@@ -109,6 +110,9 @@ class BlockCompiler
             'td' => ['colspan', 'rowspan'],
             'figure' => ['class'],
             'iframe' => ['src', 'title', 'width', 'height', 'frameborder', 'allowfullscreen', 'loading', 'referrerpolicy', 'sandbox'],
+            'details' => ['class', 'open'],
+            'summary' => ['class'],
+            'div' => ['class'],
         ];
 
         $dom = new \DOMDocument();
@@ -170,7 +174,17 @@ class BlockCompiler
             }
 
             // 2. Tags não autorizadas -> desembrulhar conteúdo (manter texto/filhos, remover tag)
-            if (!in_array($tagName, $allowedTags, true)) {
+            // Regra estrita: <div> só é preservado quando for <div class="lp-faq-a"> filho direto de <details>
+            $isAllowedFaqDiv = false;
+            if ($tagName === 'div') {
+                $divClasses = preg_split('/\s+/', strtolower(trim($child->getAttribute('class')))) ?: [];
+                $parentTag = strtolower($node->nodeName);
+                if ($parentTag === 'details' && in_array('lp-faq-a', $divClasses, true)) {
+                    $isAllowedFaqDiv = true;
+                }
+            }
+
+            if (!in_array($tagName, $allowedTags, true) || ($tagName === 'div' && !$isAllowedFaqDiv)) {
                 self::cleanDomNode($child, $allowedTags, $dangerousTags, $allowedAttributes);
                 while ($child->firstChild) {
                     $node->insertBefore($child->firstChild, $child);
@@ -265,8 +279,34 @@ class BlockCompiler
                             $attrsToRemove[] = $attrName;
                         }
                     } elseif ($tagName === 'figure' && $attrName === 'class') {
-                        $parts = preg_split('/\s+/', strtolower($val));
+                        $parts = preg_split('/\s+/', strtolower($val)) ?: [];
                         $safeClasses = array_intersect($parts, ['video-container', 'video-embed', 'align-center', 'align-left', 'align-right']);
+                        if (empty($safeClasses)) {
+                            $attrsToRemove[] = $attrName;
+                        } else {
+                            $child->setAttribute('class', implode(' ', $safeClasses));
+                        }
+                    } elseif ($tagName === 'details' && $attrName === 'class') {
+                        $parts = preg_split('/\s+/', strtolower($val)) ?: [];
+                        $safeClasses = array_intersect($parts, ['lp-faq-item']);
+                        if (empty($safeClasses)) {
+                            $attrsToRemove[] = $attrName;
+                        } else {
+                            $child->setAttribute('class', implode(' ', $safeClasses));
+                        }
+                    } elseif ($tagName === 'details' && $attrName === 'open') {
+                        $child->setAttribute('open', 'open');
+                    } elseif ($tagName === 'summary' && $attrName === 'class') {
+                        $parts = preg_split('/\s+/', strtolower($val)) ?: [];
+                        $safeClasses = array_intersect($parts, ['lp-faq-q']);
+                        if (empty($safeClasses)) {
+                            $attrsToRemove[] = $attrName;
+                        } else {
+                            $child->setAttribute('class', implode(' ', $safeClasses));
+                        }
+                    } elseif ($tagName === 'div' && $attrName === 'class') {
+                        $parts = preg_split('/\s+/', strtolower($val)) ?: [];
+                        $safeClasses = array_intersect($parts, ['lp-faq-a']);
                         if (empty($safeClasses)) {
                             $attrsToRemove[] = $attrName;
                         } else {
@@ -447,6 +487,31 @@ class BlockCompiler
             }
         }
 
+        // 7b. Podar blocos <details> de FAQ sem pergunta (<summary>) ou resposta válida
+        $detailsNodes = iterator_to_array($root->getElementsByTagName('details'));
+        foreach (array_reverse($detailsNodes) as $det) {
+            if (!$det instanceof \DOMElement) {
+                continue;
+            }
+            $summaries = $det->getElementsByTagName('summary');
+            $summaryEl = $summaries->length > 0 ? $summaries->item(0) : null;
+            if (!$summaryEl instanceof \DOMElement || self::isElementEmptyOfContentAndMedia($summaryEl)) {
+                $det->parentNode?->removeChild($det);
+                continue;
+            }
+            $answerText = '';
+            foreach ($det->childNodes as $detChild) {
+                if ($detChild instanceof \DOMElement && strtolower($detChild->nodeName) === 'summary') {
+                    continue;
+                }
+                $answerText .= ' ' . $detChild->textContent;
+            }
+            $normAns = str_replace(["\xc2\xa0", "\u{00A0}", "\u{200B}", '&nbsp;', "\t", "\n", "\r"], ' ', $answerText);
+            if (trim($normAns) === '') {
+                $det->parentNode?->removeChild($det);
+            }
+        }
+
         // 8. Remover <br> soltos que sejam filhos diretos da raiz
         $directChildren = iterator_to_array($root->childNodes);
         foreach ($directChildren as $child) {
@@ -587,6 +652,25 @@ class BlockCompiler
                 $url = $node->getAttribute('src');
                 $alt = $node->getAttribute('alt');
                 $blocks[] = ['type' => 'image', 'url' => $url, 'caption' => $alt];
+            } elseif ($tag === 'details') {
+                $summaries = $node->getElementsByTagName('summary');
+                $summaryEl = $summaries->length > 0 ? $summaries->item(0) : null;
+                $question = $summaryEl instanceof \DOMElement ? trim($summaryEl->textContent) : '';
+                $answerHtml = '';
+                foreach ($node->childNodes as $detChild) {
+                    if ($detChild instanceof \DOMElement && strtolower($detChild->nodeName) === 'summary') {
+                        continue;
+                    }
+                    $answerHtml .= (string)$dom->saveHTML($detChild);
+                }
+                $answerHtml = trim($answerHtml);
+                if ($question !== '' && $answerHtml !== '') {
+                    $blocks[] = [
+                        'type' => 'faq',
+                        'question' => $question,
+                        'answer_html' => $answerHtml,
+                    ];
+                }
             }
         }
 
@@ -660,6 +744,27 @@ class BlockCompiler
         $html .= "</blockquote>";
 
         return $html;
+    }
+
+    /**
+     * Compila bloco de Pergunta & Resposta (FAQ) em HTML5 nativo (<details>/<summary>).
+     */
+    private static function compileFaq(array $block): string
+    {
+        $question = trim(strip_tags((string)($block['question'] ?? '')));
+        $rawAnswer = (string)($block['answer_html'] ?? $block['answer'] ?? '');
+        if ($question === '' || trim(strip_tags($rawAnswer)) === '') {
+            return '';
+        }
+
+        $safeAnswer = self::sanitizeHtml($rawAnswer);
+        if ($safeAnswer === '') {
+            return '';
+        }
+
+        // Remover wrapper <div class="lp-faq-a"> duplicado se já vier envolvido
+        $wrapped = '<details class="lp-faq-item"><summary class="lp-faq-q">' . Security::e($question) . '</summary><div class="lp-faq-a">' . $safeAnswer . '</div></details>';
+        return self::sanitizeHtml($wrapped);
     }
 
     /**
@@ -1057,5 +1162,109 @@ class BlockCompiler
         }
 
         return null;
+    }
+
+    /**
+     * Extrai pares de Pergunta e Resposta visíveis no HTML (<details><summary>...</summary>...</details>)
+     * para emissão segura e anti-spam de FAQPage JSON-LD.
+     *
+     * @return list<array{question: string, answer: string}>
+     */
+    public static function extractFaqsFromHtml(string $html): array
+    {
+        $trimmed = trim($html);
+        if ($trimmed === '' || !str_contains(strtolower($trimmed), '<details')) {
+            return [];
+        }
+
+        $dom = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="lp-faq-extract">' . $trimmed . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+
+        $root = $dom->getElementById('lp-faq-extract');
+        if (!$root) {
+            return [];
+        }
+
+        $faqs = [];
+        foreach ($root->getElementsByTagName('details') as $details) {
+            if (!$details instanceof \DOMElement) {
+                continue;
+            }
+            $summaries = $details->getElementsByTagName('summary');
+            $summaryEl = $summaries->length > 0 ? $summaries->item(0) : null;
+            if (!$summaryEl instanceof \DOMElement) {
+                continue;
+            }
+
+            $question = trim((string)preg_replace('/\s+/u', ' ', $summaryEl->textContent));
+            $answerParts = [];
+            foreach ($details->childNodes as $child) {
+                if ($child instanceof \DOMElement && strtolower($child->nodeName) === 'summary') {
+                    continue;
+                }
+                $txt = trim((string)preg_replace('/\s+/u', ' ', $child->textContent));
+                if ($txt !== '') {
+                    $answerParts[] = $txt;
+                }
+            }
+            $answer = trim(implode(' ', $answerParts));
+
+            if ($question !== '' && $answer !== '') {
+                $faqs[] = [
+                    'question' => $question,
+                    'answer' => $answer,
+                ];
+            }
+        }
+
+        return $faqs;
+    }
+
+    /**
+     * Extrai IDs únicos de vídeos do YouTube a partir de content_json e/ou content_html.
+     *
+     * @return list<string>
+     */
+    public static function extractYouTubeIds(string $html, ?string $contentJson = null): array
+    {
+        $ids = [];
+
+        if (!empty($contentJson)) {
+            $decoded = json_decode($contentJson, true);
+            if (is_array($decoded)) {
+                $blocks = $decoded['blocks'] ?? $decoded;
+                if (is_array($blocks)) {
+                    foreach ($blocks as $block) {
+                        if (!is_array($block)) {
+                            continue;
+                        }
+                        $type = strtolower((string)($block['type'] ?? ''));
+                        if ($type === 'video' || $type === 'youtube') {
+                            $vid = trim((string)($block['video_id'] ?? ''));
+                            if ($vid === '' && !empty($block['url'])) {
+                                $vid = (string)(self::extractYouTubeId((string)$block['url']) ?? '');
+                            }
+                            if (preg_match('/^[a-zA-Z0-9_-]{11}$/', $vid) && !in_array($vid, $ids, true)) {
+                                $ids[] = $vid;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($html !== '' && str_contains(strtolower($html), 'youtube')) {
+            if (preg_match_all('#https?://(?:www\.)?(?:youtube-nocookie\.com|youtube\.com)/embed/([a-zA-Z0-9_-]{11})#i', $html, $matches)) {
+                foreach ($matches[1] as $vid) {
+                    if (!in_array($vid, $ids, true)) {
+                        $ids[] = $vid;
+                    }
+                }
+            }
+        }
+
+        return $ids;
     }
 }

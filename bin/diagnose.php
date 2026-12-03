@@ -218,6 +218,21 @@ if (empty($encKey) || strlen(trim($encKey)) < 32) {
     echo "  [OK] security.encryption_key configurada com comprimento seguro (" . strlen(trim($encKey)) . " caracteres).\n";
 }
 
+// 9. Verificação e Migração Idempotente de Schema Discover / E-E-A-T
+echo "\n[Banco de Dados & Schema Discover/E-E-A-T]\n";
+try {
+    require_once __DIR__ . '/../core/Database.php';
+    require_once __DIR__ . '/../core/Schema.php';
+    \LightPress\Core\Database::init($config['database'] ?? []);
+    $pdo = \LightPress\Core\Database::getConnection();
+    $drv = \LightPress\Core\Database::getDriver();
+    \LightPress\Core\Schema::ensureDiscoverSeoSchema($pdo, $drv);
+    echo "  [OK] Schema Discover/E-E-A-T verificado e atualizado ({$drv}).\n";
+} catch (\Throwable $e) {
+    echo "  [AVISO] Não foi possível verificar o banco agora: " . $e->getMessage() . "\n";
+    $warnings[] = "Banco de dados inacessível durante diagnose.php: " . $e->getMessage();
+}
+
 // Resumo Final
 echo "\n========================================================\n";
 echo "   Resumo do Diagnóstico\n";

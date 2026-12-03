@@ -27,7 +27,8 @@ if ($postId <= 0) {
 }
 
 $post = Database::fetchOne(
-    "SELECT p.*, u.name as author_name, u.avatar as author_avatar
+    "SELECT p.*, u.name as author_name, u.username as author_username, u.avatar as author_avatar, u.bio as author_bio,
+            u.job_title as author_job_title, u.social_x as author_social_x, u.social_linkedin as author_social_linkedin, u.social_instagram as author_social_instagram
      FROM posts p
      JOIN users u ON u.id = p.user_id
      WHERE p.id = ? LIMIT 1",

@@ -109,10 +109,10 @@ if (empty($trendingTags)) {
     <?php endif; ?>
 
     <!-- Open Graph & Twitter Cards -->
-    <?= Seo::renderMetaTags($post ?? null, $config) ?>
+    <?= !empty($seoContext) ? Seo::renderMetaTags($post ?? null, $config, $seoContext) : Seo::renderMetaTags($post ?? null, $config) ?>
 
     <!-- Schema.org JSON-LD para Google Notícias -->
-    <?= Seo::renderJsonLd($post ?? null, $config) ?>
+    <?= Seo::renderJsonLd($post ?? null, $config, $seoContext ?? []) ?>
 
     <!-- Pré-carregamento Prioritário da Imagem LCP (Elimina atraso de descoberta) -->
     <?php if (!empty($post['featured_image'])): 

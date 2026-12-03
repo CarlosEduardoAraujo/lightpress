@@ -49,8 +49,8 @@ $headerCtaLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('header
     <?php endif; ?>
 
     <!-- Open Graph & Schema -->
-    <?= Seo::renderMetaTags($post ?? null, $config) ?>
-    <?= Seo::renderJsonLd($post ?? null, $config) ?>
+    <?= Seo::renderMetaTags($post ?? null, $config, $seoContext ?? []) ?>
+    <?= Seo::renderJsonLd($post ?? null, $config, $seoContext ?? []) ?>
 
     <!-- CSS Corporativo -->
     <link rel="stylesheet" href="<?= Security::e(ThemeManager::asset('css/style.css')) ?>">

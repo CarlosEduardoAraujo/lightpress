@@ -4,10 +4,19 @@ declare(strict_types=1);
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
+use LightPress\Core\PostService;
 use LightPress\Core\Security;
 use LightPress\Core\ThemeManager;
 
 require __DIR__ . '/header.php';
+
+$post = isset($post) && is_array($post) ? $post : [];
+$authorUsername = trim((string)($post['author_username'] ?? ''));
+$authorUrl = $authorUsername !== '' ? '/autor/' . rawurlencode($authorUsername) . '/' : '';
+$pubTs = !empty($post['published_at']) ? strtotime((string)$post['published_at']) : false;
+$modTs = !empty($post['updated_at']) ? strtotime((string)$post['updated_at']) : false;
+$showUpdatedBadge = ($pubTs !== false && $modTs !== false && ($modTs - $pubTs) > 300);
+$takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
 
 $whatsapp = BlockCompiler::sanitizeUrl((string)ThemeManager::option('contact_whatsapp', ''));
 $email = (string)ThemeManager::option('contact_email', '');
@@ -33,10 +42,14 @@ $phone = (string)ThemeManager::option('contact_phone', '');
                         </p>
                     <?php endif; ?>
 
-                    <div style="display: flex; align-items: center; gap: 1rem; font-size: 0.88rem; color: var(--corp-text-muted); border-top: 1px solid var(--corp-border); border-bottom: 1px solid var(--corp-border); padding: 0.75rem 0;">
-                        <span>Por <strong><?= Security::e($post['author_name'] ?? 'Equipe') ?></strong></span>
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; font-size: 0.88rem; color: var(--corp-text-muted); border-top: 1px solid var(--corp-border); border-bottom: 1px solid var(--corp-border); padding: 0.75rem 0;">
+                        <span>Por <?php if ($authorUrl !== ''): ?><a href="<?= Security::e($authorUrl) ?>" style="color: inherit; font-weight: 700; text-decoration: underline;"><?= Security::e($post['author_name'] ?? 'Equipe') ?></a><?php else: ?><strong><?= Security::e($post['author_name'] ?? 'Equipe') ?></strong><?php endif; ?></span>
                         <span>&bull;</span>
-                        <span>Publicado em <?= date('d/m/Y', strtotime((string)($post['published_at'] ?? 'now')) ?: time()) ?></span>
+                        <time datetime="<?= Security::e((string)($post['published_at'] ?? '')) ?>">Publicado em <?= date('d/m/Y', $pubTs ?: time()) ?></time>
+                        <?php if ($showUpdatedBadge): ?>
+                            <span>&bull;</span>
+                            <time datetime="<?= Security::e((string)($post['updated_at'] ?? '')) ?>">Atualizado em <?= date('d/m/Y \à\s H:i', $modTs ?: time()) ?></time>
+                        <?php endif; ?>
                         <span>&bull;</span>
                         <span><?= (int)($readingTime ?? 3) ?> min de leitura</span>
                     </div>
@@ -55,6 +68,17 @@ $phone = (string)ThemeManager::option('contact_phone', '');
                             $post['featured_media_id'] ?? null
                         ) ?>
                     </div>
+                <?php endif; ?>
+
+                <?php if (!empty($takeaways)): ?>
+                    <aside class="lp-key-takeaways" aria-label="Em resumo">
+                        <h2>O que você precisa saber</h2>
+                        <ul>
+                            <?php foreach ($takeaways as $tkItem): ?>
+                                <li><?= Security::e($tkItem) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </aside>
                 <?php endif; ?>
 
                 <div class="corp-content" style="font-size: 1.08rem; line-height: 1.75; color: var(--corp-text);">

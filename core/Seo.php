@@ -26,18 +26,20 @@ class Seo
      *   seo_title?: string,
      *   seo_description?: string,
      *   focus_keyword?: string,
+     *   discover_title?: string,
      *   tags?: string
      * }|null $post
-     * @param array $appConfig
+     * @param array<string, mixed> $appConfig
+     * @param array<string, mixed> $context Contexto opcional para páginas não-artigo (author, category, tag)
      * @return string
      */
-    public static function renderMetaTags(?array $post, array $appConfig): string
+    public static function renderMetaTags(?array $post, array $appConfig, array $context = []): string
     {
         $siteName = $appConfig['app']['name'] ?? 'SpeedPress';
         $canonicalOrigin = rtrim($appConfig['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
 
         if ($post !== null) {
-            $title = !empty($post['seo_title']) ? $post['seo_title'] : $post['title'];
+            $title = !empty($post['discover_title']) ? (string)$post['discover_title'] : (string)$post['title'];
             $description = !empty($post['seo_description']) ? $post['seo_description'] : ($post['summary'] ?? '');
             $url = "{$canonicalOrigin}/" . Security::e($post['slug'] ?? '') . '/';
             $rawImage = !empty($post['featured_image']) ? (str_starts_with($post['featured_image'], 'http') ? $post['featured_image'] : "{$canonicalOrigin}{$post['featured_image']}") : '';
@@ -50,6 +52,30 @@ class Seo
             $type = 'article';
             $keywords = !empty($post['focus_keyword']) ? trim((string)$post['focus_keyword']) : (!empty($post['tags']) ? trim((string)$post['tags']) : '');
             $imgDimensions = !empty($image) ? self::getImageDimensions($image) : null;
+        } elseif (($context['type'] ?? '') === 'author' && !empty($context['author']) && is_array($context['author'])) {
+            $author = $context['author'];
+            $authorUsername = (string)($author['username'] ?? '');
+            $authorName = (string)($author['name'] ?? $authorUsername);
+            $pageNum = max(1, (int)($context['page'] ?? 1));
+            $title = $authorName . (!empty($author['job_title']) ? ' - ' . $author['job_title'] : '') . " | {$siteName}";
+            $description = !empty($author['bio'])
+                ? (string)$author['bio']
+                : "Perfil editorial, biografia e artigos publicados por {$authorName} no {$siteName}.";
+            $url = "{$canonicalOrigin}/autor/" . rawurlencode($authorUsername) . '/' . ($pageNum > 1 ? "page/{$pageNum}/" : '');
+            $rawAvatar = !empty($author['avatar']) ? (string)$author['avatar'] : '';
+            if ($rawAvatar !== '') {
+                $webpAvatar = ImageProcessor::toWebpUrl($rawAvatar);
+                $image = str_starts_with($webpAvatar, 'http') ? $webpAvatar : "{$canonicalOrigin}/" . ltrim($webpAvatar, '/');
+            } else {
+                $faviconRaw = $appConfig['app']['favicon'] ?? '';
+                $webpFavicon = !empty($faviconRaw) ? ImageProcessor::toWebpUrl($faviconRaw) : '/favicon.webp';
+                $image = str_starts_with($webpFavicon, 'http') ? $webpFavicon : "{$canonicalOrigin}{$webpFavicon}";
+            }
+            $type = 'profile';
+            $secureImageUrl = !empty($image) ? preg_replace('~^http://~i', 'https://', $image) : '';
+            $avifImage = '';
+            $keywords = '';
+            $imgDimensions = null;
         } else {
             $title = $siteName . ' - ' . (!empty($appConfig['app']['description']) ? $appConfig['app']['description'] : 'Portal de Notícias');
             $description = !empty($appConfig['app']['description']) ? $appConfig['app']['description'] : 'Notícias, coberturas em tempo real e análises aprofundadas com máxima velocidade.';
@@ -91,6 +117,12 @@ class Seo
             }
             if (!empty($keywords)) {
                 $html[] = '<meta name="keywords" content="' . Security::e($keywords) . '">';
+            }
+        } elseif (($context['type'] ?? '') === 'author') {
+            $html[] = "<meta name='robots' content='index, max-snippet:-1, max-image-preview:large, follow' />";
+            $html[] = '<link rel="canonical" href="' . Security::e($url) . '" />';
+            if (!empty($description)) {
+                $html[] = '<meta name="description" content="' . Security::e($description) . '">';
             }
         }
 
@@ -192,70 +224,301 @@ class Seo
     }
 
     /**
-     * Gera o script JSON-LD (NewsArticle ou WebSite) para o Google.
+     * Gera o script JSON-LD unificado (@graph) com WebSite, Organization, BreadcrumbList,
+     * NewsArticle, FAQPage (condicional), VideoObject (condicional) e ProfilePage (autor).
      *
-     * @param array|null $post
-     * @param array $appConfig
+     * @param array<string, mixed>|null $post
+     * @param array<string, mixed> $appConfig
+     * @param array<string, mixed> $context
      * @return string
      */
-    public static function renderJsonLd(?array $post, array $appConfig): string
+    public static function renderJsonLd(?array $post, array $appConfig, array $context = []): string
     {
         $siteName = $appConfig['app']['name'] ?? 'SpeedPress';
         $canonicalOrigin = rtrim($appConfig['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
+        $websiteId = "{$canonicalOrigin}/#website";
+        $orgId = "{$canonicalOrigin}/#organization";
+
+        $graph = [];
+
+        // 1. WebSite Node
+        $graph[] = [
+            '@type' => 'WebSite',
+            '@id' => $websiteId,
+            'name' => $siteName,
+            'description' => $appConfig['app']['description'] ?? '',
+            'url' => "{$canonicalOrigin}/",
+            'publisher' => ['@id' => $orgId],
+            'potentialAction' => [
+                '@type' => 'SearchAction',
+                'target' => "{$canonicalOrigin}/busca/?q={search_term_string}",
+                'query-input' => 'required name=search_term_string',
+            ],
+        ];
+
+        // 2. Organization (Publisher) Node
+        $orgNode = [
+            '@type' => 'Organization',
+            '@id' => $orgId,
+            'name' => $siteName,
+            'url' => "{$canonicalOrigin}/",
+        ];
+        if (!empty($appConfig['app']['favicon'])) {
+            $fav = (string)$appConfig['app']['favicon'];
+            $orgNode['logo'] = [
+                '@type' => 'ImageObject',
+                'url' => str_starts_with($fav, 'http') ? $fav : "{$canonicalOrigin}{$fav}",
+            ];
+        }
+        $graph[] = $orgNode;
 
         if ($post !== null) {
+            $postSlug = (string)($post['slug'] ?? '');
+            $postUrl = "{$canonicalOrigin}/{$postSlug}/";
             $tsPub = (!empty($post['published_at']) && ($ts = strtotime((string)$post['published_at'])) !== false) ? $ts : time();
             $tsMod = (!empty($post['updated_at']) && ($ts = strtotime((string)$post['updated_at'])) !== false) ? $ts : $tsPub;
+            $publishedIso = date('c', $tsPub);
+            $modifiedIso = date('c', $tsMod);
 
-            $schema = [
-                '@context' => 'https://schema.org',
-                '@type' => 'NewsArticle',
-                'mainEntityOfPage' => [
-                    '@type' => 'WebPage',
-                    '@id' => "{$canonicalOrigin}/{$post['slug']}/",
-                ],
-                'headline' => $post['title'],
-                'description' => $post['summary'] ?? '',
-                'datePublished' => date('c', $tsPub),
-                'dateModified' => date('c', $tsMod),
-                'author' => [
-                    '@type' => 'Person',
-                    'name' => $post['author_name'] ?? 'Redação',
-                ],
-                'publisher' => array_merge([
-                    '@type' => 'Organization',
-                    'name' => $siteName,
-                    'url' => $canonicalOrigin,
-                ], !empty($appConfig['app']['favicon']) ? [
-                    'logo' => [
-                        '@type' => 'ImageObject',
-                        'url' => str_starts_with($appConfig['app']['favicon'], 'http')
-                            ? $appConfig['app']['favicon']
-                            : "{$canonicalOrigin}{$appConfig['app']['favicon']}",
+            $categorySlug = trim((string)($post['category'] ?? 'geral'));
+            $categoryLabel = self::resolveCategoryName($categorySlug);
+
+            // 3. BreadcrumbList para Artigo
+            $graph[] = [
+                '@type' => 'BreadcrumbList',
+                '@id' => "{$postUrl}#breadcrumb",
+                'itemListElement' => [
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 1,
+                        'name' => 'Home',
+                        'item' => "{$canonicalOrigin}/",
                     ],
-                ] : []),
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 2,
+                        'name' => $categoryLabel,
+                        'item' => "{$canonicalOrigin}/categoria/" . rawurlencode($categorySlug) . '/',
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 3,
+                        'name' => (string)$post['title'],
+                        'item' => $postUrl,
+                    ],
+                ],
             ];
 
-            if (!empty($post['featured_image'])) {
-                $imgUrl = str_starts_with($post['featured_image'], 'http')
-                    ? $post['featured_image']
-                    : "{$canonicalOrigin}{$post['featured_image']}";
-                $schema['image'] = [$imgUrl];
+            // 4. Autor E-E-A-T
+            $authorName = !empty($post['author_name']) ? (string)$post['author_name'] : 'Redação';
+            $authorUsername = trim((string)($post['author_username'] ?? ''));
+            $authorNode = [
+                '@type' => 'Person',
+                'name' => $authorName,
+            ];
+            if ($authorUsername !== '') {
+                $authorUrl = "{$canonicalOrigin}/autor/" . rawurlencode($authorUsername) . '/';
+                $authorNode['@id'] = "{$authorUrl}#person";
+                $authorNode['url'] = $authorUrl;
             }
-        } else {
-            $schema = [
-                '@context' => 'https://schema.org',
-                '@type' => 'WebSite',
-                'name' => $siteName,
-                'description' => $appConfig['app']['description'] ?? '',
-                'url' => "{$canonicalOrigin}/",
-                'potentialAction' => [
-                    '@type' => 'SearchAction',
-                    'target' => "{$canonicalOrigin}/busca/?q={search_term_string}",
-                    'query-input' => 'required name=search_term_string',
+            if (!empty($post['author_job_title'])) {
+                $authorNode['jobTitle'] = (string)$post['author_job_title'];
+            }
+            $authorSameAs = self::collectSocialUrls($post, 'author_social_');
+            if (!empty($authorSameAs)) {
+                $authorNode['sameAs'] = $authorSameAs;
+            }
+
+            // 5. NewsArticle Node
+            $description = !empty($post['seo_description']) ? (string)$post['seo_description'] : (string)($post['summary'] ?? '');
+            $article = [
+                '@type' => 'NewsArticle',
+                '@id' => "{$postUrl}#article",
+                'mainEntityOfPage' => [
+                    '@type' => 'WebPage',
+                    '@id' => $postUrl,
+                ],
+                'isPartOf' => ['@id' => $websiteId],
+                'headline' => (string)$post['title'],
+                'description' => $description,
+                'datePublished' => $publishedIso,
+                'dateModified' => $modifiedIso,
+                'isAccessibleForFree' => true,
+                'articleSection' => $categoryLabel,
+                'author' => $authorNode,
+                'publisher' => ['@id' => $orgId],
+                'about' => [
+                    '@type' => 'Thing',
+                    'name' => $categoryLabel,
+                    'sameAs' => "{$canonicalOrigin}/categoria/" . rawurlencode($categorySlug) . '/',
+                ],
+            ];
+
+            if (!empty($post['discover_title']) && (string)$post['discover_title'] !== (string)$post['title']) {
+                $article['alternativeHeadline'] = (string)$post['discover_title'];
+            }
+
+            if (!empty($post['featured_image'])) {
+                $schemaImages = ImageProcessor::getSchemaImageUrls(
+                    (string)$post['featured_image'],
+                    !empty($post['featured_media_id']) ? (string)$post['featured_media_id'] : null,
+                    $canonicalOrigin
+                );
+                if (!empty($schemaImages)) {
+                    $article['image'] = $schemaImages;
+                }
+            }
+
+            // Tags -> mentions
+            if (!empty($post['tags'])) {
+                $mentions = [];
+                foreach (explode(',', (string)$post['tags']) as $rawTag) {
+                    $tagName = trim($rawTag);
+                    if ($tagName === '') {
+                        continue;
+                    }
+                    $tagSlug = Security::slugify($tagName);
+                    if ($tagSlug === '') {
+                        continue;
+                    }
+                    $mentions[] = [
+                        '@type' => 'Thing',
+                        'name' => $tagName,
+                        'url' => "{$canonicalOrigin}/tag/" . rawurlencode($tagSlug) . '/',
+                    ];
+                }
+                if (!empty($mentions)) {
+                    $article['mentions'] = $mentions;
+                }
+            }
+
+            $graph[] = $article;
+
+            // 6. FAQPage Node (somente se houver blocos <details> visíveis no HTML)
+            $contentHtml = (string)($post['content_html'] ?? '');
+            $faqs = BlockCompiler::extractFaqsFromHtml($contentHtml);
+            if (!empty($faqs)) {
+                $mainEntity = [];
+                foreach ($faqs as $faq) {
+                    $mainEntity[] = [
+                        '@type' => 'Question',
+                        'name' => $faq['question'],
+                        'acceptedAnswer' => [
+                            '@type' => 'Answer',
+                            'text' => $faq['answer'],
+                        ],
+                    ];
+                }
+                $graph[] = [
+                    '@type' => 'FAQPage',
+                    '@id' => "{$postUrl}#faq",
+                    'mainEntity' => $mainEntity,
+                ];
+            }
+
+            // 7. VideoObject Nodes (automático para embeds YouTube)
+            $videoIds = BlockCompiler::extractYouTubeIds($contentHtml, $post['content_json'] ?? null);
+            foreach ($videoIds as $ytId) {
+                $videoDesc = trim($description) !== '' ? $description : (string)$post['title'];
+                $graph[] = [
+                    '@type' => 'VideoObject',
+                    '@id' => "{$postUrl}#video-{$ytId}",
+                    'name' => (string)$post['title'],
+                    'description' => $videoDesc,
+                    'thumbnailUrl' => [
+                        "https://i.ytimg.com/vi/{$ytId}/maxresdefault.jpg",
+                        "https://i.ytimg.com/vi/{$ytId}/hqdefault.jpg",
+                    ],
+                    'uploadDate' => $publishedIso,
+                    'embedUrl' => "https://www.youtube-nocookie.com/embed/{$ytId}",
+                ];
+            }
+        } elseif (($context['type'] ?? '') === 'author' && !empty($context['author']) && is_array($context['author'])) {
+            $author = $context['author'];
+            $authorUsername = (string)($author['username'] ?? '');
+            $authorName = (string)($author['name'] ?? $authorUsername);
+            $authorUrl = "{$canonicalOrigin}/autor/" . rawurlencode($authorUsername) . '/';
+            $personId = "{$authorUrl}#person";
+
+            $graph[] = [
+                '@type' => 'BreadcrumbList',
+                '@id' => "{$authorUrl}#breadcrumb",
+                'itemListElement' => [
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 1,
+                        'name' => 'Home',
+                        'item' => "{$canonicalOrigin}/",
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 2,
+                        'name' => $authorName,
+                        'item' => $authorUrl,
+                    ],
+                ],
+            ];
+
+            $personNode = [
+                '@type' => 'Person',
+                '@id' => $personId,
+                'name' => $authorName,
+                'url' => $authorUrl,
+            ];
+            if (!empty($author['bio'])) {
+                $personNode['description'] = (string)$author['bio'];
+            }
+            if (!empty($author['job_title'])) {
+                $personNode['jobTitle'] = (string)$author['job_title'];
+            }
+            if (!empty($author['avatar'])) {
+                $av = ImageProcessor::toWebpUrl((string)$author['avatar']);
+                $personNode['image'] = str_starts_with($av, 'http') ? $av : "{$canonicalOrigin}/" . ltrim($av, '/');
+            }
+            $sameAs = self::collectSocialUrls($author, 'social_');
+            if (!empty($sameAs)) {
+                $personNode['sameAs'] = $sameAs;
+            }
+
+            $graph[] = [
+                '@type' => 'ProfilePage',
+                '@id' => "{$authorUrl}#profilepage",
+                'url' => $authorUrl,
+                'isPartOf' => ['@id' => $websiteId],
+                'mainEntity' => ['@id' => $personId],
+            ];
+            $graph[] = $personNode;
+        } elseif (($context['type'] ?? '') === 'category' && !empty($context['category'])) {
+            $cat = $context['category'];
+            $catSlug = (string)($cat['slug'] ?? '');
+            $catName = (string)($cat['name'] ?? $catSlug);
+            $catUrl = "{$canonicalOrigin}/categoria/" . rawurlencode($catSlug) . '/';
+            $graph[] = [
+                '@type' => 'BreadcrumbList',
+                '@id' => "{$catUrl}#breadcrumb",
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => "{$canonicalOrigin}/"],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => $catName, 'item' => $catUrl],
+                ],
+            ];
+        } elseif (($context['type'] ?? '') === 'tag' && !empty($context['tag_slug'])) {
+            $tagSlug = (string)$context['tag_slug'];
+            $tagName = (string)($context['tag_name'] ?? $tagSlug);
+            $tagUrl = "{$canonicalOrigin}/tag/" . rawurlencode($tagSlug) . '/';
+            $graph[] = [
+                '@type' => 'BreadcrumbList',
+                '@id' => "{$tagUrl}#breadcrumb",
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => "{$canonicalOrigin}/"],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => "#{$tagName}", 'item' => $tagUrl],
                 ],
             ];
         }
+
+        $schema = [
+            '@context' => 'https://schema.org',
+            '@graph' => $graph,
+        ];
 
         $json = json_encode(
             $schema,
@@ -269,5 +532,58 @@ class Seo
         return '<script type="application/ld+json">' . "\n"
             . $json
             . "\n" . '</script>';
+    }
+
+    /**
+     * Coleta URLs sociais válidas (http/https) de um array de usuário ou post.
+     *
+     * @param array<string, mixed> $source
+     * @return list<string>
+     */
+    public static function collectSocialUrls(array $source, string $prefix = 'social_'): array
+    {
+        $urls = [];
+        foreach (['x', 'linkedin', 'instagram'] as $network) {
+            $raw = trim((string)($source[$prefix . $network] ?? ''));
+            if ($raw === '') {
+                continue;
+            }
+            $safe = BlockCompiler::sanitizeUrl($raw);
+            if ($safe !== '' && (str_starts_with(strtolower($safe), 'https://') || str_starts_with(strtolower($safe), 'http://'))) {
+                $urls[] = $safe;
+            }
+        }
+        return array_values(array_unique($urls));
+    }
+
+    /**
+     * Resolve o nome legível de uma categoria a partir do slug (com cache em memória e fallback).
+     */
+    private static function resolveCategoryName(string $slug): string
+    {
+        static $catMap = null;
+        if ($catMap === null) {
+            $catMap = [];
+            try {
+                $rows = ObjectCache::remember('all_active_categories', 86400, static function (): array {
+                    $r = Database::fetchAll("SELECT slug, name FROM categories WHERE is_active = 1");
+                    $m = [];
+                    foreach ($r as $row) {
+                        $m[$row['slug']] = $row;
+                    }
+                    return $m;
+                }, 'categories');
+                foreach ($rows as $s => $row) {
+                    $catMap[$s] = (string)($row['name'] ?? $s);
+                }
+            } catch (\Throwable) {
+                $catMap = [];
+            }
+        }
+
+        if (!empty($catMap[$slug])) {
+            return $catMap[$slug];
+        }
+        return ucwords(str_replace('-', ' ', $slug));
     }
 }

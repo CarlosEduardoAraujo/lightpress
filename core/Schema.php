@@ -250,6 +250,7 @@ class Schema
         self::ensureMediaFulltextSchema($pdo, 'mysql');
         self::ensureMediaVariantsSchema($pdo, 'mysql');
         self::ensureViewDedupeSchema($pdo, 'mysql');
+        self::ensureDiscoverSeoSchema($pdo, 'mysql');
     }
 
     /**
@@ -271,6 +272,10 @@ class Schema
                 session_version INTEGER NOT NULL DEFAULT 1,
                 bio TEXT NULL,
                 avatar TEXT NULL,
+                job_title TEXT NULL,
+                social_x TEXT NULL,
+                social_linkedin TEXT NULL,
+                social_instagram TEXT NULL,
                 created_at TEXT NOT NULL DEFAULT (DATETIME('now'))
             );",
             "CREATE INDEX IF NOT EXISTS idx_user_role ON users (role, is_active);",
@@ -304,6 +309,8 @@ class Schema
                 seo_title TEXT NULL,
                 seo_description TEXT NULL,
                 focus_keyword TEXT NULL,
+                discover_title TEXT NULL,
+                key_takeaways TEXT NULL,
                 published_at TEXT NULL,
                 updated_at TEXT NOT NULL DEFAULT (DATETIME('now')),
                 FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
@@ -464,6 +471,7 @@ class Schema
         self::ensureViewDedupeSchema($pdo, 'sqlite');
         self::ensureMediaAiSchema($pdo, 'sqlite');
         self::ensureMediaVariantsSchema($pdo, 'sqlite');
+        self::ensureDiscoverSeoSchema($pdo, 'sqlite');
     }
 
     /**
@@ -701,6 +709,63 @@ class Schema
             }
         } catch (\Throwable $e) {
             error_log('[Schema] ensureMediaFulltextSchema error: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Garante de forma idempotente as colunas de E-E-A-T de autores (`users`) e
+     * recursos de Discover/AI Overviews (`posts`) em MySQL/MariaDB e SQLite.
+     */
+    public static function ensureDiscoverSeoSchema(PDO $pdo, string $driver = 'mysql'): void
+    {
+        static $checked = false;
+        if ($checked && PHP_SAPI !== 'cli') {
+            return;
+        }
+        $checked = true;
+
+        try {
+            if ($driver === 'sqlite') {
+                $userCols = array_column($pdo->query("PRAGMA table_info(users)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+                foreach (['job_title', 'social_x', 'social_linkedin', 'social_instagram'] as $col) {
+                    if (!in_array($col, $userCols, true)) {
+                        $pdo->exec("ALTER TABLE users ADD COLUMN {$col} TEXT NULL;");
+                    }
+                }
+
+                $postCols = array_column($pdo->query("PRAGMA table_info(posts)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+                foreach (['discover_title', 'key_takeaways'] as $col) {
+                    if (!in_array($col, $postCols, true)) {
+                        $pdo->exec("ALTER TABLE posts ADD COLUMN {$col} TEXT NULL;");
+                    }
+                }
+            } else {
+                $userSpecs = [
+                    'job_title' => 'VARCHAR(120) NULL AFTER avatar',
+                    'social_x' => 'VARCHAR(255) NULL AFTER job_title',
+                    'social_linkedin' => 'VARCHAR(255) NULL AFTER social_x',
+                    'social_instagram' => 'VARCHAR(255) NULL AFTER social_linkedin',
+                ];
+                foreach ($userSpecs as $col => $def) {
+                    $exists = $pdo->query("SHOW COLUMNS FROM users LIKE '{$col}'")->fetch();
+                    if (!$exists) {
+                        $pdo->exec("ALTER TABLE users ADD COLUMN `{$col}` {$def}");
+                    }
+                }
+
+                $postSpecs = [
+                    'discover_title' => 'VARCHAR(255) NULL AFTER focus_keyword',
+                    'key_takeaways' => 'TEXT NULL AFTER discover_title',
+                ];
+                foreach ($postSpecs as $col => $def) {
+                    $exists = $pdo->query("SHOW COLUMNS FROM posts LIKE '{$col}'")->fetch();
+                    if (!$exists) {
+                        $pdo->exec("ALTER TABLE posts ADD COLUMN `{$col}` {$def}");
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('[Schema] ensureDiscoverSeoSchema error: ' . $e->getMessage());
         }
     }
 }

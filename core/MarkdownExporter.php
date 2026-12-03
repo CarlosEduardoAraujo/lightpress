@@ -197,6 +197,15 @@ class MarkdownExporter
             $output .= '> ' . self::cleanInlineText($summary) . "\n\n";
         }
 
+        $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
+        if (!empty($takeaways)) {
+            $output .= "## Em Resumo\n\n";
+            foreach ($takeaways as $tk) {
+                $output .= '- ' . self::cleanInlineText($tk) . "\n";
+            }
+            $output .= "\n";
+        }
+
         $body = self::htmlToMarkdown((string)($post['content_html'] ?? ''), $origin);
         if ($body !== '') {
             $output .= $body . "\n";
@@ -329,6 +338,36 @@ class MarkdownExporter
 
         if ($tag === 'hr') {
             return '---';
+        }
+
+        if ($tag === 'details') {
+            $question = '';
+            $answerParts = [];
+            foreach ($node->childNodes as $child) {
+                if ($child instanceof DOMElement && strtolower($child->tagName) === 'summary') {
+                    $question = trim(self::renderInlineChildren($child, $origin));
+                    continue;
+                }
+                if ($child instanceof DOMElement && strtolower($child->tagName) === 'div') {
+                    foreach ($child->childNodes as $sub) {
+                        $part = self::renderBlockNode($sub, $origin);
+                        if ($part !== '') {
+                            $answerParts[] = $part;
+                        }
+                    }
+                    continue;
+                }
+                $part = self::renderBlockNode($child, $origin);
+                if ($part !== '') {
+                    $answerParts[] = $part;
+                }
+            }
+            if ($question === '' && empty($answerParts)) {
+                return '';
+            }
+            $out = $question !== '' ? "### {$question}\n\n" : '';
+            $out .= implode("\n\n", $answerParts);
+            return trim($out);
         }
 
         if ($tag === 'blockquote') {

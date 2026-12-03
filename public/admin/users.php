@@ -12,9 +12,11 @@ use LightPress\Core\Authorization;
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\Database;
 use LightPress\Core\ObjectCache;
+use LightPress\Core\Schema;
 use LightPress\Core\Security;
 
 $currentUser = Security::requireAuth(Authorization::ACTION_MANAGE_USERS);
+Schema::ensureDiscoverSeoSchema(Database::getConnection(), Database::getDriver());
 
 $message = '';
 $error = '';
@@ -159,6 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $deletedName = (string)$targetRow['name'];
                 });
 
+                ObjectCache::flushGroup('users');
                 ObjectCache::flushGroup('post_items');
                 if ($editUser && (int)$editUser['id'] === $deleteId) {
                     $editUser = null;
@@ -180,6 +183,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = Security::getSafeString($_POST, 'email');
         $role = Security::getSafeString($_POST, 'role', 'author');
         $bio = Security::getSafeString($_POST, 'bio');
+        $jobTitle = mb_substr(trim(strip_tags(Security::getSafeString($_POST, 'job_title'))), 0, 120);
+        $sanitizeSocial = static function (string $key): ?string {
+            $raw = Security::getSafeString($_POST, $key);
+            if ($raw === '') return null;
+            $safe = BlockCompiler::sanitizeUrl($raw);
+            return ($safe !== '' && (str_starts_with(strtolower($safe), 'https://') || str_starts_with(strtolower($safe), 'http://'))) ? $safe : null;
+        };
+        $socialX = $sanitizeSocial('social_x');
+        $socialLinkedin = $sanitizeSocial('social_linkedin');
+        $socialInstagram = $sanitizeSocial('social_instagram');
         $avatarRaw = Security::getSafeString($_POST, 'avatar');
         $avatar = $avatarRaw !== '' ? BlockCompiler::sanitizeImageUrl($avatarRaw) : null;
         $newPassword = Security::getSafePassword($_POST, 'password');
@@ -214,7 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             }
                             $hash = !empty($newPassword) ? Security::hashPassword($newPassword) : null;
 
-                            Database::transaction(function () use ($name, $username, $email, $role, $bio, $avatar, $hash, $targetId): void {
+                            Database::transaction(function () use ($name, $username, $email, $role, $bio, $jobTitle, $socialX, $socialLinkedin, $socialInstagram, $avatar, $hash, $targetId): void {
                                 $forUpdate = Database::getDriver() === 'mysql' ? ' FOR UPDATE' : '';
                                 $targetRow = Database::fetchOne(
                                     "SELECT role, is_active FROM users WHERE id = ?" . $forUpdate,
@@ -238,9 +251,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 if ($hash !== null) {
                                     Database::query(
                                         "UPDATE users 
-                                         SET name = ?, username = ?, email = ?, role = ?, bio = ?, avatar = ?, password_hash = ?, session_version = session_version + 1 
+                                         SET name = ?, username = ?, email = ?, role = ?, bio = ?, job_title = ?, social_x = ?, social_linkedin = ?, social_instagram = ?, avatar = ?, password_hash = ?, session_version = session_version + 1 
                                          WHERE id = ?",
-                                        [$name, $username, $email, $role, $bio, $avatar, $hash, $targetId]
+                                        [$name, $username, $email, $role, $bio, $jobTitle !== '' ? $jobTitle : null, $socialX, $socialLinkedin, $socialInstagram, $avatar, $hash, $targetId]
                                     );
                                     Database::query(
                                         "UPDATE user_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND used_at IS NULL",
@@ -249,9 +262,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 } else {
                                     Database::query(
                                         "UPDATE users 
-                                         SET name = ?, username = ?, email = ?, role = ?, bio = ?, avatar = ?, session_version = session_version + 1 
+                                         SET name = ?, username = ?, email = ?, role = ?, bio = ?, job_title = ?, social_x = ?, social_linkedin = ?, social_instagram = ?, avatar = ?, session_version = session_version + 1 
                                          WHERE id = ?",
-                                        [$name, $username, $email, $role, $bio, $avatar, $targetId]
+                                        [$name, $username, $email, $role, $bio, $jobTitle !== '' ? $jobTitle : null, $socialX, $socialLinkedin, $socialInstagram, $avatar, $targetId]
                                     );
                                     Database::query(
                                         "UPDATE user_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND used_at IS NULL",
@@ -260,7 +273,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 }
                             });
 
-                            ObjectCache::flushGroup('post_items');
+                            ObjectCache::flushGroup('users');
+                ObjectCache::flushGroup('post_items');
                             $message = "Perfil de '{$name}' atualizado com sucesso!";
                             $editUser = Database::fetchOne("SELECT * FROM users WHERE id = ? LIMIT 1", [$targetId]);
                         } catch (\Throwable $e) {
@@ -295,11 +309,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $resetRequired = 1;
                     }
 
-                    Database::transaction(function (\PDO $pdo) use ($name, $username, $email, $passwordHash, $role, $bio, $avatar, $isActive, $resetRequired, $newPassword, &$activationLink, $config): void {
+                    Database::transaction(function (\PDO $pdo) use ($name, $username, $email, $passwordHash, $role, $bio, $jobTitle, $socialX, $socialLinkedin, $socialInstagram, $avatar, $isActive, $resetRequired, $newPassword, &$activationLink, $config): void {
                         Database::query(
-                            "INSERT INTO users (name, username, email, password_hash, role, bio, avatar, is_active, password_reset_required, session_version)
-                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-                            [$name, $username, $email, $passwordHash, $role, $bio, $avatar, $isActive, $resetRequired]
+                            "INSERT INTO users (name, username, email, password_hash, role, bio, job_title, social_x, social_linkedin, social_instagram, avatar, is_active, password_reset_required, session_version)
+                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+                            [$name, $username, $email, $passwordHash, $role, $bio, $jobTitle !== '' ? $jobTitle : null, $socialX, $socialLinkedin, $socialInstagram, $avatar, $isActive, $resetRequired]
                         );
 
                         $newUserId = (int)Database::lastInsertId();
@@ -450,6 +464,26 @@ require __DIR__ . '/header.php';
                     </div>
 
                     <div class="form-group">
+                        <label for="job_title">Cargo / Especialidade Editorial (E-E-A-T)</label>
+                        <input type="text" id="job_title" name="job_title" value="<?= Security::e($editUser['job_title'] ?? '') ?>" placeholder="Ex: Editor-Chefe">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="social_x">X / Twitter (URL)</label>
+                        <input type="url" id="social_x" name="social_x" value="<?= Security::e($editUser['social_x'] ?? '') ?>" placeholder="https://x.com/...">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="social_linkedin">LinkedIn (URL)</label>
+                        <input type="url" id="social_linkedin" name="social_linkedin" value="<?= Security::e($editUser['social_linkedin'] ?? '') ?>" placeholder="https://www.linkedin.com/in/...">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="social_instagram">Instagram (URL)</label>
+                        <input type="url" id="social_instagram" name="social_instagram" value="<?= Security::e($editUser['social_instagram'] ?? '') ?>" placeholder="https://www.instagram.com/...">
+                    </div>
+
+                    <div class="form-group">
                         <label for="password">
                             <?= $editUser ? 'Nova Senha (Opcional - preencha apenas para alterar)' : 'Senha Inicial (Opcional - deixe em branco para gerar link de ativação)' ?>
                         </label>
@@ -514,6 +548,9 @@ require __DIR__ . '/header.php';
                                     </span>
                                 </td>
                                 <td style="text-align: right; white-space: nowrap;">
+                                    <a href="/autor/<?= Security::e($u['username']) ?>/" target="_blank" style="color: var(--text-muted); text-decoration: none; font-weight: 600; font-size: 0.82rem; margin-right: 0.5rem;" title="Ver página pública do autor">
+                                        Perfil ↗
+                                    </a>
                                     <a href="/admin/users.php?edit_id=<?= (int)$u['id'] ?>" style="color: var(--primary-accent); text-decoration: none; font-weight: 700; font-size: 0.85rem; margin-right: 0.5rem;">
                                         Editar
                                     </a>

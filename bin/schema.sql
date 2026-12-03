@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS users (
     session_version INT UNSIGNED NOT NULL DEFAULT 1,
     bio TEXT NULL,
     avatar VARCHAR(255) NULL,
+    job_title VARCHAR(120) NULL,
+    social_x VARCHAR(255) NULL,
+    social_linkedin VARCHAR(255) NULL,
+    social_instagram VARCHAR(255) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_user_role (role, is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -60,6 +64,8 @@ CREATE TABLE IF NOT EXISTS posts (
     seo_title VARCHAR(255) NULL,
     seo_description VARCHAR(500) NULL,
     focus_keyword VARCHAR(150) NULL,
+    discover_title VARCHAR(255) NULL,
+    key_takeaways TEXT NULL,
     
     published_at DATETIME NULL,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -7,6 +7,29 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### SEO Avançado para Google Discover, Search, AI Overviews & E-E-A-T — 2026-12-03
+
+#### Adicionado
+- **Schema.org Unificado `@graph`, `FAQPage` & `VideoObject` (`core/Seo.php`, `core/BlockCompiler.php`):**
+  - `Seo::renderJsonLd()` refatorado para emitir um único `@graph` contendo `WebSite`, `Organization`, `BreadcrumbList`, `NewsArticle` (`isAccessibleForFree: true`, `about` para categoria, `mentions` para tags, `image` em múltiplas proporções e `author` completo com `@id` e `sameAs`), `FAQPage` (injetado exclusivamente quando há blocos `<details class="lp-faq-item">` visíveis no HTML) e `VideoObject` automático para embeds do YouTube (com `uploadDate` ISO-8601 completo, `description` não-vazia e `thumbnailUrl` duplo `maxresdefault.jpg`/`hqdefault.jpg`).
+  - `BlockCompiler::sanitizeHtml()`, `htmlToBlocks()` e `compile()` passaram a suportar `<details class="lp-faq-item">`, `<summary class="lp-faq-q">` e `<div class="lp-faq-a">` (permitindo `<div>` exclusivamente como filho direto de `<details>`, mantendo o desembrulhamento de `<div>` sujos do Word/Docs), além dos extratores `extractFaqsFromHtml()` e `extractYouTubeIds()`.
+- **Crops WebP `16:9`, `4:3` e `1:1` e Alerta Discover `< 1200px` (`core/ImageProcessor.php`, `public/admin/editor.php`):**
+  - `ImageProcessor::processUpload()` gera 3 recortes WebP de alta resolução (`discover_16x9`, `discover_4x3`, `discover_1x1`) sem *upscaling* e com mínimo de 50.000 pixels, e `ImageProcessor::getSchemaImageUrls()` fornece o array de imagens para o JSON-LD com fallback transparente para posts legados.
+  - `public/admin/editor.php` exibe alerta amarelo imediato quando a Imagem de Destaque possui largura inferior a `1200px` e exibe badge `< 1200px` no modal de mídias.
+- **Páginas Públicas de Autor (`/autor/{username}/`) & E-E-A-T (`public/index.php`, `core/Router.php`, `themes/*/author.php`, `templates/author.php`):**
+  - Novas colunas `job_title`, `social_x`, `social_linkedin` e `social_instagram` em `users` (`bin/schema.sql`, `core/Schema::ensureDiscoverSeoSchema()`, `public/admin/profile.php`, `public/admin/users.php`, `bin/diagnose.php`).
+  - Rotas `/autor/{username}/` e `/autor/{username}/page/{page}/` com canonicalização 301 de `/page/1/`, cache `ObjectCache` segmentado (`users` para perfil, `posts` para listagem), inclusão no `/sitemap-main.xml`, linkagem a partir dos artigos e emissão de `ProfilePage` + `Person`.
+- **Controle de Freshness (`dateModified`), Títulos Duplos e Bloco "Em Resumo" (`core/PostService.php`, `public/admin/editor.php`, `revisions.php`, `preview.php`, `themes/*/post.php`):**
+  - Novas colunas `discover_title` e `key_takeaways` em `posts` (preservadas também nos snapshots de `post_revisions` e na API v1 `plugins/api-publisher/`).
+  - Checkbox `is_significant_update` (desmarcado por padrão em matérias já publicadas) permite correções ortográficas sem alterar `updated_at`, mantendo a purga imediata de cache; quando `updated_at` é > 5 min posterior a `published_at`, os temas exibem *"Publicado em ... • Atualizado em ..."*.
+  - `Seo::renderMetaTags()` separa `<title>` (`seo_title ?: title`) de `og:title` / `twitter:title` (`discover_title ?: title`).
+  - Bloco `<aside class="lp-key-takeaways">` renderizado logo abaixo da imagem de destaque nos temas e estilizado em `src/input.css`, `themes/empresa/assets/css/style.css` e `themes/suainternet/assets/css/custom.css`.
+- **Gerador de 3 FAQs com IA (`plugins/ai-copilot/src/FaqGenerator.php`, `public/admin/api/ai.php`, `plugins/ai-copilot/settings.php`):**
+  - Nova ação `generate_faq` no AI Copilot e botão `✨ Gerar 3 FAQs` + modal `❓ FAQ` na toolbar do `editor.php` (com inserção de `<p><br></p>` após `</details>` para evitar cursor preso).
+- **Web Agêntica & Suíte de Testes (`core/MarkdownExporter.php`, `bin/test-discover-seo.php`):**
+  - `/{slug}.md` inclui seção `## Em Resumo` com os tópicos de `key_takeaways` e converte `<details><summary>` para `### Pergunta`.
+  - Nova suíte `bin/test-discover-seo.php` (19/19 aprovados) validando schema, `BlockCompiler`, `PostService` freshness, `Seo` `@graph`, `MarkdownExporter`, `ImageProcessor` crops e `Router`.
+
 ### IndexNow Nativo (Core Hook) — 2026-12-03
 
 #### Adicionado

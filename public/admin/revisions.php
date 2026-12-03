@@ -129,7 +129,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['restore_revision_id']
                             "UPDATE posts SET 
                                 title = ?, slug = ?, summary = ?, category = ?, tags = ?, featured_image = ?, 
                                 content_json = ?, content_html = ?, seo_title = ?, 
-                                seo_description = ?, focus_keyword = ?, status = 'draft', is_featured = 0,
+                                seo_description = ?, focus_keyword = ?, discover_title = ?, key_takeaways = ?,
+                                status = 'draft', is_featured = 0,
                                 version = ?, updated_at = CURRENT_TIMESTAMP 
                              WHERE id = ? AND version = ? AND status = 'draft'",
                             [
@@ -144,6 +145,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['restore_revision_id']
                                 $payload['seo_title'] ?? null,
                                 $payload['seo_description'] ?? null,
                                 $payload['focus_keyword'] ?? null,
+                                $payload['discover_title'] ?? null,
+                                $payload['key_takeaways'] ?? null,
                                 $newVersion,
                                 $postId,
                                 (int)$current['version']

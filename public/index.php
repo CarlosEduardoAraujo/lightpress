@@ -350,6 +350,7 @@ $router->get('/categoria/{slug}/', function (array $params) use ($config): void 
     }
 
     $pageTitle = $category['name'] . ' - ' . $config['app']['name'];
+    $seoContext = ['type' => 'category', 'category' => $category, 'page' => $currentPage];
     require ThemeManager::getTemplateFile('category.php');
 });
 
@@ -419,6 +420,7 @@ $router->get('/categoria/{slug}/page/{page}/', function (array $params) use ($co
 
     $featuredPosts = []; // Apenas na primeira página há o mosaico de destaques
     $pageTitle = $category['name'] . " - Página {$page} - " . $config['app']['name'];
+    $seoContext = ['type' => 'category', 'category' => $category, 'page' => $currentPage];
     require ThemeManager::getTemplateFile('category.php');
 });
 
@@ -802,8 +804,105 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
     $featuredPosts = []; // Apenas na primeira página há o mosaico de destaques
     $tagName = ucwords($tagClean);
     $pageTitle = "Tópico: #{$tagName} - Página {$page} - " . $config['app']['name'];
+    $seoContext = ['type' => 'tag', 'tag_slug' => $tagRaw, 'tag_name' => $tagName, 'page' => $currentPage];
     require ThemeManager::getTemplateFile('tag.php');
 });
+
+// Rota 5c: Página Pública de Autor E-E-A-T (/autor/{username}/ e /autor/{username}/page/{page}/)
+$authorPageHandler = function (array $params) use ($config): void {
+    header('X-Accel-Expires: 300');
+    $username = trim((string)($params['username'] ?? ''));
+    $page = min(100000, max(1, (int)($params['page'] ?? 1)));
+    $perPage = 12;
+    $nowUtc = gmdate('Y-m-d H:i:s');
+
+    if ($username === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $username)) {
+        http_response_code(404);
+        require ThemeManager::getTemplateFile('404.php');
+        return;
+    }
+
+    // Dados cadastrais do autor em cache de grupo 'users'
+    $author = ObjectCache::remember('author_profile:' . strtolower($username), 3600, static function () use ($username): ?array {
+        $row = Database::fetchOne(
+            "SELECT id, name, username, role, bio, avatar, job_title, social_x, social_linkedin, social_instagram, created_at
+             FROM users
+             WHERE username = ? AND is_active = 1
+             LIMIT 1",
+            [$username]
+        );
+        return $row ?: null;
+    }, 'users');
+
+    if (!$author) {
+        if (!headers_sent()) {
+            http_response_code(404);
+        }
+        require ThemeManager::getTemplateFile('404.php');
+        return;
+    }
+
+    $authorId = (int)$author['id'];
+    $authorKey = strtolower((string)$author['username']);
+
+    // Listagem e contagem em grupo 'posts' para invalidação automática O(1) quando artigos forem publicados/editados
+    $totalPosts = (int)ObjectCache::remember("author_total:{$authorKey}", 300, static function () use ($authorId, $nowUtc): int {
+        return (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM posts WHERE user_id = ? AND status = 'published' AND published_at <= ?",
+            [$authorId, $nowUtc]
+        );
+    }, 'posts');
+
+    $totalPages = max(1, (int)ceil($totalPosts / $perPage));
+    if ($page > $totalPages) {
+        if (!headers_sent()) {
+            http_response_code(404);
+        }
+        $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        require ThemeManager::getTemplateFile('404.php');
+        return;
+    }
+
+    $offset = ($page - 1) * $perPage;
+    $fetchAuthorPosts = static function () use ($authorId, $nowUtc, $perPage, $offset): array {
+        return Database::fetchAll(
+            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name
+             FROM posts p
+             LEFT JOIN users u ON u.id = p.user_id
+             WHERE p.user_id = ? AND p.status = 'published' AND p.published_at <= ?
+             ORDER BY p.published_at DESC LIMIT ? OFFSET ?",
+            [$authorId, $nowUtc, $perPage, $offset]
+        );
+    };
+
+    $posts = ($page <= 5)
+        ? ObjectCache::remember("author_posts:{$authorKey}:p{$page}", 300, $fetchAuthorPosts, 'posts')
+        : $fetchAuthorPosts();
+
+    $authorImages = [];
+    if (!empty($author['avatar'])) {
+        $authorImages[] = (string)$author['avatar'];
+    }
+    foreach ($posts as $ap) {
+        if (!empty($ap['featured_image'])) {
+            $authorImages[] = [
+                'url' => (string)$ap['featured_image'],
+                'id' => (string)($ap['featured_media_id'] ?? ''),
+            ];
+        }
+    }
+    if (!empty($authorImages)) {
+        ImageProcessor::preloadDescriptions($authorImages);
+    }
+
+    $currentPage = $page;
+    $pageTitle = $author['name'] . ($page > 1 ? " - Página {$page}" : '') . ' - ' . $config['app']['name'];
+    $seoContext = ['type' => 'author', 'author' => $author, 'page' => $currentPage];
+    require ThemeManager::getTemplateFile('author.php');
+};
+
+$router->get('/autor/{username}/', $authorPageHandler);
+$router->get('/autor/{username}/page/{page}/', $authorPageHandler);
 
 // Helper para renderização padronizada de Feeds RSS 2.0 com suporte nativo ao Google News
 $renderRssFeed = function (
@@ -1082,6 +1181,18 @@ $router->get('/sitemap-main.xml', function () use ($config): void {
         return Database::fetchAll("SELECT slug, updated_at FROM pages WHERE status = 'published' ORDER BY id ASC");
     }, 'pages');
 
+    $authors = ObjectCache::remember('sitemap_main_authors', 300, function (): array {
+        $nowUtc = gmdate('Y-m-d H:i:s');
+        return Database::fetchAll(
+            "SELECT DISTINCT u.username
+             FROM users u
+             JOIN posts p ON p.user_id = u.id
+             WHERE u.is_active = 1 AND p.status = 'published' AND p.published_at <= ?
+             ORDER BY u.username ASC",
+            [$nowUtc]
+        );
+    }, 'posts');
+
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     ?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -1108,6 +1219,13 @@ $router->get('/sitemap-main.xml', function () use ($config): void {
       <lastmod><?= date('c', strtotime($p['updated_at'])) ?></lastmod>
       <changefreq>monthly</changefreq>
       <priority>0.5</priority>
+    </url>
+  <?php endforeach; ?>
+  <?php foreach ($authors as $au): ?>
+    <url>
+      <loc><?= Security::e($canonicalOrigin) ?>/autor/<?= Security::e((string)$au['username']) ?>/</loc>
+      <changefreq>weekly</changefreq>
+      <priority>0.6</priority>
     </url>
   <?php endforeach; ?>
 </urlset>
@@ -1233,7 +1351,7 @@ $router->get('/{slug}.md', function (array $params) use ($config): void {
     }
 
     $slug = (string)($params['slug'] ?? '');
-    $reserved = ['admin', 'api', 'uploads', 'assets', 'storage', 'busca', 'feed', 'sitemap', 'page', 'categoria', 'tag', 'noticia', 'blog', 'llms'];
+    $reserved = ['admin', 'api', 'uploads', 'assets', 'storage', 'busca', 'feed', 'sitemap', 'page', 'categoria', 'tag', 'noticia', 'blog', 'llms', 'autor'];
 
     if ($slug === '' || !preg_match('/^[a-z0-9-]+$/', $slug) || in_array($slug, $reserved, true)) {
         if (!headers_sent()) {
@@ -1252,7 +1370,8 @@ $router->get('/{slug}.md', function (array $params) use ($config): void {
     $post = ObjectCache::get("post_slug:{$slug}", 'post_items');
     if ($post === false || !is_array($post)) {
         $p = Database::fetchOne(
-            "SELECT p.*, u.name as author_name, u.avatar as author_avatar, u.bio as author_bio
+            "SELECT p.*, u.name as author_name, u.username as author_username, u.avatar as author_avatar, u.bio as author_bio,
+                    u.job_title as author_job_title, u.social_x as author_social_x, u.social_linkedin as author_social_linkedin, u.social_instagram as author_social_instagram
              FROM posts p
              JOIN users u ON u.id = p.user_id
              WHERE p.slug = ? AND p.status = 'published' AND p.published_at <= ?
@@ -1353,7 +1472,7 @@ $router->get('/{slug}/', function (array $params) use ($config): void {
     $nowUtc = gmdate('Y-m-d H:i:s');
 
     // Palavras reservadas que não devem ser tratadas como slug de notícia
-    $reserved = ['admin', 'api', 'uploads', 'assets', 'storage', 'busca', 'feed', 'sitemap', 'page', 'categoria', 'tag', 'noticia', 'blog'];
+    $reserved = ['admin', 'api', 'uploads', 'assets', 'storage', 'busca', 'feed', 'sitemap', 'page', 'categoria', 'tag', 'noticia', 'blog', 'autor'];
     if (in_array(strtolower($slug), $reserved, true)) {
         http_response_code(404);
         require ThemeManager::getTemplateFile('404.php');
@@ -1364,7 +1483,8 @@ $router->get('/{slug}/', function (array $params) use ($config): void {
     $post = ObjectCache::get("post_slug:{$slug}", 'post_items');
     if ($post === false || !is_array($post)) {
         $p = Database::fetchOne(
-            "SELECT p.*, u.name as author_name, u.avatar as author_avatar, u.bio as author_bio
+            "SELECT p.*, u.name as author_name, u.username as author_username, u.avatar as author_avatar, u.bio as author_bio,
+                    u.job_title as author_job_title, u.social_x as author_social_x, u.social_linkedin as author_social_linkedin, u.social_instagram as author_social_instagram
              FROM posts p
              JOIN users u ON u.id = p.user_id
              WHERE p.slug = ? AND p.status = 'published' AND p.published_at <= ?

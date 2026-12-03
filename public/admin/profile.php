@@ -7,11 +7,14 @@ declare(strict_types=1);
 
 $config = require dirname(__DIR__, 2) . '/core/bootstrap.php';
 
+use LightPress\Core\BlockCompiler;
 use LightPress\Core\Database;
 use LightPress\Core\ObjectCache;
+use LightPress\Core\Schema;
 use LightPress\Core\Security;
 
 $currentUser = Security::requireAuth(null, null, $config, true);
+Schema::ensureDiscoverSeoSchema(Database::getConnection(), Database::getDriver());
 
 $message = '';
 $error = '';
@@ -30,19 +33,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $name = trim(strip_tags(Security::getSafeString($_POST, 'name')));
                 $bio = trim(strip_tags(Security::getSafeString($_POST, 'bio')));
+                $jobTitle = mb_substr(trim(strip_tags(Security::getSafeString($_POST, 'job_title'))), 0, 120);
+                $sanitizeSocial = static function (string $key): ?string {
+                    $raw = Security::getSafeString($_POST, $key);
+                    if ($raw === '') return null;
+                    $safe = BlockCompiler::sanitizeUrl($raw);
+                    return ($safe !== '' && (str_starts_with(strtolower($safe), 'https://') || str_starts_with(strtolower($safe), 'http://'))) ? $safe : null;
+                };
+                $socialX = $sanitizeSocial('social_x');
+                $socialLinkedin = $sanitizeSocial('social_linkedin');
+                $socialInstagram = $sanitizeSocial('social_instagram');
 
                 if (empty($name)) {
                     $error = "O nome não pode ficar em branco.";
                 } else {
                     Database::query(
-                        "UPDATE users SET name = ?, bio = ? WHERE id = ?",
-                        [$name, $bio, (int)$currentUser['id']]
+                        "UPDATE users SET name = ?, bio = ?, job_title = ?, social_x = ?, social_linkedin = ?, social_instagram = ? WHERE id = ?",
+                        [$name, $bio, $jobTitle !== '' ? $jobTitle : null, $socialX, $socialLinkedin, $socialInstagram, (int)$currentUser['id']]
                     );
+                    ObjectCache::flushGroup('users');
                     ObjectCache::flushGroup('post_items');
                     $_SESSION['user_name'] = $name;
                     $message = "Perfil atualizado com sucesso!";
                     $currentUser['name'] = $name;
                     $currentUser['bio'] = $bio;
+                    $currentUser['job_title'] = $jobTitle;
+                    $currentUser['social_x'] = $socialX;
+                    $currentUser['social_linkedin'] = $socialLinkedin;
+                    $currentUser['social_instagram'] = $socialInstagram;
                 }
             }
         } elseif ($action === 'change_password') {
@@ -143,6 +161,26 @@ require __DIR__ . '/header.php';
                     <div class="form-group">
                         <label for="bio">Biografia / Assinatura</label>
                         <textarea id="bio" name="bio" rows="3"><?= Security::e($currentUser['bio'] ?? '') ?></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="job_title">Cargo / Especialidade Editorial (E-E-A-T)</label>
+                        <input type="text" id="job_title" name="job_title" value="<?= Security::e($currentUser['job_title'] ?? '') ?>" placeholder="Ex: Jornalista Especializado em Motorsport">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="social_x">X / Twitter (URL completa)</label>
+                        <input type="url" id="social_x" name="social_x" value="<?= Security::e($currentUser['social_x'] ?? '') ?>" placeholder="https://x.com/seu_perfil">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="social_linkedin">LinkedIn (URL completa)</label>
+                        <input type="url" id="social_linkedin" name="social_linkedin" value="<?= Security::e($currentUser['social_linkedin'] ?? '') ?>" placeholder="https://www.linkedin.com/in/seu_perfil/">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="social_instagram">Instagram (URL completa)</label>
+                        <input type="url" id="social_instagram" name="social_instagram" value="<?= Security::e($currentUser['social_instagram'] ?? '') ?>" placeholder="https://www.instagram.com/seu_perfil/">
                     </div>
 
                     <button type="submit" class="btn" style="width: 100%;">Salvar Perfil</button>

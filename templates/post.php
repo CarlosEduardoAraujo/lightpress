@@ -1,10 +1,13 @@
 <?php
 declare(strict_types=1);
 use LightPress\Core\ImageProcessor;
+use LightPress\Core\PostService;
 use LightPress\Core\Security;
 use LightPress\Core\Icon;
 
 require __DIR__ . '/header.php';
+
+$post = isset($post) && is_array($post) ? $post : [];
 
 // Formatador de data por extenso em português
 $ptMonths = [
@@ -41,6 +44,12 @@ $postUrlEncoded = rawurlencode($postUrl);
 // Tags
 $tagsList = !empty($post['tags']) ? array_filter(array_map('trim', explode(',', $post['tags']))) : [];
 $primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $post['category'];
+$authorUsername = trim((string)($post['author_username'] ?? ''));
+$authorUrl = $authorUsername !== '' ? '/autor/' . rawurlencode($authorUsername) . '/' : '';
+$pubTs = !empty($post['published_at']) ? strtotime((string)$post['published_at']) : false;
+$modTs = !empty($post['updated_at']) ? strtotime((string)$post['updated_at']) : false;
+$showUpdatedBadge = ($pubTs !== false && $modTs !== false && ($modTs - $pubTs) > 300);
+$takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
 ?>
 
 <div class="flex flex-col w-full">
@@ -110,14 +119,24 @@ $primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $post['category'];
                             <?php endif; ?>
                         </div>
                         <div class="flex flex-col">
-                            <div class="flex items-center gap-1">
-                                <span class="font-headline-sm text-body-md font-bold text-carbon-black dark:text-pure-white">
-                                    <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
-                                </span>
+                            <div class="flex items-center gap-1 flex-wrap">
+                                <?php if ($authorUrl !== ''): ?>
+                                    <a href="<?= Security::e($authorUrl) ?>" class="font-headline-sm text-body-md font-bold text-carbon-black dark:text-pure-white hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors">
+                                        <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
+                                    </a>
+                                <?php else: ?>
+                                    <span class="font-headline-sm text-body-md font-bold text-carbon-black dark:text-pure-white">
+                                        <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
+                                    </span>
+                                <?php endif; ?>
                                 <span title="Jornalista Verificado SpeedRacing"><?= Icon::svg('verified', 'text-flag-green', 15) ?></span>
                             </div>
-                            <div class="flex items-center gap-2 text-label-meta font-label-meta text-secondary dark:text-secondary-fixed-dim">
-                                <time datetime="<?= Security::e((string)($post['published_at'] ?? '')) ?>"><?= $formatPtFullDate($post['published_at'] ?? null) ?></time>
+                            <div class="flex flex-wrap items-center gap-2 text-label-meta font-label-meta text-secondary dark:text-secondary-fixed-dim">
+                                <time datetime="<?= Security::e((string)($post['published_at'] ?? '')) ?>">Publicado em <?= $formatPtFullDate($post['published_at'] ?? null) ?></time>
+                                <?php if ($showUpdatedBadge): ?>
+                                    <span>•</span>
+                                    <time datetime="<?= Security::e((string)($post['updated_at'] ?? '')) ?>" class="font-semibold text-carbon-black dark:text-pure-white">Atualizado em <?= $formatPtFullDate($post['updated_at'] ?? null) ?></time>
+                                <?php endif; ?>
                                 <span>•</span>
                                 <span class="flex items-center gap-1 text-carbon-black dark:text-pure-white">
                                     <?= Icon::svg('schedule', 'text-carbon-black dark:text-pure-white', 14) ?> <?= (int)($readingTime ?? 3) ?> min de leitura
@@ -172,6 +191,17 @@ $primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $post['category'];
                         </div>
                     </div>
                 </figure>
+            <?php endif; ?>
+
+            <?php if (!empty($takeaways)): ?>
+                <aside class="lp-key-takeaways" aria-label="Em resumo">
+                    <h2>O que você precisa saber</h2>
+                    <ul>
+                        <?php foreach ($takeaways as $tkItem): ?>
+                            <li><?= Security::e($tkItem) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </aside>
             <?php endif; ?>
 
             <!-- 3. Main Narrative Body (HTML Compilado & Sanitizado) -->

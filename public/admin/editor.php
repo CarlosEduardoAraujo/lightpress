@@ -15,9 +15,12 @@ use LightPress\Core\Database;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\ObjectCache;
 use LightPress\Core\PostService;
+use LightPress\Core\Schema;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 
 $currentUser = Security::requireAuth();
+Schema::ensureDiscoverSeoSchema(Database::getConnection(), Database::getDriver());
 
 // Auto-promoção de matérias agendadas cujo horário já foi atingido
 PostService::promoteScheduledPosts(true);
@@ -29,6 +32,7 @@ $error = '';
 $isAiCopilotActive = \LightPress\Core\PluginManager::isActive('ai-copilot');
 $isAiLinkingEnabled = $isAiCopilotActive && (\LightPress\Core\Settings::get('ai_copilot_linking_enabled', '1') === '1');
 $isAiVisionEnabled = $isAiCopilotActive && (\LightPress\Core\Settings::get('ai_copilot_vision_enabled', '1') === '1');
+$isAiFaqEnabled = $isAiCopilotActive && (\LightPress\Core\Settings::get('ai_copilot_faq_enabled', '1') === '1');
 $hasActiveDraftRevision = false;
 $draftRevisionDate = null;
 $activeRevisionId = 0;
@@ -57,7 +61,7 @@ $applyDraftRevision = function (array &$post, int $postId) use (
         if ($isPublic) {
             $payload = json_decode((string)$latestRev['payload_json'], true);
             if (is_array($payload)) {
-                foreach (['title', 'slug', 'summary', 'category', 'tags', 'featured_image', 'content_json', 'seo_title', 'seo_description', 'focus_keyword', 'is_featured'] as $key) {
+                foreach (['title', 'slug', 'summary', 'category', 'tags', 'featured_image', 'content_json', 'seo_title', 'seo_description', 'focus_keyword', 'discover_title', 'key_takeaways', 'is_featured'] as $key) {
                     if (array_key_exists($key, $payload)) {
                         $post[$key] = $payload[$key];
                     }
@@ -133,6 +137,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $seoTitle = Security::getSafeString($_POST, 'seo_title');
         $seoDesc = Security::getSafeString($_POST, 'seo_description');
         $focusKeyword = Security::getSafeString($_POST, 'focus_keyword');
+        $discoverTitle = Security::getSafeString($_POST, 'discover_title');
+        $keyTakeawaysRaw = $_POST['key_takeaways'] ?? null;
+        $keyTakeawaysNormalized = PostService::normalizeKeyTakeaways($keyTakeawaysRaw);
+        $isSignificantUpdate = !empty($_POST['is_significant_update']);
         $isFeatured = !empty($_POST['is_featured']) ? 1 : 0;
         $publishedAtRaw = Security::getSafeString($_POST, 'published_at');
         $displayTzName = $config['app']['display_timezone'] ?? 'America/Sao_Paulo';
@@ -166,6 +174,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'seo_title' => $seoTitle,
             'seo_description' => $seoDesc,
             'focus_keyword' => $focusKeyword,
+            'discover_title' => $discoverTitle !== '' ? $discoverTitle : null,
+            'key_takeaways' => $keyTakeawaysNormalized,
+            'is_significant_update' => $isSignificantUpdate,
             'is_featured' => $isFeatured,
             'published_at' => $publishedAt,
         ];
@@ -232,7 +243,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     Database::transaction(function (\PDO $pdo) use (
                         $postId, $currentUser, $knownVersion, $knownRevisionId, $action, $title, $slug, $summary,
                         $category, $tags, $featuredImage, $cleanJson, $cleanHtml,
-                        $seoTitle, $seoDesc, $focusKeyword, $publishedAt, $publishedAtRaw, &$message,
+                        $seoTitle, $seoDesc, $focusKeyword, $discoverTitle, $keyTakeawaysNormalized, $publishedAt, $publishedAtRaw, &$message,
                         &$wasPublished, &$prevSlug, &$prevCat, &$cleanSlug
                     ): void {
                         // 1. Bloqueia e relê a linha atualizada do banco
@@ -299,6 +310,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 'seo_title' => $seoTitle,
                                 'seo_description' => $seoDesc,
                                 'focus_keyword' => $focusKeyword,
+                                'discover_title' => $discoverTitle !== '' ? $discoverTitle : null,
+                                'key_takeaways' => $keyTakeawaysNormalized,
                                 'is_featured' => $isFeaturedVal,
                                 'status' => $revStatus,
                             ];
@@ -370,13 +383,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             "UPDATE posts SET 
                                 title = ?, slug = ?, summary = ?, category = ?, tags = ?, featured_image = ?, 
                                 content_json = ?, content_html = ?, status = ?, seo_title = ?, 
-                                seo_description = ?, focus_keyword = ?, is_featured = ?, published_at = ?,
+                                seo_description = ?, focus_keyword = ?, discover_title = ?, key_takeaways = ?, is_featured = ?, published_at = ?,
                                 version = ?, updated_at = CURRENT_TIMESTAMP 
                              WHERE id = ? AND version = ?",
                             [
                                 $title, $cleanSlug, $summary, $category, $tags, $featuredImage, 
                                 $cleanJson, $cleanHtml, $statusVal, $seoTitle, 
-                                $seoDesc, $focusKeyword, $isFeaturedVal, $publishedAtVal, $newVersion, $postId, $knownVersion
+                                $seoDesc, $focusKeyword, $discoverTitle !== '' ? $discoverTitle : null, $keyTakeawaysNormalized, $isFeaturedVal, $publishedAtVal, $newVersion, $postId, $knownVersion
                             ]
                         );
 
@@ -397,6 +410,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'seo_title' => $seoTitle,
                             'seo_description' => $seoDesc,
                             'focus_keyword' => $focusKeyword,
+                            'discover_title' => $discoverTitle !== '' ? $discoverTitle : null,
+                            'key_takeaways' => $keyTakeawaysNormalized,
                             'is_featured' => $isFeaturedVal,
                             'status' => $statusVal,
                         ];
@@ -619,6 +634,11 @@ require __DIR__ . '/header.php';
     .editor-canvas td { padding: 0.65rem 0.85rem; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); color: inherit; }
     .editor-canvas tr:nth-child(even) { background: #f8fafc; }
     .editor-canvas caption { caption-side: bottom; padding: 0.5rem; font-size: 0.825rem; color: var(--text-muted); font-style: italic; text-align: left; }
+    .editor-canvas details.lp-faq-item { border: 1px solid var(--border); border-left: 4px solid var(--primary-accent); border-radius: var(--radius); padding: 0.75rem 1rem; margin: 1.25rem 0; background: #f8fafc; }
+    .editor-canvas summary.lp-faq-q { font-weight: 700; cursor: pointer; color: #0f172a; margin-bottom: 0.35rem; }
+    .editor-canvas .lp-faq-a { padding-top: 0.35rem; border-top: 1px dashed var(--border); }
+    [data-theme="dark"] .editor-canvas details.lp-faq-item { background: #1a233a; border-color: #334155; border-left-color: var(--primary-accent); }
+    [data-theme="dark"] .editor-canvas summary.lp-faq-q { color: #f1f5f9; }
 
     /* Modal de Mídias (WordPress-Style) */
     .media-modal { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; }
@@ -741,6 +761,19 @@ require __DIR__ . '/header.php';
                             <label for="summary">Resumo / Subtítulo</label>
                             <textarea id="summary" name="summary" rows="2" placeholder="Linha fina ou resumo que aparece logo abaixo do título..."><?= Security::e($post['summary'] ?? '') ?></textarea>
                         </div>
+
+                        <?php $existingTakeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null); ?>
+                        <div class="form-group" style="margin-bottom: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);">
+                            <label style="margin-bottom: 0.25rem;">📌 Em Resumo — O que você precisa saber (opcional, até 3 tópicos)</label>
+                            <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 0.6rem;">
+                                Exibido em destaque logo abaixo da foto principal. Aumenta a retenção no mobile e a extração em AI Overviews.
+                            </span>
+                            <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                                <?php for ($tkIdx = 0; $tkIdx < 3; $tkIdx++): ?>
+                                    <input type="text" name="key_takeaways[]" value="<?= Security::e($existingTakeaways[$tkIdx] ?? '') ?>" placeholder="Tópico <?= $tkIdx + 1 ?> (ex: Largada acontece domingo às 14h no horário de Brasília)" style="padding: 0.5rem 0.7rem; font-size: 0.88rem;">
+                                <?php endfor; ?>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="card" style="padding: 0; overflow: hidden;">
@@ -762,6 +795,10 @@ require __DIR__ . '/header.php';
                             <button type="button" class="tool-btn" onclick="openMediaModal('content')" style="background: #e0f2fe; color: #0369a1;" title="Inserir Foto da Biblioteca">📷 Inserir Foto</button>
                             <button type="button" class="tool-btn" onclick="insertTableDialog()" title="Inserir Tabela">⊞ Tabela</button>
                             <button type="button" class="tool-btn" onclick="promptYouTubeVideo()" style="background: #fee2e2; color: #b91c1c;" title="Inserir Vídeo do YouTube">▶ Vídeo</button>
+                            <button type="button" class="tool-btn" onclick="openFaqModal()" style="background: #fef3c7; color: #92400e;" title="Inserir Bloco de FAQ (Schema FAQPage automático)">❓ FAQ</button>
+                            <?php if ($isAiFaqEnabled): ?>
+                                <button type="button" class="tool-btn" onclick="generateAiFaqs()" id="btnAiFaqToolbar" style="background: #ecfdf5; color: #065f46; font-weight: 700;" title="Gerar 3 FAQs de serviço com IA baseadas no texto">✨ Gerar 3 FAQs</button>
+                            <?php endif; ?>
                             <?php if ($isAiLinkingEnabled): ?>
                                 <button type="button" class="tool-btn" onclick="openInternalLinksModal()" style="background: #fdf2f8; color: #be185d; font-weight: 700;" title="Sugerir matérias relevantes do banco para linkagem interna">🔗 Links Internos IA</button>
                             <?php endif; ?>
@@ -868,6 +905,18 @@ require __DIR__ . '/header.php';
                             </button>
                         </div>
 
+                        <?php if ($post && ($post['status'] ?? '') === 'published'): ?>
+                            <div class="form-group" style="padding: 0.65rem 0.8rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                                <label style="display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.82rem; cursor: pointer; margin: 0; line-height: 1.35;">
+                                    <input type="checkbox" name="is_significant_update" value="1" style="width: auto; margin-top: 0.15rem;">
+                                    <span>
+                                        <strong>Atualização editorial relevante</strong><br>
+                                        <span style="color: var(--text-muted); font-weight: 400;">Atualizar <code>dateModified</code> para o Google. Deixe desmarcado para correções ortográficas.</span>
+                                    </span>
+                                </label>
+                            </div>
+                        <?php endif; ?>
+
                         <div class="form-group">
                             <label for="category">Categoria *</label>
                             <select id="category" name="category" required>
@@ -892,6 +941,14 @@ require __DIR__ . '/header.php';
                         <div class="form-group">
                             <label>Imagem de Destaque</label>
                             <input type="hidden" id="featured_image" name="featured_image" value="<?= Security::e($post['featured_image'] ?? '') ?>">
+                            <?php
+                                $initialFeatWidth = 0;
+                                if (!empty($post['featured_image'])) {
+                                    $dims = Seo::getImageDimensions((string)$post['featured_image']);
+                                    $initialFeatWidth = (int)($dims['width'] ?? 0);
+                                }
+                                $showInitialDiscoverWarn = ($initialFeatWidth > 0 && $initialFeatWidth < 1200);
+                            ?>
                             
                             <div id="featuredPreviewBox" style="<?= empty($post['featured_image']) ? 'display: none;' : '' ?> margin-bottom: 0.75rem;">
                                 <div style="position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: #f1f5f9;">
@@ -900,6 +957,10 @@ require __DIR__ . '/header.php';
                                         ✕ Remover Imagem
                                     </button>
                                 </div>
+                            </div>
+
+                            <div id="discoverImageWarning" style="<?= $showInitialDiscoverWarn ? 'display: block;' : 'display: none;' ?> background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; border-radius: var(--radius-sm); padding: 0.55rem 0.75rem; font-size: 0.78rem; line-height: 1.4; margin-bottom: 0.75rem;">
+                                ⚠️ <strong>Atenção (Google Discover):</strong> Esta imagem tem <span id="discoverWarnWidth"><?= $initialFeatWidth ?></span>px de largura (&lt; 1200px) e não terá destaque grande no Discover.
                             </div>
 
                             <button type="button" class="btn btn-secondary" onclick="openMediaModal('featured')" style="width: 100%;">
@@ -932,6 +993,12 @@ require __DIR__ . '/header.php';
                             </div>
                             <input type="text" id="seo_title" name="seo_title" value="<?= Security::e($post['seo_title'] ?? '') ?>" placeholder="Título nos motores de busca (Google)" style="margin-top: 0.35rem;">
                             <div class="lp-progress"><div class="lp-progress-bar" id="seoTitleBar" style="width: 0%;"></div></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="discover_title">Título Discover / Redes Sociais (og:title — opcional)</label>
+                            <input type="text" id="discover_title" name="discover_title" value="<?= Security::e($post['discover_title'] ?? '') ?>" placeholder="Opcional: título editorial de maior CTR para Discover e social (usa H1 se vazio)">
+                            <span style="font-size: 0.72rem; color: var(--text-muted);">Permite otimizar o <code>&lt;title&gt;</code> para Search e o <code>og:title</code> para Discover simultaneamente.</span>
                         </div>
 
                         <div class="form-group">
@@ -1056,6 +1123,28 @@ require __DIR__ . '/header.php';
                         </button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Bloco FAQ (Schema FAQPage) -->
+    <div id="faqModal" class="media-modal" style="display: none;">
+        <div class="media-modal-backdrop" onclick="closeFaqModal()"></div>
+        <div class="media-modal-dialog" style="max-width: 660px; width: 92%;">
+            <div class="media-modal-header" style="background: #fffbeb; border-bottom: 1px solid #fde68a;">
+                <div>
+                    <h2 style="font-size: 1.15rem; font-weight: 800; color: #92400e; margin: 0;">❓ Inserir FAQ (Perguntas &amp; Respostas)</h2>
+                    <div style="font-size: 0.78rem; color: #b45309; margin-top: 0.15rem;">Insere blocos HTML5 <code>&lt;details&gt;</code> visíveis e gera <code>FAQPage</code> no JSON-LD automaticamente.</div>
+                </div>
+                <button type="button" class="media-modal-close" onclick="closeFaqModal()">&times;</button>
+            </div>
+            <div class="media-modal-body" style="padding: 1.25rem; max-height: 65vh; overflow-y: auto;">
+                <div id="faqModalRows" style="display: flex; flex-direction: column; gap: 1rem;"></div>
+                <button type="button" class="btn btn-secondary" onclick="addFaqModalRow('', '')" style="margin-top: 0.9rem; font-size: 0.85rem;">+ Adicionar Pergunta</button>
+            </div>
+            <div class="media-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeFaqModal()">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="insertFaqFromModal()">Inserir no Artigo</button>
             </div>
         </div>
     </div>
@@ -1499,7 +1588,7 @@ require __DIR__ . '/header.php';
                 'P', 'H2', 'H3', 'H4', 'STRONG', 'B', 'EM', 'I', 'U', 'S',
                 'BLOCKQUOTE', 'CITE', 'UL', 'OL', 'LI', 'A', 'IMG', 'PICTURE', 'SOURCE',
                 'FIGURE', 'FIGCAPTION', 'BR', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TFOOT',
-                'TR', 'TH', 'TD', 'CAPTION', 'IFRAME'
+                'TR', 'TH', 'TD', 'CAPTION', 'IFRAME', 'DETAILS', 'SUMMARY'
             ];
 
             function cleanNode(node) {
@@ -1537,6 +1626,10 @@ require __DIR__ . '/header.php';
 
                     // Se for DIV, SECTION, ARTICLE ou MAIN fora de células de tabela
                     if (tag === 'DIV' || tag === 'SECTION' || tag === 'ARTICLE' || tag === 'MAIN') {
+                        if (tag === 'DIV' && node.classList && node.classList.contains('lp-faq-a') && node.parentNode && node.parentNode.tagName && node.parentNode.tagName.toUpperCase() === 'DETAILS') {
+                            Array.from(node.childNodes).forEach(cleanNode);
+                            return;
+                        }
                         var hasBlock = node.querySelector('p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, div, table');
                         if (hasBlock) {
                             var parentDiv = node.parentNode;
@@ -2225,6 +2318,12 @@ require __DIR__ . '/header.php';
                 titleEl.textContent = item.original_name || '';
 
                 card.appendChild(img);
+                if (currentModalTarget === 'featured' && item.width > 0 && item.width < 1200) {
+                    var warnBadge = document.createElement('span');
+                    warnBadge.textContent = item.width + 'px (< 1200px)';
+                    warnBadge.style.cssText = 'position:absolute;top:6px;left:6px;background:rgba(245,158,11,0.92);color:#451a03;font-size:0.65rem;font-weight:800;padding:2px 6px;border-radius:4px;';
+                    card.appendChild(warnBadge);
+                }
                 card.appendChild(titleEl);
 
                 card.onclick = function() {
@@ -2362,10 +2461,11 @@ require __DIR__ . '/header.php';
             await saveMediaMetaInModal(selectedMediaItem);
 
             if (currentModalTarget === 'featured') {
-                var url = selectedMediaItem.full_url;
+                var url = selectedMediaItem.full_hd_url || selectedMediaItem.full_url;
                 document.getElementById('featured_image').value = url;
                 document.getElementById('featuredPreviewImg').src = url;
                 document.getElementById('featuredPreviewBox').style.display = 'block';
+                updateDiscoverWidthWarning(parseInt(selectedMediaItem.width || 0, 10));
             } else if (currentModalTarget === 'content') {
                 var safeUrl = escapeHtml(selectedMediaItem.full_url);
                 var altInput = document.getElementById('modalAltTextInput');
@@ -2390,10 +2490,162 @@ require __DIR__ . '/header.php';
             closeMediaModal();
         }
 
+        function updateDiscoverWidthWarning(width) {
+            var box = document.getElementById('discoverImageWarning');
+            var span = document.getElementById('discoverWarnWidth');
+            if (!box || !span) return;
+            if (width > 0 && width < 1200) {
+                span.textContent = String(width);
+                box.style.display = 'block';
+            } else {
+                box.style.display = 'none';
+            }
+        }
+
         function removeFeaturedImage() {
             document.getElementById('featured_image').value = '';
             document.getElementById('featuredPreviewImg').src = '';
             document.getElementById('featuredPreviewBox').style.display = 'none';
+            updateDiscoverWidthWarning(0);
+        }
+
+        // -------------------------------------------------------------
+        // Bloco FAQ (<details>) + Gerador 1-Clique AI Copilot
+        // -------------------------------------------------------------
+        function openFaqModal(initialFaqs) {
+            var modal = document.getElementById('faqModal');
+            var container = document.getElementById('faqModalRows');
+            if (!modal || !container) return;
+            container.innerHTML = '';
+            var items = Array.isArray(initialFaqs) && initialFaqs.length > 0
+                ? initialFaqs
+                : [{ question: '', answer: '' }];
+            items.forEach(function (item) {
+                addFaqModalRow(item.question || '', item.answer || '');
+            });
+            modal.style.display = 'flex';
+        }
+
+        function closeFaqModal() {
+            var modal = document.getElementById('faqModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function addFaqModalRow(qVal, aVal) {
+            var container = document.getElementById('faqModalRows');
+            if (!container) return;
+            var row = document.createElement('div');
+            row.className = 'faq-modal-row';
+            row.style.cssText = 'border:1px solid var(--border);border-radius:var(--radius-sm);padding:0.85rem;background:var(--bg);position:relative;';
+
+            var qLabel = document.createElement('label');
+            qLabel.textContent = 'Pergunta';
+            qLabel.style.cssText = 'font-size:0.8rem;font-weight:700;margin-bottom:0.25rem;display:block;';
+            var qInput = document.createElement('input');
+            qInput.type = 'text';
+            qInput.className = 'faq-q-input';
+            qInput.value = qVal || '';
+            qInput.placeholder = 'Ex: Que horas começa a corrida?';
+            qInput.style.cssText = 'width:100%;padding:0.5rem 0.7rem;margin-bottom:0.6rem;font-size:0.9rem;';
+
+            var aLabel = document.createElement('label');
+            aLabel.textContent = 'Resposta objetiva';
+            aLabel.style.cssText = 'font-size:0.8rem;font-weight:700;margin-bottom:0.25rem;display:block;';
+            var aInput = document.createElement('textarea');
+            aInput.rows = 2;
+            aInput.className = 'faq-a-input';
+            aInput.value = aVal || '';
+            aInput.placeholder = 'Ex: A largada será às 14h (horário de Brasília) com transmissão ao vivo...';
+            aInput.style.cssText = 'width:100%;padding:0.5rem 0.7rem;font-size:0.88rem;';
+
+            var rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.textContent = '✕ Remover';
+            rmBtn.style.cssText = 'position:absolute;top:8px;right:8px;background:none;border:none;color:#dc2626;font-size:0.75rem;font-weight:700;cursor:pointer;';
+            rmBtn.onclick = function () { row.remove(); };
+
+            row.appendChild(rmBtn);
+            row.appendChild(qLabel);
+            row.appendChild(qInput);
+            row.appendChild(aLabel);
+            row.appendChild(aInput);
+            container.appendChild(row);
+        }
+
+        function insertFaqFromModal() {
+            var rows = document.querySelectorAll('#faqModalRows .faq-modal-row');
+            var htmlParts = [];
+            rows.forEach(function (row) {
+                var q = (row.querySelector('.faq-q-input')?.value || '').trim();
+                var a = (row.querySelector('.faq-a-input')?.value || '').trim();
+                if (q && a) {
+                    htmlParts.push(
+                        '<details class="lp-faq-item" open>' +
+                            '<summary class="lp-faq-q">' + escapeHtml(q) + '</summary>' +
+                            '<div class="lp-faq-a"><p>' + escapeHtml(a) + '</p></div>' +
+                        '</details>'
+                    );
+                }
+            });
+            if (htmlParts.length === 0) {
+                alert('Preencha pelo menos uma pergunta e uma resposta.');
+                return;
+            }
+            // Injetar <p><br></p> após o último </details> para evitar cursor preso no contenteditable
+            var finalHtml = htmlParts.join('\n') + '\n<p><br></p>';
+            if (isSourceMode) {
+                rawHtmlArea.value += '\n' + finalHtml;
+            } else {
+                if (isCanvasEmpty(editorCanvas)) {
+                    editorCanvas.innerHTML = '';
+                }
+                insertHtmlAtCursor(finalHtml);
+            }
+            closeFaqModal();
+        }
+
+        async function generateAiFaqs() {
+            var btn = document.getElementById('btnAiFaqToolbar');
+            var title = (document.getElementById('title')?.value || '').trim();
+            var contentText = isSourceMode
+                ? (rawHtmlArea.value || '')
+                : (editorCanvas.innerText || editorCanvas.textContent || '');
+            var csrf = document.getElementById('csrfToken')?.value || '';
+
+            var oldText = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '⏳ Gerando FAQs...';
+            }
+
+            try {
+                var res = await fetch('/admin/api/ai.php?action=generate_faq', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Accept': 'application/json',
+                        'X-CSRF-Token': csrf
+                    },
+                    body: new URLSearchParams({
+                        '_csrf_token': csrf,
+                        'title': title,
+                        'content_text': contentText
+                    })
+                });
+                var data = await res.json();
+                if (res.ok && data.ok && Array.isArray(data.faqs)) {
+                    openFaqModal(data.faqs);
+                } else {
+                    alert((data && data.error) ? data.error : 'Não foi possível gerar FAQs para este texto.');
+                }
+            } catch (err) {
+                alert('Erro de comunicação com a IA: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = oldText;
+                }
+            }
         }
 
         // Atualização Dinâmica do Botão com base na Data de Publicação/Agendamento
