@@ -30,6 +30,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   - Incluídos `/llms.txt` e `/{slug}.md` (incluindo slug anterior em alterações) nas rotinas de purga do FastCGI Cache/Cloudflare e invalidação explícita de `llms_txt_content` no `ObjectCache`.
 - **Compressão Nginx (`nginx/lightpress.conf`, `nginx/speedracing-tunnel.conf`):**
   - Adicionado `text/markdown` na diretiva `gzip_types`.
+- **Auditoria PageSpeed Insights em Produção (após implantação):**
+  - **100** Performance · **100** Accessibility · **100** Best Practices · **100** SEO · **3/3** Agentic Browsing.
 
 ### Exclusão de Usuários com Reatribuição de Autoria (`public/admin/users.php`) — 2026-12-01
 
