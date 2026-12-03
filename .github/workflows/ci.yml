@@ -119,6 +119,7 @@ jobs:
         run_strict bin/test-sec02-settings-encryption.php
         run_strict bin/test-ssrf.php
         run_strict bin/test-after-commit.php
+        run_strict bin/test-indexnow.php
         run_strict bin/test-backup-restore.php
         run_strict bin/test-render-picture-seo.php
         run_strict bin/test-passo6-api-preview.php

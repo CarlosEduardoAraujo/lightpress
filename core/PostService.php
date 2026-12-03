@@ -565,9 +565,19 @@ class PostService
 
                 if ($isNowPublished) {
                     try {
-                        Hook::doAction('post_published', $postId, $data, $current, $isFirstPublish);
+                        $publishedPayload = array_merge($data, [
+                            'slug' => $resolvedSlug,
+                            'status' => 'published',
+                        ]);
+                        Hook::doAction('post_published', $postId, $publishedPayload, $current, $isFirstPublish);
                     } catch (\Throwable $e) {
                         error_log("[PostService Hook Error] post_published: " . $e->getMessage());
+                    }
+                } elseif (($current['status'] ?? '') === 'published') {
+                    try {
+                        Hook::doAction('post_unpublished', $postId, $current, $data);
+                    } catch (\Throwable $e) {
+                        error_log("[PostService Hook Error] post_unpublished: " . $e->getMessage());
                     }
                 }
             });

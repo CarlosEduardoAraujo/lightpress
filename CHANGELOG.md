@@ -7,6 +7,23 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### IndexNow Nativo (Core Hook) — 2026-12-03
+
+#### Adicionado
+- **Plugin IndexNow Nativo (`plugins/indexnow/`):**
+  - `plugins/indexnow/plugin.json` e `plugins/indexnow/indexnow.php`: registro dos hooks `register_routes` (`GET /{key}.txt` com `text/plain; charset=utf-8`, `X-Accel-Expires: 3600` e `Cache-Control: public, max-age=3600`), `post_published`, `post_unpublished` e `post_deleted`, além de geração automática da chave hexadecimal de 32 caracteres na ativação.
+  - `plugins/indexnow/src/IndexNowService.php`: acúmulo em lote pós-commit com deduplicação e envio via `register_shutdown_function` (`session_write_close()`, `fastcgi_finish_request()` fora de CLI) usando `SafeHttpClient::request(..., SafeHttpClient::PROFILE_STRICT_PUBLIC)` para `https://api.indexnow.org/indexnow` com payload completo (`host`, `key`, `keyLocation`, `urlList`).
+  - Proteção contra disparo em hosts locais/privados (`localhost`, `127.0.0.1`, `::1`, `.local`, `.test`, `.internal`, RFC1918) e guarda explícita contra posts `scheduled`.
+  - Persistência do último status em `storage/logs/indexnow-status.json` (`LOCK_EX`) para não invalidar o cache `all_settings` no Redis via `Settings::set()`.
+  - `plugins/indexnow/settings.php`: tela administrativa em `/admin/plugin-settings.php?plugin=indexnow` com ativação, visualização de chave/`keyLocation`, regeneração com purga de cache da chave antiga/nova e teste manual restrito ao mesmo host.
+- **Testes, Análise Estática e CI:**
+  - Adicionada a suíte `bin/test-indexnow.php` (19 asserções cobrindo validação de chave, filtro de host público, rota `/{key}.txt`, guarda `scheduled`, renomeação de slug, `post_unpublished`, `post_deleted`, payload JSON e status JSON) e registrada no `.github/workflows/ci.yml` e em `phpstan.neon`.
+
+#### Alterado
+- **Hooks de Ciclo de Vida (`core/PostService.php`, `public/admin/dashboard.php`):**
+  - `PostService::saveOrPublishPost()` passou a normalizar `slug` resolvido e `status => 'published'` em `post_published` e a disparar `post_unpublished` dentro de `Database::afterCommit()` quando um artigo publicado deixa de estar publicado.
+  - `public/admin/dashboard.php` passou a disparar `post_deleted`, `post_published` (apenas para posts cujo status anterior era diferente de `published`, com colunas completas) e `post_unpublished` (apenas para posts cujo status anterior era `published`) nas ações em massa.
+
 ### Suporte Nativo à Web Agêntica (`/llms.txt` e `/{slug}.md`) — 2026-12-03
 
 #### Adicionado

@@ -215,12 +215,17 @@ if ($bulkAction !== '' && Security::verifyCsrfToken($tokenBulk)) {
                 });
             }
         } else {
-            $targetPosts = Database::fetchAll("SELECT id, slug, category, status, user_id FROM posts WHERE id IN ({$placeholders})", $bulkIds);
+            $selectCols = $bulkAction === 'publish'
+                ? 'id, slug, title, summary, category, tags, featured_image, content_html, published_at, status, user_id'
+                : 'id, slug, category, status, user_id';
+            $targetPosts = Database::fetchAll("SELECT {$selectCols} FROM posts WHERE id IN ({$placeholders})", $bulkIds);
+            $hookPosts = [];
 
             foreach ($targetPosts as $tp) {
                 if ($bulkAction === 'delete') {
                     if (Authorization::can($currentUser, Authorization::ACTION_DELETE_POST, $tp)) {
                         $allowedIds[] = (int)$tp['id'];
+                        $hookPosts[] = $tp;
                         $purgeUrls[] = '/' . $tp['slug'] . '/';
                         $purgeUrls[] = '/' . $tp['slug'] . '.md';
                         $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
@@ -228,6 +233,9 @@ if ($bulkAction !== '' && Security::verifyCsrfToken($tokenBulk)) {
                 } elseif ($bulkAction === 'publish') {
                     if (Authorization::can($currentUser, Authorization::ACTION_PUBLISH_POST, $tp)) {
                         $allowedIds[] = (int)$tp['id'];
+                        if (($tp['status'] ?? '') !== 'published') {
+                            $hookPosts[] = $tp;
+                        }
                         $purgeUrls[] = '/' . $tp['slug'] . '/';
                         $purgeUrls[] = '/' . $tp['slug'] . '.md';
                         $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
@@ -235,6 +243,9 @@ if ($bulkAction !== '' && Security::verifyCsrfToken($tokenBulk)) {
                 } elseif (in_array($bulkAction, ['draft', 'category'], true)) {
                     if (Authorization::can($currentUser, Authorization::ACTION_EDIT_POST, $tp)) {
                         $allowedIds[] = (int)$tp['id'];
+                        if ($bulkAction === 'draft' && ($tp['status'] ?? '') === 'published') {
+                            $hookPosts[] = $tp;
+                        }
                         $purgeUrls[] = '/' . $tp['slug'] . '/';
                         $purgeUrls[] = '/' . $tp['slug'] . '.md';
                         $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
@@ -271,6 +282,21 @@ if ($bulkAction !== '' && Security::verifyCsrfToken($tokenBulk)) {
                         $cacheMgr->purgeUrls(array_values(array_unique($purgeUrls)));
                     } catch (\Throwable $e) {
                         error_log("[Dashboard Bulk Purge Error] " . $e->getMessage());
+                    }
+
+                    foreach ($hookPosts as $hp) {
+                        try {
+                            if ($bulkAction === 'delete') {
+                                Hook::doAction('post_deleted', (int)$hp['id'], $hp);
+                            } elseif ($bulkAction === 'publish') {
+                                $publishedPayload = array_merge($hp, ['status' => 'published']);
+                                Hook::doAction('post_published', (int)$hp['id'], $publishedPayload, $hp, false);
+                            } elseif ($bulkAction === 'draft') {
+                                Hook::doAction('post_unpublished', (int)$hp['id'], $hp, ['status' => 'draft']);
+                            }
+                        } catch (\Throwable $e) {
+                            error_log("[Dashboard Bulk Hook Error] " . $e->getMessage());
+                        }
                     }
                 }
             }

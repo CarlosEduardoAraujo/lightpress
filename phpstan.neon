@@ -14,6 +14,8 @@ parameters:
         - plugins/redis-cache-pro/src
         - plugins/redis-cache-pro/redis-cache-pro.php
         - plugins/webhook-sender/webhook-sender.php
+        - plugins/indexnow/src
+        - plugins/indexnow/indexnow.php
     scanDirectories:
         - core
         - plugins

@@ -367,6 +367,7 @@ lightpress/
 │   ├── ai-copilot/            # Plugin oficial de IA para linkagem interna e visão computacional
 │   ├── api-publisher/         # Plugin oficial de ingestão REST API com Senhas de Aplicação
 │   ├── contatos-newsletter/   # Plugin reutilizável para captura de contatos e newsletter (tabelas contatos/newsletter)
+│   ├── indexnow/              # Plugin oficial de indexação instantânea via protocolo IndexNow (Bing, Yandex, DuckDuckGo)
 │   ├── redis-cache-pro/       # Plugin empresarial de cache persistente em memória RAM com PhpRedis
 │   └── webhook-sender/        # Plugin nativo para envio de webhooks em publicações
 ├── themes/                    # Temas isolados com templates, assets e manifesto theme.json
@@ -1058,6 +1059,20 @@ Módulo reutilizável para captura de mensagens institucionais e inscrições em
   - Registra `POST /api/leads/contact` e `POST /api/leads/newsletter` via hook `register_routes`, aceitando tanto payloads `application/json` quanto formulários `application/x-www-form-urlencoded`, com validação de e-mail (`filter_var`), limites de tamanho e detecção automática de duplicidade na newsletter (`duplicate: true`).
 * **Gestão Administrativa e Exportação Segura (`settings.php`):**
   - Painel em `/admin/plugin-settings.php?plugin=contatos-newsletter` protegido por RBAC e CSRF para filtragem, marcação de status (`respondida`), registro de `anotacoes` e exportação CSV com neutralização de células contra fórmulas maliciosas (`LeadsService::sanitizeCsvCell()`).
+
+#### 8.13.6. Sexto Plugin Oficial: IndexNow Nativo (`plugins/indexnow/`)
+
+Módulo leve de indexação instantânea para buscadores compatíveis com o protocolo **IndexNow** (Bing, Yandex, DuckDuckGo, Seznam, Naver), integrado aos hooks do core com envio em lote pós-commit:
+
+* **Verificação Dinâmica de Propriedade (`/{key}.txt`):**
+  - Ao ativar o plugin, uma chave hexadecimal de 32 caracteres (`bin2hex(random_bytes(16))`) é gerada automaticamente caso ainda não exista, e o hook `register_routes` registra dinamicamente `GET /{key}.txt` respondendo `text/plain; charset=utf-8` com `X-Accel-Expires: 3600` e `Cache-Control: public, max-age=3600` (sem redirecionamento 301 no `Router` e sem arquivos físicos em `public/`).
+* **Acúmulo em Lote Pós-Commit (`src/IndexNowService.php`):**
+  - Ouve `post_published` (com guarda explícita para `status === 'published'` evitando URLs `scheduled`, além de notificar o slug anterior quando um artigo publicado é renomeado), `post_unpublished` (quando um artigo publicado volta para `draft`/`pending_review`/`archived`) e `post_deleted` (apenas para artigos que estavam publicados), incluindo ações em massa no painel (`public/admin/dashboard.php`).
+  - As URLs são deduplicadas em memória e disparadas em um único `POST` JSON (`host`, `key`, `keyLocation`, `urlList` em lotes de até 10.000 URLs) no `register_shutdown_function`, executando `session_write_close()` e `fastcgi_finish_request()` antes da requisição via `SafeHttpClient::request(..., SafeHttpClient::PROFILE_STRICT_PUBLIC)`.
+  - Hosts locais/privados (`localhost`, `127.0.0.1`, `::1`, `.local`, `.test`, `.internal`, RFC1918) são ignorados automaticamente.
+* **Status Fora do Redis e Painel Administrativo (`/admin/plugin-settings.php?plugin=indexnow`):**
+  - O último resultado de envio é gravado de forma atômica em `storage/logs/indexnow-status.json` (`LOCK_EX`), evitando invalidar o cache `all_settings` no Redis a cada publicação.
+  - A tela administrativa permite habilitar/desabilitar notificações, visualizar a chave e o `keyLocation`, regenerar a chave (com purga automática do cache da chave antiga e da nova no `CacheManager`) e disparar teste manual validado para o mesmo domínio.
 
 ---
 

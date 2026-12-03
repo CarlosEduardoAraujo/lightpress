@@ -1,0 +1,12 @@
+{
+  "id": "indexnow",
+  "name": "IndexNow Nativo",
+  "version": "1.0.0",
+  "description": "Notifica automaticamente Bing, Yandex, DuckDuckGo e demais buscadores compatíveis via protocolo IndexNow ao publicar, atualizar slug, despublicar ou excluir matérias.",
+  "author": "LightPress",
+  "author_url": "https://lightpress.org",
+  "min_lp_version": "1.0.0",
+  "admin_settings": true,
+  "admin_title": "IndexNow",
+  "requires_db": true
+}
