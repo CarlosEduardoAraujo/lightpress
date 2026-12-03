@@ -193,7 +193,7 @@ if ($bulkAction !== '' && Security::verifyCsrfToken($tokenBulk)) {
 
     if (!empty($bulkIds)) {
         $placeholders = implode(',', array_fill(0, count($bulkIds), '?'));
-        $purgeUrls = ['/', '/blog/', '/feed.xml', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-news.xml'];
+        $purgeUrls = ['/', '/blog/', '/feed.xml', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-news.xml', '/llms.txt'];
         $allowedIds = [];
 
         if ($bulkAction === 'delete_revisions') {
@@ -222,18 +222,21 @@ if ($bulkAction !== '' && Security::verifyCsrfToken($tokenBulk)) {
                     if (Authorization::can($currentUser, Authorization::ACTION_DELETE_POST, $tp)) {
                         $allowedIds[] = (int)$tp['id'];
                         $purgeUrls[] = '/' . $tp['slug'] . '/';
+                        $purgeUrls[] = '/' . $tp['slug'] . '.md';
                         $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
                     }
                 } elseif ($bulkAction === 'publish') {
                     if (Authorization::can($currentUser, Authorization::ACTION_PUBLISH_POST, $tp)) {
                         $allowedIds[] = (int)$tp['id'];
                         $purgeUrls[] = '/' . $tp['slug'] . '/';
+                        $purgeUrls[] = '/' . $tp['slug'] . '.md';
                         $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
                     }
                 } elseif (in_array($bulkAction, ['draft', 'category'], true)) {
                     if (Authorization::can($currentUser, Authorization::ACTION_EDIT_POST, $tp)) {
                         $allowedIds[] = (int)$tp['id'];
                         $purgeUrls[] = '/' . $tp['slug'] . '/';
+                        $purgeUrls[] = '/' . $tp['slug'] . '.md';
                         $purgeUrls[] = '/categoria/' . $tp['category'] . '/';
                     }
                 }

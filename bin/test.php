@@ -1040,6 +1040,104 @@ assertTest("REV-PRUNE-04: bin/cleanup.php executa PostService::pruneOldRevisions
 assertTest("REV-PRUNE-05: dashboard.php possui limpeza rápida em lote (superseded, historical e older_than_30d) restrita a admin", str_contains($dashboardPhp, 'prune_revisions_mode') && str_contains($dashboardPhp, 'pruneSupersededRevisions()') && str_contains($dashboardPhp, 'pruneHistoricalRevisions()') && str_contains($dashboardPhp, 'Authorization::ROLE_ADMIN'));
 
 // -------------------------------------------------------------
+// 18. Testes de Suporte Nativo à Web Agêntica (/llms.txt e /{slug}.md)
+// -------------------------------------------------------------
+echo "\n[18] Testando Suporte Nativo à Web Agêntica (/llms.txt e /{slug}.md)\n";
+
+$mdRouter = new Router();
+$mdRouter->setTestingMode(true);
+$llmsHit = false;
+$mdSlugCaptured = '';
+$mdRouter->get('/llms.txt', function () use (&$llmsHit): void {
+    $llmsHit = true;
+});
+$mdRouter->get('/{slug}.md', function (array $params) use (&$mdSlugCaptured): void {
+    $mdSlugCaptured = (string)($params['slug'] ?? '');
+});
+$mdRouter->setNotFound(function (): string {
+    return '404';
+});
+
+$mdRouter->dispatch('GET', '/llms.txt');
+assertTest("AGENT-WEB-01: Router casa exatamente com /llms.txt", $llmsHit === true);
+
+$llmsHit = false;
+$resInvalidTxt = $mdRouter->dispatch('GET', '/llmsXtxt');
+assertTest("AGENT-WEB-02: Router rejeita /llmsXtxt (ponto literal escapado)", $llmsHit === false && ($resInvalidTxt === '404' || ($mdRouter->getLastRedirect()['url'] ?? '') === '/llmsXtxt/'));
+
+$mdRouter->dispatch('GET', '/meu-artigo-f1.md');
+assertTest("AGENT-WEB-03: Router casa com /meu-artigo-f1.md", $mdSlugCaptured === 'meu-artigo-f1');
+
+$mdSlugCaptured = '';
+$resInvalidMd = $mdRouter->dispatch('GET', '/meu-artigoXmd');
+assertTest("AGENT-WEB-04: Router rejeita /meu-artigoXmd (ponto literal escapado)", $mdSlugCaptured === '' && ($resInvalidMd === '404' || ($mdRouter->getLastRedirect()['url'] ?? '') === '/meu-artigoXmd/'));
+
+$samplePost = [
+    'slug' => 'gp-interlagos-2026',
+    'title' => "F1: Título com \"aspas\", #hashtag\ne --- separador",
+    'summary' => 'Resumo da corrida em Interlagos.',
+    'category' => 'formula-1',
+    'tags' => 'formula-1, ferrari, interlagos',
+    'author_name' => 'Redação',
+    'published_at' => '2026-12-01 12:00:00',
+    'updated_at' => '2026-12-01 13:00:00',
+    'featured_image' => '/uploads/2026/12/foto.jpg',
+    'content_html' => '<h2>Largada</h2><p>Texto com <strong>negrito</strong>, <em>itálico</em> e <a href="/outra-materia/">link interno</a>.</p>'
+        . '<ul><li>Item 1</li><li>Item 2</li></ul>'
+        . '<blockquote><p>Citação importante</p><cite>Piloto</cite></blockquote>'
+        . '<figure><img src="/uploads/2026/12/carro.png" alt="Carro na pista"><figcaption>Treino livre</figcaption></figure>'
+        . '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe>'
+        . '<table><thead><tr><th>Piloto</th><th>Tempo</th></tr></thead><tbody><tr><td>Nome | A</td><td>1:10.5<br>Q3</td></tr></tbody></table>',
+];
+
+$mdOutput = \LightPress\Core\MarkdownExporter::postToMarkdown($samplePost, 'https://www.exemplo.com.br');
+assertTest("AGENT-WEB-05: Frontmatter YAML serializa título perigoso via json_encode sem quebra", str_contains($mdOutput, 'title: "F1: Título com \"aspas\", #hashtag\ne --- separador"'));
+assertTest("AGENT-WEB-06: Frontmatter YAML emite tags como array JSON", str_contains($mdOutput, 'tags: ["formula-1","ferrari","interlagos"]'));
+assertTest("AGENT-WEB-07: Conversão preserva heading, inline e resolve link interno absoluto", str_contains($mdOutput, "## Largada") && str_contains($mdOutput, "**negrito**, *itálico* e [link interno](https://www.exemplo.com.br/outra-materia/)"));
+assertTest("AGENT-WEB-08: Conversão de imagem usa URL absoluta .webp e legenda", str_contains($mdOutput, "![Carro na pista](https://www.exemplo.com.br/uploads/2026/12/carro.webp)\n*Treino livre*"));
+assertTest("AGENT-WEB-09: Conversão de YouTube gera link direto e tabela GFM escapa pipe", str_contains($mdOutput, "[Vídeo no YouTube](https://www.youtube.com/watch?v=dQw4w9WgXcQ)") && str_contains($mdOutput, "| Nome \| A | 1:10.5 Q3 |"));
+
+$pageMd = \LightPress\Core\MarkdownExporter::pageToMarkdown([
+    'slug' => 'sobre-nos',
+    'title' => 'Sobre Nós',
+    'seo_description' => 'Conheça o portal.',
+    'updated_at' => '2026-12-01 10:00:00',
+    'content_html' => '<p>Conteúdo institucional.</p>',
+], 'https://www.exemplo.com.br');
+assertTest("AGENT-WEB-10: MarkdownExporter::pageToMarkdown gera type page e conteúdo limpo", str_contains($pageMd, 'type: "page"') && str_contains($pageMd, "Conteúdo institucional."));
+
+$purgeList = \LightPress\Core\PostService::buildPostPurgeUrls(
+    ['slug' => 'novo-slug', 'category' => 'geral', 'tags' => ''],
+    ['slug' => 'antigo-slug', 'category' => 'geral', 'tags' => ''],
+    1,
+    ['home' => 10]
+);
+assertTest("AGENT-WEB-11: PostService::buildPostPurgeUrls inclui /llms.txt, /novo-slug.md e /antigo-slug.md", in_array('/llms.txt', $purgeList, true) && in_array('/novo-slug.md', $purgeList, true) && in_array('/antigo-slug.md', $purgeList, true));
+
+$indexPhp = file_get_contents(dirname(__DIR__) . '/public/index.php');
+$settingsPhp = file_get_contents(dirname(__DIR__) . '/public/admin/settings.php');
+$nginxConf = file_get_contents(dirname(__DIR__) . '/nginx/lightpress.conf');
+$tunnelConf = file_get_contents(dirname(__DIR__) . '/nginx/speedracing-tunnel.conf');
+
+assertTest("AGENT-WEB-12: public/index.php valida slug estrito e emite headers anti-sniffing e canonical", str_contains($indexPhp, "preg_match('/^[a-z0-9-]+$/'") && str_contains($indexPhp, 'X-Content-Type-Options: nosniff') && str_contains($indexPhp, 'X-Robots-Tag: noindex, follow') && str_contains($indexPhp, 'rel=\"canonical\"'));
+assertTest("AGENT-WEB-13: settings.php contém configurações de Web Agêntica e invalida llms_txt_content", str_contains($settingsPhp, 'llms_txt_enabled') && str_contains($settingsPhp, 'llms_txt_posts_limit') && str_contains($settingsPhp, 'markdown_articles_enabled') && str_contains($settingsPhp, "ObjectCache::delete('llms_txt_content', 'posts')"));
+assertTest("AGENT-WEB-14: Nginx configs incluem text/markdown em gzip_types", str_contains($nginxConf, 'text/markdown') && str_contains($tunnelConf, 'text/markdown'));
+
+$headerFiles = [
+    dirname(__DIR__) . '/templates/header.php',
+    dirname(__DIR__) . '/themes/portal-noticias/header.php',
+    dirname(__DIR__) . '/themes/empresa/header.php',
+    dirname(__DIR__) . '/themes/suainternet/header.php',
+];
+$allHeadersHaveAlternate = true;
+foreach ($headerFiles as $hf) {
+    if (!str_contains((string)file_get_contents($hf), 'type="text/markdown"')) {
+        $allHeadersHaveAlternate = false;
+    }
+}
+assertTest("AGENT-WEB-15: Todos os 4 header templates possuem link alternate text/markdown", $allHeadersHaveAlternate);
+
+// -------------------------------------------------------------
 // Relatório Final
 // -------------------------------------------------------------
 echo "\n========================================================\n";

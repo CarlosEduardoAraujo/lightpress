@@ -78,6 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             ObjectCache::delete('api_categories_list', 'categories');
                             ObjectCache::delete('sitemap_main_categories', 'categories');
                             ObjectCache::flushGroup('categories');
+                            ObjectCache::delete('llms_txt_content', 'posts');
                             if ($oldSlug !== $slug) {
                                 ObjectCache::flushGroup('post_items');
                                 ObjectCache::flushGroup('posts');
@@ -86,6 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 '/',
                                 '/sitemap.xml',
                                 '/sitemap-main.xml',
+                                '/llms.txt',
                                 '/categoria/' . $oldSlug . '/',
                                 '/categoria/' . $oldSlug . '/feed.xml',
                                 '/categoria/' . $oldSlug . '/feed',
@@ -123,7 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ObjectCache::delete('api_categories_list', 'categories');
                         ObjectCache::delete('sitemap_main_categories', 'categories');
                         ObjectCache::flushGroup('categories');
-                        $purgeUrls = ['/', '/sitemap.xml', '/sitemap-main.xml'];
+                        ObjectCache::delete('llms_txt_content', 'posts');
+                        $purgeUrls = ['/', '/sitemap.xml', '/sitemap-main.xml', '/llms.txt'];
                         $jobId = $cacheMgr->recordPurgeJob(null, 'category_create', $purgeUrls);
                         $purgeResults = $cacheMgr->purgeUrls($purgeUrls);
                         if ($jobId > 0 && (empty($purgeResults) || !in_array(false, $purgeResults, true))) {
@@ -155,6 +158,7 @@ if ($toggleCatId > 0 && Security::verifyCsrfToken($csrfToggle)) {
             '/',
             '/sitemap.xml',
             '/sitemap-main.xml',
+            '/llms.txt',
             '/categoria/' . $cat['slug'] . '/',
             '/categoria/' . $cat['slug'] . '/feed.xml',
             '/categoria/' . $cat['slug'] . '/feed',
@@ -193,6 +197,7 @@ if ($delCatId > 0 && Security::verifyCsrfToken($csrfDel)) {
             '/',
             '/sitemap.xml',
             '/sitemap-main.xml',
+            '/llms.txt',
             '/categoria/' . $cat['slug'] . '/',
             '/categoria/' . $cat['slug'] . '/feed.xml',
             '/categoria/' . $cat['slug'] . '/feed',

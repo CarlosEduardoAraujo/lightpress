@@ -15,6 +15,7 @@ $config = require dirname(__DIR__, 2) . '/core/bootstrap.php';
 
 use LightPress\Core\CacheManager;
 use LightPress\Core\Database;
+use LightPress\Core\ObjectCache;
 use LightPress\Core\Security;
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\Settings;
@@ -66,20 +67,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $siteTimezone = 'America/Sao_Paulo';
             }
 
+            $llmsTxtEnabled = isset($_POST['llms_txt_enabled']) ? '1' : '0';
+            $llmsTxtIntro = Security::getSafeString($_POST, 'llms_txt_intro');
+            $llmsTxtPostsLimit = (int)($_POST['llms_txt_posts_limit'] ?? 20);
+            $llmsTxtPostsLimit = max(5, min(50, $llmsTxtPostsLimit));
+            $markdownArticlesEnabled = isset($_POST['markdown_articles_enabled']) ? '1' : '0';
+
             Settings::setMany([
                 'site_title' => $siteTitle,
                 'site_description' => $siteDescription,
                 'site_favicon' => $siteFavicon,
                 'site_timezone' => $siteTimezone,
+                'llms_txt_enabled' => $llmsTxtEnabled,
+                'llms_txt_intro' => $llmsTxtIntro,
+                'llms_txt_posts_limit' => (string)$llmsTxtPostsLimit,
+                'markdown_articles_enabled' => $markdownArticlesEnabled,
             ]);
 
             // Aplicar imediatamente à configuração global em tempo de execução
             Settings::applyToConfig($config);
+            ObjectCache::delete('llms_txt_content', 'posts');
 
             // Expurgar cache do Nginx para propagar mudanças instantaneamente
             try {
                 $cacheManager = new CacheManager($config);
-                $cacheManager->purgeUrls(['/', '/feed.xml', '/sitemap.xml']);
+                $cacheManager->purgeUrls(['/', '/feed.xml', '/sitemap.xml', '/llms.txt']);
             } catch (\Throwable) {
                 // Silencioso em ambiente de desenvolvimento
             }
@@ -97,6 +109,10 @@ $currentTitle = Settings::get('site_title', $config['app']['name'] ?? 'SpeedRaci
 $currentDescription = Settings::get('site_description', $config['app']['description'] ?? 'Automobilismo mundial e nacional - Credibilidade em notícias desde 2002');
 $currentFavicon = Settings::get('site_favicon', $config['app']['favicon'] ?? '');
 $currentTimezone = Settings::get('site_timezone', $config['app']['display_timezone'] ?? 'America/Sao_Paulo');
+$currentLlmsEnabled = Settings::get('llms_txt_enabled', '1') === '1';
+$currentLlmsIntro = Settings::get('llms_txt_intro', '');
+$currentLlmsLimit = max(5, min(50, (int)Settings::get('llms_txt_posts_limit', '20')));
+$currentMarkdownEnabled = Settings::get('markdown_articles_enabled', '1') === '1';
 
 // Catálogo de Fusos Horários
 $timezoneGroups = [
@@ -539,6 +555,46 @@ require __DIR__ . '/header.php';
                     </select>
                     <p class="form-hint" id="tzFeedback">
                         Hora atual neste fuso: <strong><?= Security::e($tzFormattedNow) ?></strong>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Card 4: Web Agêntica (/llms.txt e Markdown) -->
+            <div class="card">
+                <h2 class="section-title">
+                    <span>🤖</span> Web Agêntica (<code>/llms.txt</code> e Markdown)
+                </h2>
+                <p class="section-desc">Disponibiliza índice estruturado e versões em Markdown limpo de artigos e páginas para agentes de IA e ferramentas de busca agêntica.</p>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 0.6rem; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" name="llms_txt_enabled" value="1" <?= $currentLlmsEnabled ? 'checked' : '' ?>>
+                        Habilitar manifesto público <code>/llms.txt</code>
+                    </label>
+                    <p class="form-hint">
+                        Endpoint cacheado: <a href="/llms.txt" target="_blank" rel="noopener"><code>/llms.txt</code></a> (padrão llmstxt.org).
+                    </p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="llms_txt_intro">Introdução / Diretrizes para Agentes (opcional)</label>
+                    <textarea id="llms_txt_intro" name="llms_txt_intro" class="form-input" rows="3" placeholder="Ex: Portal independente de notícias. Cite sempre a URL canônica ao referenciar matérias."><?= Security::e($currentLlmsIntro) ?></textarea>
+                    <p class="form-hint">Texto exibido logo após a descrição principal no arquivo <code>/llms.txt</code>.</p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="llms_txt_posts_limit">Artigos recentes listados no <code>/llms.txt</code></label>
+                    <input id="llms_txt_posts_limit" name="llms_txt_posts_limit" type="number" min="5" max="50" class="form-input" style="max-width: 140px;" value="<?= (int)$currentLlmsLimit ?>">
+                    <p class="form-hint">Quantidade de artigos publicados mais recentes exibidos no índice (mínimo 5, máximo 50).</p>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label style="display: flex; align-items: center; gap: 0.6rem; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" name="markdown_articles_enabled" value="1" <?= $currentMarkdownEnabled ? 'checked' : '' ?>>
+                        Habilitar versão Markdown <code>/{slug}.md</code> nos artigos e páginas
+                    </label>
+                    <p class="form-hint">
+                        Atenção: arquivos <code>/{slug}.md</code> utilizam TTL de 1 a 10 dias no FastCGI Cache do Nginx. Caso desative este recurso, execute uma <strong>Purga Global</strong> em <a href="/admin/system.php">Sistema &amp; Cache</a> para remover versões <code>.md</code> já cacheadas.
                     </p>
                 </div>
             </div>

@@ -151,8 +151,9 @@ class Router
      */
     public function addRoute(string $method, string $pattern, callable $handler): self
     {
-        // Normaliza o padrão
-        $regex = preg_replace('~\{([a-zA-Z0-9_]+)\}~', '(?P<$1>[^/]+)', $pattern);
+        // Normaliza o padrão escapando pontos literais antes de expandir parâmetros nomeados
+        $escaped = str_replace('.', '\.', $pattern);
+        $regex = preg_replace('~\{([a-zA-Z0-9_]+)\}~', '(?P<$1>[^/]+)', $escaped);
         $regex = '#^' . $regex . '$#u';
 
         $this->routes[] = [

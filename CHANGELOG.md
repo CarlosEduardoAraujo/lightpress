@@ -7,6 +7,30 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Suporte Nativo à Web Agêntica (`/llms.txt` e `/{slug}.md`) — 2026-12-03
+
+#### Adicionado
+- **Exportador Markdown e Manifesto `/llms.txt` (`core/MarkdownExporter.php`):**
+  - `MarkdownExporter::generateLlmsTxt()`: gera manifesto estruturado segundo a especificação `llmstxt.org` (título, descrição editorial, introdução opcional, categorias ativas, artigos recentes configuráveis de 5 a 50, páginas institucionais publicadas e links para `/sitemap.xml` e `/feed.xml`).
+  - `MarkdownExporter::postToMarkdown()` e `pageToMarkdown()`: convertem `content_html` via `DOMDocument` para Markdown limpo (headings, formatação inline, links absolutos, listas aninhadas, citações, imagens `.webp` com fallback de `alt` via `ImageProcessor::getImageDescription()`, YouTube e tabelas GFM com `|` escapado) com frontmatter YAML seguro serializado via `json_encode(..., JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)` (YAML 1.2 / JSON subset).
+- **Rotas Públicas Cacheadas (`public/index.php`):**
+  - `GET /llms.txt`: cacheado em `ObjectCache` (`llms_txt_content`, TTL `300s`, grupo `posts`) e Nginx FastCGI Cache (`X-Accel-Expires: 300`), com `Content-Type: text/plain; charset=utf-8` e `X-Content-Type-Options: nosniff`.
+  - `GET /{slug}.md`: valida slug contra `^[a-z0-9-]+$` e lista de palavras reservadas, reaproveita `post_slug:{$slug}` sem inflar RAM com `content_json` e sem gravar cache negativo em 404 (`AUD-SEC-03`), faz fallback para `pages` publicadas via `all_published_page_slugs`, e emite `Content-Type: text/markdown; charset=utf-8`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex, follow`, `Link: <canonical>; rel="canonical"` e `X-Accel-Expires` estratificado (`86400s` / `864000s` para artigos, `3600s` para páginas).
+- **Descoberta no `<head>` (`templates/header.php`, `themes/portal-noticias/header.php`, `themes/empresa/header.php`, `themes/suainternet/header.php`):**
+  - Adicionado `<link rel="alternate" type="text/markdown" href="/{slug}.md">` em artigos e páginas quando `markdown_articles_enabled === '1'`.
+- **Configuração no Painel (`public/admin/settings.php`):**
+  - Adicionado o card **Web Agêntica (`/llms.txt` e Markdown)** com `llms_txt_enabled`, `llms_txt_intro`, `llms_txt_posts_limit` (`5..50`) e `markdown_articles_enabled` (incluindo aviso operacional sobre Purga Global em `/admin/system.php`), invalidando `llms_txt_content` e purgando `/llms.txt` ao salvar.
+- **Testes Automatizados (`bin/test.php`):**
+  - Adicionados 15 testes na seção `[18]` (`AGENT-WEB-01` a `AGENT-WEB-15`) cobrindo escape de ponto literal no roteador, serialização YAML segura, conversão HTML→Markdown, purga de cache, headers, settings, Nginx e templates (346/346 testes aprovados).
+
+#### Alterado
+- **Escape de Ponto Literal no Roteador (`core/Router.php`):**
+  - `Router::addRoute()` passou a escapar `.` para `\.` antes da expansão de parâmetros `{param}`, impedindo casamentos indevidos como `/llmsXtxt` ou `/meu-artigoXmd`.
+- **Invalidação de Cache (`core/PostService.php`, `public/admin/dashboard.php`, `editor.php`, `categories.php`, `pages.php`, `page-edit.php`, `system.php`):**
+  - Incluídos `/llms.txt` e `/{slug}.md` (incluindo slug anterior em alterações) nas rotinas de purga do FastCGI Cache/Cloudflare e invalidação explícita de `llms_txt_content` no `ObjectCache`.
+- **Compressão Nginx (`nginx/lightpress.conf`, `nginx/speedracing-tunnel.conf`):**
+  - Adicionado `text/markdown` na diretiva `gzip_types`.
+
 ### Exclusão de Usuários com Reatribuição de Autoria (`public/admin/users.php`) — 2026-12-01
 
 #### Adicionado

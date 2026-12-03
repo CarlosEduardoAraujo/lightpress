@@ -33,6 +33,13 @@ $headerCtaLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('header
     <?php endif; ?>
 
     <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($siteName) ?>" href="/feed.xml">
+    <?php
+    $mdSlug = $post['slug'] ?? ($page['slug'] ?? '');
+    $mdTitle = $post['title'] ?? ($page['title'] ?? '');
+    if (!empty($mdSlug) && \LightPress\Core\Settings::get('markdown_articles_enabled', '1') === '1'):
+    ?>
+    <link rel="alternate" type="text/markdown" title="<?= Security::e((string)$mdTitle) ?> (Markdown)" href="/<?= Security::e((string)$mdSlug) ?>.md">
+    <?php endif; ?>
 
     <!-- Favicon -->
     <?php $siteFavicon = $config['app']['favicon'] ?? ''; if (!empty($siteFavicon)): ?>

@@ -29,8 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
 
         if ($purgeAction === 'global') {
             ObjectCache::flushAll();
-            $cacheMgr->purgeUrls(['/', '/blog/', '/feed.xml', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-news.xml']);
-            $purgeMessage = 'Cache global (ObjectCache + Home/Feeds/Sitemaps) purgado com sucesso!';
+            $cacheMgr->purgeUrls(['/', '/blog/', '/feed.xml', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-news.xml', '/llms.txt']);
+            $purgeMessage = 'Cache global (ObjectCache + Home/Feeds/Sitemaps/llms.txt) purgado com sucesso!';
         } elseif ($purgeAction === 'url') {
             $targetUrl = trim(Security::getSafeString($_POST, 'target_url'));
             if ($targetUrl === '' || !str_starts_with($targetUrl, '/')) {

@@ -661,6 +661,7 @@ class PostService
             '/sitemap.xml',
             '/sitemap-news.xml',
             '/sitemap-main.xml',
+            '/llms.txt',
         ];
 
         // Paginação dinâmica de Home e Blog (limitada a MAX_PAGINATION_PURGE_PAGES)
@@ -673,12 +674,14 @@ class PostService
 
         if (!empty($slug)) {
             $urls[] = "/{$slug}/";
+            $urls[] = "/{$slug}.md";
             $urls[] = "/noticia/{$slug}/";
         }
 
         if (!empty($previous['slug']) && $previous['slug'] !== $slug) {
             $prevSlug = (string)$previous['slug'];
             $urls[] = "/{$prevSlug}/";
+            $urls[] = "/{$prevSlug}.md";
             $urls[] = "/noticia/{$prevSlug}/";
         }
 

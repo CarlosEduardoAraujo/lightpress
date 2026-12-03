@@ -61,7 +61,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
 };
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark overflow-x-hidden" data-theme="dark">
+<html lang="pt-BR" class="dark" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -75,6 +75,13 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     <?php endif; ?>
 
     <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($brandName) ?>" href="/feed.xml">
+    <?php
+    $mdSlug = $post['slug'] ?? ($page['slug'] ?? '');
+    $mdTitle = $post['title'] ?? ($page['title'] ?? '');
+    if (!empty($mdSlug) && \LightPress\Core\Settings::get('markdown_articles_enabled', '1') === '1'):
+    ?>
+    <link rel="alternate" type="text/markdown" title="<?= Security::e((string)$mdTitle) ?> (Markdown)" href="/<?= Security::e((string)$mdSlug) ?>.md">
+    <?php endif; ?>
 
     <?php $siteFavicon = $config['app']['favicon'] ?? ''; ?>
     <?php if (!empty($siteFavicon)): ?>
@@ -112,7 +119,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     <script src="<?= Security::e(ThemeManager::asset('js/suainternet.js')) ?>" defer></script>
     <?php Hook::doAction('frontend_head'); ?>
 </head>
-<body class="overflow-x-hidden bg-[#0a0a0a] text-white antialiased">
+<body class="bg-[#0a0a0a] text-white antialiased">
 <?php if (!empty($isPreview)): ?>
     <div class="preview-banner" style="background: #f59e0b; color: #78350f; padding: 0.75rem 1.5rem; position: sticky; top: 0; z-index: 9999; display: flex; justify-content: space-between; align-items: center; font-family: system-ui, sans-serif; font-size: 0.9rem; font-weight: 600; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
         <div>

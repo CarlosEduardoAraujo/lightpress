@@ -39,9 +39,10 @@ if ($isDelPage) {
             ObjectCache::delete('all_published_page_slugs', 'pages');
             ObjectCache::delete('sitemap_main_pages', 'pages');
             ObjectCache::flushGroup('pages');
+            ObjectCache::delete('llms_txt_content', 'posts');
             try {
                 $cacheMgr = new CacheManager($config);
-                $purgeUrls = ["/{$target['slug']}/", "/sitemap.xml", "/sitemap-main.xml"];
+                $purgeUrls = ["/{$target['slug']}/", "/{$target['slug']}.md", "/sitemap.xml", "/sitemap-main.xml", "/llms.txt"];
                 $jobId = $cacheMgr->recordPurgeJob($deleteId, 'page_delete', $purgeUrls);
                 $purgeResults = $cacheMgr->purgeUrls($purgeUrls);
                 if ($jobId > 0 && (empty($purgeResults) || !in_array(false, $purgeResults, true))) {

@@ -33,10 +33,12 @@ $config = require dirname(__DIR__) . '/core/bootstrap.php';
 use LightPress\Core\Database;
 use LightPress\Core\Hook;
 use LightPress\Core\ImageProcessor;
+use LightPress\Core\MarkdownExporter;
 use LightPress\Core\ObjectCache;
 use LightPress\Core\PostService;
 use LightPress\Core\Router;
 use LightPress\Core\Security;
+use LightPress\Core\Settings;
 use LightPress\Core\ThemeManager;
 
 // Auto-promoção de matérias agendadas cujo horário já foi atingido
@@ -1194,6 +1196,156 @@ $router->get('/admin/', function () use ($router): void {
 
 // Registro de rotas adicionais disponibilizadas por plugins ativos
 Hook::doAction('register_routes', $router);
+
+// Rota Web Agêntica 1: /llms.txt (Especificação llmstxt.org)
+$router->get('/llms.txt', function () use ($config): void {
+    if (Settings::get('llms_txt_enabled', '1') !== '1') {
+        if (!headers_sent()) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+        }
+        echo "404 - Recurso não habilitado.";
+        return;
+    }
+
+    if (!headers_sent()) {
+        header('X-Accel-Expires: 300');
+        header('Content-Type: text/plain; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
+    }
+
+    echo ObjectCache::remember('llms_txt_content', 300, function () use ($config): string {
+        return MarkdownExporter::generateLlmsTxt($config);
+    }, 'posts');
+});
+
+// Rota Web Agêntica 2: Versão Markdown limpa de Artigos e Páginas (/{slug}.md)
+$router->get('/{slug}.md', function (array $params) use ($config): void {
+    if (Settings::get('markdown_articles_enabled', '1') !== '1') {
+        if (!headers_sent()) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+        }
+        echo "404 - Recurso não habilitado.";
+        return;
+    }
+
+    $slug = (string)($params['slug'] ?? '');
+    $reserved = ['admin', 'api', 'uploads', 'assets', 'storage', 'busca', 'feed', 'sitemap', 'page', 'categoria', 'tag', 'noticia', 'blog', 'llms'];
+
+    if ($slug === '' || !preg_match('/^[a-z0-9-]+$/', $slug) || in_array($slug, $reserved, true)) {
+        if (!headers_sent()) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+        }
+        echo "404 - Conteúdo não encontrado.";
+        return;
+    }
+
+    $nowUtc = gmdate('Y-m-d H:i:s');
+    $canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'http://localhost:8080'), '/');
+
+    // Reaproveita post_slug:{$slug} sem gravar cache negativo (AUD-SEC-03) e sem inflar com content_json
+    $post = ObjectCache::get("post_slug:{$slug}", 'post_items');
+    if ($post === false || !is_array($post)) {
+        $p = Database::fetchOne(
+            "SELECT p.*, u.name as author_name, u.avatar as author_avatar, u.bio as author_bio
+             FROM posts p
+             JOIN users u ON u.id = p.user_id
+             WHERE p.slug = ? AND p.status = 'published' AND p.published_at <= ?
+             LIMIT 1",
+            [$slug, $nowUtc]
+        );
+
+        if ($p) {
+            $lastTime = 0;
+            if (!empty($p['updated_at'])) {
+                $lastTime = (int)strtotime((string)$p['updated_at']);
+            }
+            if ($lastTime <= 0 && !empty($p['published_at'])) {
+                $lastTime = (int)strtotime((string)$p['published_at']);
+            }
+            if ($lastTime <= 0) {
+                $lastTime = time();
+            }
+
+            $postTtl = (time() - $lastTime <= 86400) ? 86400 : 864000;
+            ObjectCache::set("post_slug:{$slug}", $p, 'post_items', $postTtl);
+            $post = $p;
+        } else {
+            $post = null;
+        }
+    }
+
+    if (is_array($post)) {
+        $lastActionTime = 0;
+        if (!empty($post['updated_at'])) {
+            $lastActionTime = (int)strtotime((string)$post['updated_at']);
+        }
+        if ($lastActionTime <= 0 && !empty($post['published_at'])) {
+            $lastActionTime = (int)strtotime((string)$post['published_at']);
+        }
+        if ($lastActionTime <= 0) {
+            $lastActionTime = time();
+        }
+        $cacheTtl = (time() - $lastActionTime <= 86400) ? 86400 : 864000;
+
+        if (!headers_sent()) {
+            header("X-Accel-Expires: {$cacheTtl}");
+            header('Content-Type: text/markdown; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+            header('X-Robots-Tag: noindex, follow');
+            header("Link: <{$canonicalOrigin}/{$slug}/>; rel=\"canonical\"");
+        }
+
+        echo MarkdownExporter::postToMarkdown($post, $canonicalOrigin);
+        return;
+    }
+
+    // Fallback para Páginas Institucionais publicadas via mapa compacto all_published_page_slugs (AUD-SEC-03)
+    $publishedSlugs = ObjectCache::remember('all_published_page_slugs', 86400, function (): array {
+        $rows = Database::fetchAll("SELECT id, slug FROM pages WHERE status = 'published'");
+        $map = [];
+        foreach ($rows as $row) {
+            $map[$row['slug']] = (int)$row['id'];
+        }
+        return $map;
+    }, 'pages');
+
+    $page = null;
+    if (isset($publishedSlugs[$slug])) {
+        $pageId = (int)$publishedSlugs[$slug];
+        $page = ObjectCache::remember("page_id:{$pageId}", 86400, function () use ($pageId): ?array {
+            return Database::fetchOne(
+                "SELECT * FROM pages WHERE id = ? AND status = 'published' LIMIT 1",
+                [$pageId]
+            ) ?: null;
+        }, 'pages');
+    }
+
+    if (is_array($page)) {
+        if (!headers_sent()) {
+            header('X-Accel-Expires: 3600');
+            header('Content-Type: text/markdown; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+            header('X-Robots-Tag: noindex, follow');
+            header("Link: <{$canonicalOrigin}/{$slug}/>; rel=\"canonical\"");
+        }
+
+        echo MarkdownExporter::pageToMarkdown($page, $canonicalOrigin);
+        return;
+    }
+
+    if (!headers_sent()) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
+    }
+    echo "404 - Conteúdo não encontrado.";
+});
 
 // Rota 6: Artigo Individual na Raiz (/{slug}/)
 $router->get('/{slug}/', function (array $params) use ($config): void {

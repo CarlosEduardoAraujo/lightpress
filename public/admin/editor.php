@@ -435,13 +435,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             ObjectCache::flushGroup('posts');
 
                             $cacheManager = new CacheManager();
-                            $cacheManager->purgeUrls([
+                            $unpublishUrls = [
                                 '/',
                                 "/{$prevSlug}/",
+                                "/{$prevSlug}.md",
                                 "/categoria/{$prevCat}/",
                                 '/feed',
-                                '/feed.xml'
-                            ]);
+                                '/feed.xml',
+                                '/llms.txt',
+                            ];
+                            if (!empty($cleanSlug) && $cleanSlug !== $prevSlug) {
+                                $unpublishUrls[] = "/{$cleanSlug}/";
+                                $unpublishUrls[] = "/{$cleanSlug}.md";
+                            }
+                            $cacheManager->purgeUrls($unpublishUrls);
                         } catch (\Throwable $e) {
                             error_log("[Cache Purge Error] Unpublishing draft {$postId}: " . $e->getMessage());
                         }
