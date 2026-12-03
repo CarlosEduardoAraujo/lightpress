@@ -2591,15 +2591,30 @@ require __DIR__ . '/header.php';
                 alert('Preencha pelo menos uma pergunta e uma resposta.');
                 return;
             }
+            var existingText = isSourceMode ? (rawHtmlArea.value || '') : (editorCanvas.innerHTML || '');
+            var hasFaqHeading = /<h2[^>]*>\s*Perguntas Frequentes\s*<\/h2>/i.test(existingText);
+            var headingHtml = hasFaqHeading ? '' : '<h2>Perguntas Frequentes</h2>\n';
+
             // Injetar <p><br></p> após o último </details> para evitar cursor preso no contenteditable
-            var finalHtml = htmlParts.join('\n') + '\n<p><br></p>';
+            var finalHtml = headingHtml + htmlParts.join('\n') + '\n<p><br></p>';
             if (isSourceMode) {
-                rawHtmlArea.value += '\n' + finalHtml;
+                rawHtmlArea.value = rawHtmlArea.value.replace(/\s+$/, '') + (rawHtmlArea.value.trim() ? '\n\n' : '') + finalHtml;
             } else {
                 if (isCanvasEmpty(editorCanvas)) {
                     editorCanvas.innerHTML = '';
                 }
-                insertHtmlAtCursor(finalHtml);
+                var temp = document.createElement('div');
+                temp.innerHTML = finalHtml;
+                var firstInserted = temp.firstElementChild;
+                var frag = document.createDocumentFragment();
+                while (temp.firstChild) {
+                    frag.appendChild(temp.firstChild);
+                }
+                editorCanvas.appendChild(frag);
+                editorCanvas.dispatchEvent(new Event('input', { bubbles: true }));
+                if (firstInserted && typeof firstInserted.scrollIntoView === 'function') {
+                    firstInserted.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
             }
             closeFaqModal();
         }
