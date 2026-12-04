@@ -7,6 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Ajustes de Posicionamento de FAQ, Classes e `dateModified` — 2026-12-04
+
+#### Corrigido
+- **Posicionamento e Estilização de FAQ (`public/admin/editor.php`):**
+  - `insertFaqFromModal()` passou a anexar o bloco de FAQ sempre ao **final do artigo** (`#editorCanvas` / `rawHtmlArea`), precedido por `<h2>Perguntas Frequentes</h2>` (evitando duplicação), preservando o topo logo abaixo da imagem principal para o bloco **Em Resumo** (`key_takeaways`) e para o *lead* jornalístico.
+  - `cleanNode()` passou a preservar `class="lp-faq-item"` em `<details>` e `class="lp-faq-q"` em `<summary>` e a remover o atributo `open` ao salvar/colar, garantindo que os acordeões iniciem fechados e estilizados no front-end.
+- **Consistência de `dateModified` vs. `datePublished` (`core/Seo.php`):**
+  - `Seo::renderMetaTags()` (`article:modified_time`) e `Seo::renderJsonLd()` (`dateModified`) passaram a aplicar `max($tsPub, $tsMod)` para que matérias agendadas ou editadas antes da publicação nunca emitam `dateModified` anterior a `datePublished`.
+
 ### SEO Avançado para Google Discover, Search, AI Overviews & E-E-A-T — 2026-12-03
 
 #### Adicionado

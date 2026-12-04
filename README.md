@@ -832,10 +832,10 @@ Para maximizar a visibilidade editorial no Google Notícias, Google Discover e g
   - **Imagem Segura WebP (`og:secure_url` e `og:image`):** Garante entrega com scheme seguro `https://` e conversão obrigatória para WebP (`ImageProcessor::toWebpUrl()`).
   - **Miniatura AVIF de Próxima Geração (`<meta name="thumbnail">`):** Aponta diretamente para a variante `.avif` de alta compressão (`ImageProcessor::toAvifUrl()`).
 * **Schema.org `@graph` Unificado, E-E-A-T, `FAQPage` e `VideoObject`:**
-  - `Seo::renderJsonLd()` unifica `WebSite`, `Organization`, `BreadcrumbList`, `NewsArticle` (`isAccessibleForFree: true`, `about` para categoria, `mentions` para tags, `author` com `@id` e `sameAs`), `FAQPage` (injetado exclusivamente quando há blocos `<details class="lp-faq-item">` visíveis), `VideoObject` (automático para embeds do YouTube) e `ProfilePage` + `Person` nas páginas públicas de autor (`/autor/{username}/`).
+  - `Seo::renderJsonLd()` unifica `WebSite`, `Organization`, `BreadcrumbList`, `NewsArticle` (`isAccessibleForFree: true`, `about` para categoria, `mentions` para tags, `author` com `@id` e `sameAs`), `FAQPage` (injetado exclusivamente quando há blocos `<details class="lp-faq-item">` visíveis, inseridos ao final da matéria pelo editor e iniciando recolhidos no front-end), `VideoObject` (automático para embeds do YouTube) e `ProfilePage` + `Person` nas páginas públicas de autor (`/autor/{username}/`).
 * **Títulos Duplos, Freshness e Bloco "Em Resumo":**
   - `<title>` consome `seo_title` (Search), enquanto `og:title` e `twitter:title` usam `discover_title ?: title` (Discover/social).
-  - Checkbox `is_significant_update` no `editor.php` controla a atualização de `updated_at` (`dateModified`) em matérias já publicadas sem bloquear a purga imediata de cache; os temas exibem *"Publicado em ... • Atualizado em ..."* quando há diferença > 5 minutos.
+  - Checkbox `is_significant_update` no `editor.php` controla a atualização de `updated_at` (`dateModified`) em matérias já publicadas sem bloquear a purga imediata de cache (`Seo.php` garante `dateModified >= datePublished`); os temas exibem *"Publicado em ... • Atualizado em ..."* quando há diferença > 5 minutos.
   - Campo `key_takeaways` renderiza `<aside class="lp-key-takeaways">` logo abaixo da foto principal e aparece em `## Em Resumo` na rota `/{slug}.md`.
 * **Home, Categorias e Tags:** As tags `<meta property="og:image">` e `<meta name="twitter:image">` consomem dinamicamente o Favicon configurado no portal em WebP.
 
