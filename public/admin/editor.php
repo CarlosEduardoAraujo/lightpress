@@ -1744,12 +1744,30 @@ require __DIR__ . '/header.php';
                     if (tag !== 'TD' && tag !== 'TH') {
                         var isFig = (tag === 'FIGURE');
                         var isIfr = (tag === 'IFRAME');
+                        var isDetails = (tag === 'DETAILS');
+                        var isSummary = (tag === 'SUMMARY');
                         var attrs = Array.from(node.attributes);
                         attrs.forEach(function(attr) {
                             var name = attr.name.toLowerCase();
                             if (isFig && name === 'class') {
                                 if (node.classList.contains('video-container')) {
                                     node.setAttribute('class', 'video-container');
+                                    return;
+                                }
+                            }
+                            if (isDetails && name === 'class') {
+                                if (node.classList.contains('lp-faq-item')) {
+                                    node.setAttribute('class', 'lp-faq-item');
+                                    return;
+                                }
+                            }
+                            if (isDetails && name === 'open') {
+                                node.removeAttribute(attr.name);
+                                return;
+                            }
+                            if (isSummary && name === 'class') {
+                                if (node.classList.contains('lp-faq-q')) {
+                                    node.setAttribute('class', 'lp-faq-q');
                                     return;
                                 }
                             }

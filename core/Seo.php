@@ -160,6 +160,9 @@ class Seo
             $modTs = strtotime((string)($post['updated_at'] ?? $post['published_at']));
             if ($pubTs !== false) {
                 $html[] = '<meta property="article:published_time" content="' . date('c', $pubTs) . '">';
+                if ($modTs !== false) {
+                    $modTs = max($pubTs, $modTs);
+                }
             }
             if ($modTs !== false) {
                 $html[] = '<meta property="article:modified_time" content="' . date('c', $modTs) . '">';
@@ -277,6 +280,7 @@ class Seo
             $postUrl = "{$canonicalOrigin}/{$postSlug}/";
             $tsPub = (!empty($post['published_at']) && ($ts = strtotime((string)$post['published_at'])) !== false) ? $ts : time();
             $tsMod = (!empty($post['updated_at']) && ($ts = strtotime((string)$post['updated_at'])) !== false) ? $ts : $tsPub;
+            $tsMod = max($tsPub, $tsMod);
             $publishedIso = date('c', $tsPub);
             $modifiedIso = date('c', $tsMod);
 
