@@ -31,7 +31,7 @@ $socials = [
         <div class="corp-card" style="margin-bottom: 2.5rem; display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center;">
             <div style="width: 84px; height: 84px; border-radius: 999px; overflow: hidden; background: var(--corp-surface); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.75rem; flex-shrink: 0;">
                 <?php if ($authorAvatar !== ''): ?>
-                    <?= ImageProcessor::renderPicture($authorAvatar, $authorName, ['style' => 'width:100%;height:100%;object-fit:cover;', 'picture_class' => 'block w-full h-full']) ?>
+                    <?= ImageProcessor::renderPicture($authorAvatar, $authorName, ['width' => 84, 'height' => 84, 'style' => 'width:100%;height:100%;object-fit:cover;', 'picture_class' => 'block w-full h-full']) ?>
                 <?php else: ?>
                     <span><?= Security::e(mb_strtoupper(mb_substr($authorName, 0, 1))) ?></span>
                 <?php endif; ?>
@@ -70,8 +70,18 @@ $socials = [
             </div>
         <?php else: ?>
             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem;">
-                <?php foreach ($posts as $item): ?>
+                <?php foreach ($posts as $idx => $item):
+                    $itemPubTs = !empty($item['published_at']) ? (strtotime((string)$item['published_at']) ?: time()) : time();
+                ?>
                     <article class="corp-card" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                        <?php if (!empty($item['featured_image'])):
+                            $cardImg = ImageProcessor::getResponsiveCardData((string)$item['featured_image'], (string)$item['title'], !empty($item['featured_media_id']) ? (string)$item['featured_media_id'] : null);
+                            $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+                        ?>
+                            <a href="/<?= Security::e((string)$item['slug']) ?>/" style="display: block; border-radius: var(--corp-radius); overflow: hidden;">
+                                <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> width="640" height="360" class="corp-blog-thumb" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
+                            </a>
+                        <?php endif; ?>
                         <a href="/<?= Security::e((string)$item['slug']) ?>/" style="font-size: 1.15rem; font-weight: 800; color: var(--corp-text); text-decoration: none; line-height: 1.35;">
                             <?= Security::e((string)$item['title']) ?>
                         </a>
@@ -81,7 +91,7 @@ $socials = [
                             </p>
                         <?php endif; ?>
                         <span style="font-size: 0.8rem; color: var(--corp-text-muted); margin-top: auto;">
-                            <?= date('d/m/Y', strtotime((string)($item['published_at'] ?? 'now')) ?: time()) ?>
+                            <time datetime="<?= date('c', $itemPubTs) ?>"><?= date('d/m/Y', $itemPubTs) ?></time>
                         </span>
                     </article>
                 <?php endforeach; ?>

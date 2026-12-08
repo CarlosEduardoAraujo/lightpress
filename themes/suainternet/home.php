@@ -2,7 +2,9 @@
 declare(strict_types=1);
 
 use LightPress\Core\BlockCompiler;
+use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 use LightPress\Core\ThemeManager;
 
 require __DIR__ . '/header.php';
@@ -90,7 +92,19 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
             <div class="relative">
                 <div class="hero-card-box relative z-10 w-full aspect-square rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-br from-primary/10 to-red-900/20 backdrop-blur-sm border border-white/10 flex items-center justify-center">
                     <div class="relative h-full w-full flex items-center justify-center">
-                        <img src="<?= Security::e($heroImage) ?>" alt="SuaInternet - Soluções em Alta Performance e IA" width="1024" height="576" fetchpriority="high" loading="eager" decoding="async" class="absolute inset-0 w-full h-full object-cover opacity-20">
+                        <?= ImageProcessor::renderPicture(
+                            $heroImage,
+                            'SuaInternet - Soluções em Alta Performance e IA',
+                            [
+                                'width' => 1024,
+                                'height' => 576,
+                                'fetchpriority' => 'high',
+                                'loading' => 'eager',
+                                'decoding' => 'async',
+                                'class' => 'absolute inset-0 w-full h-full object-cover opacity-20',
+                                'picture_class' => 'absolute inset-0 w-full h-full block',
+                            ]
+                        ) ?>
                         <div class="relative z-20 flex flex-col items-center">
                             <div class="p-8 rounded-full bg-background/80 border border-primary/40 shadow-[0_0_50px_rgba(255,0,0,0.2)]">
                                 <span class="material-symbols-outlined text-8xl text-primary animate-pulse">neurology</span>
@@ -202,6 +216,74 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
             </div>
         </div>
     </section>
+
+    <?php if (!empty($recentPosts) && is_array($recentPosts)):
+        $homeRecentPosts = array_slice($recentPosts, 0, 3);
+        ImageProcessor::preloadDescriptions(array_filter(array_column($homeRecentPosts, 'featured_image')));
+    ?>
+    <section class="max-w-7xl mx-auto px-6 py-12 lg:py-20" aria-labelledby="home-blog-heading">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+            <div class="space-y-2">
+                <span class="text-xs font-bold uppercase tracking-widest text-primary">Últimas do Blog</span>
+                <h2 id="home-blog-heading" class="text-3xl md:text-4xl font-black tracking-tight text-white">
+                    Insights Técnicos &amp; Artigos
+                </h2>
+                <p class="text-muted text-base max-w-2xl">
+                    Análises práticas sobre Core Web Vitals, SEO técnico, arquitetura web e Inteligência Artificial aplicada.
+                </p>
+            </div>
+            <a href="/blog/" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/15 bg-white/5 hover:bg-primary hover:border-primary text-white text-sm font-bold transition-all shrink-0 w-fit">
+                <span>Ver todos os artigos</span>
+                <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <?php foreach ($homeRecentPosts as $rp):
+                $rpSlug = (string)($rp['slug'] ?? '');
+                $rpCatSlug = trim((string)($rp['category'] ?? 'geral'));
+                $rpCatLabel = Seo::resolveCategoryName($rpCatSlug);
+                $rpPubTs = !empty($rp['published_at']) ? (strtotime((string)$rp['published_at']) ?: time()) : time();
+            ?>
+                <article class="glass-card rounded-2xl overflow-hidden border border-white/10 hover:border-primary/40 transition-all flex flex-col group">
+                    <a href="/<?= Security::e($rpSlug) ?>/" class="block aspect-video w-full overflow-hidden bg-surface">
+                        <?php if (!empty($rp['featured_image'])):
+                            $rpImg = ImageProcessor::getResponsiveCardData((string)$rp['featured_image'], (string)($rp['title'] ?? ''), !empty($rp['featured_media_id']) ? (string)$rp['featured_media_id'] : null);
+                        ?>
+                            <img src="<?= Security::e($rpImg['src']) ?>"<?= !empty($rpImg['srcset']) ? ' srcset="' . Security::e($rpImg['srcset']) . '" sizes="' . Security::e($rpImg['sizes']) . '"' : '' ?> alt="<?= Security::e($rpImg['alt']) ?>" title="<?= Security::e($rpImg['title']) ?>" width="640" height="360" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+                        <?php else: ?>
+                            <div class="w-full h-full bg-gradient-to-br from-primary/15 to-black flex items-center justify-center">
+                                <span class="material-symbols-outlined text-4xl text-primary/40" aria-hidden="true">article</span>
+                            </div>
+                        <?php endif; ?>
+                    </a>
+                    <div class="p-6 flex flex-col gap-3 flex-grow">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <a href="/categoria/<?= Security::e(rawurlencode($rpCatSlug)) ?>/" class="text-primary font-bold uppercase tracking-wider hover:underline">
+                                <?= Security::e($rpCatLabel) ?>
+                            </a>
+                            <time datetime="<?= date('c', $rpPubTs) ?>" class="text-white/60">
+                                <?= date('d/m/Y', $rpPubTs) ?>
+                            </time>
+                        </div>
+                        <h3 class="text-xl font-bold leading-snug text-white group-hover:text-primary transition-colors line-clamp-2">
+                            <a href="/<?= Security::e($rpSlug) ?>/"><?= Security::e((string)($rp['title'] ?? '')) ?></a>
+                        </h3>
+                        <?php if (!empty($rp['summary'])): ?>
+                            <p class="text-muted text-sm line-clamp-2 leading-relaxed">
+                                <?= Security::e(mb_strimwidth((string)$rp['summary'], 0, 120, '...')) ?>
+                            </p>
+                        <?php endif; ?>
+                        <div class="mt-auto pt-3 border-t border-white/5 text-xs text-white/60 flex items-center justify-between">
+                            <span>Por <?= Security::e((string)($rp['author_name'] ?? 'Equipe')) ?></span>
+                            <a href="/<?= Security::e($rpSlug) ?>/" class="text-white font-semibold group-hover:text-primary transition-colors">Ler artigo &rarr;</a>
+                        </div>
+                    </div>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <?php endif; ?>
 
     <section class="max-w-7xl mx-auto px-6 py-20">
         <div class="bg-red-600 rounded-[3rem] p-12 md:p-20 relative overflow-hidden text-center">

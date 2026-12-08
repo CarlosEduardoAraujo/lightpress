@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 
 require __DIR__ . '/header.php';
 ?>
@@ -24,24 +25,26 @@ require __DIR__ . '/header.php';
             <div class="corp-grid-3">
                 <?php 
                 ImageProcessor::preloadDescriptions(array_filter(array_column($posts, 'featured_image')));
-                foreach ($posts as $idx => $p): 
+                foreach ($posts as $idx => $p):
+                    $pPubTs = !empty($p['published_at']) ? (strtotime((string)$p['published_at']) ?: time()) : time();
+                    $pCatSlug = trim((string)($p['category'] ?? 'geral'));
                 ?>
                     <a href="/<?= Security::e($p['slug']) ?>/" class="corp-blog-card">
                         <?php if (!empty($p['featured_image'])): 
                             $cardImg = ImageProcessor::getResponsiveCardData($p['featured_image'], $p['title'], !empty($p['featured_media_id']) ? (string)$p['featured_media_id'] : null);
                             $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                         ?>
-                            <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> class="corp-blog-thumb" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
+                            <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> width="640" height="360" class="corp-blog-thumb" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
                         <?php else: ?>
                             <div class="corp-blog-thumb" style="display: flex; align-items: center; justify-content: center; font-size: 2rem;">📄</div>
                         <?php endif; ?>
 
                         <div class="corp-blog-body">
-                            <div class="corp-blog-tag"><?= Security::e($p['category']) ?></div>
+                            <div class="corp-blog-tag"><?= Security::e(Seo::resolveCategoryName($pCatSlug)) ?></div>
                             <h2 class="corp-blog-title"><?= Security::e($p['title']) ?></h2>
                             <p class="corp-blog-excerpt"><?= Security::e(mb_strimwidth($p['summary'] ?? '', 0, 120, '...')) ?></p>
                             <div class="corp-blog-meta">
-                                Por <?= Security::e($p['author_name'] ?? 'Equipe') ?> &bull; <?= date('d/m/Y', strtotime((string)($p['published_at'] ?? 'now')) ?: time()) ?>
+                                Por <?= Security::e($p['author_name'] ?? 'Equipe') ?> &bull; <time datetime="<?= date('c', $pPubTs) ?>"><?= date('d/m/Y', $pPubTs) ?></time>
                             </div>
                         </div>
                     </a>
@@ -51,7 +54,7 @@ require __DIR__ . '/header.php';
             <?php if (!empty($totalPages) && $totalPages > 1): ?>
                 <div style="display: flex; justify-content: center; gap: 0.5rem; margin-top: 3.5rem; align-items: center;">
                     <?php if ($currentPage > 1): ?>
-                        <a href="<?= ($currentPage === 2) ? '/tag/' . $tagRaw . '/' : '/tag/' . $tagRaw . '/page/' . ($currentPage - 1) . '/' ?>" class="corp-btn corp-btn-secondary">
+                        <a href="<?= ($currentPage === 2) ? '/tag/' . Security::e(rawurlencode((string)$tagRaw)) . '/' : '/tag/' . Security::e(rawurlencode((string)$tagRaw)) . '/page/' . ($currentPage - 1) . '/' ?>" class="corp-btn corp-btn-secondary">
                             &larr; Anterior
                         </a>
                     <?php endif; ?>
@@ -61,7 +64,7 @@ require __DIR__ . '/header.php';
                     </span>
 
                     <?php if ($currentPage < $totalPages): ?>
-                        <a href="/tag/<?= Security::e($tagRaw) ?>/page/<?= (int)($currentPage + 1) ?>/" class="corp-btn corp-btn-secondary">
+                        <a href="/tag/<?= Security::e(rawurlencode((string)$tagRaw)) ?>/page/<?= (int)($currentPage + 1) ?>/" class="corp-btn corp-btn-secondary">
                             Próxima &rarr;
                         </a>
                     <?php endif; ?>

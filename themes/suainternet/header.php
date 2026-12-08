@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\Hook;
+use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
 use LightPress\Core\Seo;
@@ -66,13 +67,6 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= Security::e($pageTitle ?? $brandName) ?></title>
-    <?php if (empty($post)): ?>
-        <?php if (!empty($page['seo_description'])): ?>
-            <meta name="description" content="<?= Security::e((string)$page['seo_description']) ?>">
-        <?php elseif (!empty($config['app']['description'])): ?>
-            <meta name="description" content="<?= Security::e((string)$config['app']['description']) ?>">
-        <?php endif; ?>
-    <?php endif; ?>
 
     <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($brandName) ?>" href="/feed.xml">
     <?php
@@ -101,12 +95,23 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
         $heroPreloadType = $hasHeroAvif ? 'image/avif' : 'image/webp';
     ?>
         <link rel="preload" as="image" href="<?= Security::e($heroPreloadUrl) ?>" type="<?= $heroPreloadType ?>" fetchpriority="high">
+    <?php elseif (($seoContext['type'] ?? '') === 'home' && ($currentPage ?? 1) === 1):
+        $homeHeroImg = BlockCompiler::sanitizeImageUrl((string)ThemeManager::option('hero_image', '/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg')) ?: '/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg';
+        $hasHomeHeroAvif = ImageProcessor::hasAvifVariant($homeHeroImg, null);
+        $homeHeroPreloadUrl = $hasHomeHeroAvif ? ImageProcessor::toAvifUrl($homeHeroImg) : ImageProcessor::toWebpUrl($homeHeroImg);
+        $homeHeroPreloadType = $hasHomeHeroAvif ? 'image/avif' : 'image/webp';
+    ?>
+        <link rel="preload" as="image" href="<?= Security::e($homeHeroPreloadUrl) ?>" type="<?= $homeHeroPreloadType ?>" fetchpriority="high">
     <?php endif; ?>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" media="print" data-async-style="1">
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
+    </noscript>
 
     <link rel="stylesheet" href="<?= Security::e(ThemeManager::asset('css/main.min.css')) ?>">
     <link rel="stylesheet" href="<?= Security::e(ThemeManager::asset('css/custom.css')) ?>">
@@ -139,7 +144,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                     <img src="<?= Security::e($brandLogo) ?>" alt="<?= Security::e($brandName) ?>" class="h-10 w-auto object-contain">
                 <?php else: ?>
                     <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-white transition-transform group-hover:scale-110">
-                        <span class="material-symbols-outlined text-2xl">adjust</span>
+                        <svg viewBox="0 0 24 24" fill="none" class="w-6 h-6" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
                     </div>
                 <?php endif; ?>
                 <span class="text-xl font-bold tracking-tight"><span class="text-primary"><?= Security::e($brandName) ?></span></span>
@@ -162,7 +167,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                                 </span>
                             <?php endif; ?>
                             <?php if ($hasSubmenu): ?>
-                                <span class="material-symbols-outlined text-xs transition-transform group-hover:rotate-180">expand_more</span>
+                                <?= Icon::svg('chevron_down', 'w-3.5 h-3.5 transition-transform group-hover:rotate-180', 14) ?>
                             <?php endif; ?>
                         </a>
 
@@ -182,7 +187,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                                                     </span>
                                                 <?php endif; ?>
                                             </span>
-                                            <span class="material-symbols-outlined text-xs opacity-0 group-hover/sub:opacity-100 transition-opacity">arrow_forward</span>
+                                            <?= Icon::svg('arrow_forward', 'w-3.5 h-3.5 opacity-0 group-hover/sub:opacity-100 transition-opacity', 14) ?>
                                         </a>
                                     <?php endforeach; ?>
                                 </div>
@@ -199,7 +204,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                     </a>
                 <?php endif; ?>
                 <button type="button" id="mobile-menu-toggle" class="md:hidden flex items-center justify-center text-white focus:outline-none" aria-label="Abrir menu">
-                    <span class="material-symbols-outlined text-3xl">menu</span>
+                    <?= Icon::svg('menu', 'w-7 h-7', 28) ?>
                 </button>
             </div>
         </div>
@@ -210,7 +215,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
         <div class="flex justify-between items-center mb-10">
             <span class="text-xl font-bold tracking-tight"><span class="text-primary">Menu</span></span>
             <button type="button" id="mobile-menu-close" class="text-white focus:outline-none flex items-center justify-center p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors" aria-label="Fechar menu">
-                <span class="material-symbols-outlined text-2xl">close</span>
+                <?= Icon::svg('x', 'w-6 h-6', 24) ?>
             </button>
         </div>
         <nav class="flex flex-col gap-4 flex-grow overflow-y-auto" aria-label="Menu Mobile">

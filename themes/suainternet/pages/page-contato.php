@@ -4,11 +4,56 @@ declare(strict_types=1);
 use LightPress\Core\Security;
 use LightPress\Core\ThemeManager;
 
-require dirname(__DIR__) . '/header.php';
-
 $contactCity = (string)ThemeManager::option('contact_city', 'Simolândia - GO');
 $contactEmail = (string)ThemeManager::option('contact_email', 'contato@suainternet.com');
 $contactPhone = (string)ThemeManager::option('contact_phone', '+55 (62) 99682-3791');
+$brandName = (string)ThemeManager::option('brand_name', $config['app']['name'] ?? 'SuaInternet.COM');
+$canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+$contactPageUrl = $canonicalOrigin . '/contato/';
+
+$contactSchema = [
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'ContactPage',
+            '@id' => $contactPageUrl . '#contactpage',
+            'url' => $contactPageUrl,
+            'name' => 'Contato & Orçamentos - ' . $brandName,
+            'isPartOf' => ['@id' => $canonicalOrigin . '/#website'],
+            'mainEntity' => ['@id' => $canonicalOrigin . '/#localbusiness'],
+        ],
+        [
+            '@type' => 'LocalBusiness',
+            '@id' => $canonicalOrigin . '/#localbusiness',
+            'name' => $brandName,
+            'url' => $canonicalOrigin . '/',
+            'email' => $contactEmail,
+            'telephone' => $contactPhone,
+            'address' => [
+                '@type' => 'PostalAddress',
+                'addressLocality' => $contactCity,
+                'addressCountry' => 'BR',
+            ],
+        ],
+        [
+            '@type' => 'BreadcrumbList',
+            '@id' => $contactPageUrl . '#breadcrumb',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Contato', 'item' => $contactPageUrl],
+            ],
+        ],
+    ],
+];
+$contactJson = json_encode($contactSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+if ($contactJson !== false) {
+    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $contactJson . "\n</script>";
+}
+if (isset($seoContext) && is_array($seoContext)) {
+    $seoContext['custom_breadcrumb'] = true;
+}
+
+require dirname(__DIR__) . '/header.php';
 ?>
 
 <div class="max-w-7xl mx-auto px-6 py-20">

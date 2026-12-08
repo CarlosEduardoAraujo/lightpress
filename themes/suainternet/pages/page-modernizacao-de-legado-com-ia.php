@@ -1,6 +1,42 @@
 <?php
 declare(strict_types=1);
 
+use LightPress\Core\ImageProcessor;
+
+$canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+$legPageUrl = $canonicalOrigin . '/modernizacao-de-legado-com-ia/';
+$legSchema = [
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'Service',
+            '@id' => $legPageUrl . '#service',
+            'name' => 'Modernização de Sistemas Legados com Inteligência Artificial',
+            'serviceType' => 'Engenharia de Software e Migração de Sistemas Legados',
+            'url' => $legPageUrl,
+            'provider' => ['@id' => $canonicalOrigin . '/#organization'],
+            'areaServed' => 'BR',
+            'description' => 'Migração assistida por IA de sistemas legados em PHP, Java e bancos obsoletos para arquiteturas modernas, escaláveis e seguras.',
+        ],
+        [
+            '@type' => 'BreadcrumbList',
+            '@id' => $legPageUrl . '#breadcrumb',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Serviços', 'item' => $canonicalOrigin . '/servicos/'],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Modernização de Legado', 'item' => $legPageUrl],
+            ],
+        ],
+    ],
+];
+$legJson = json_encode($legSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+if ($legJson !== false) {
+    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $legJson . "\n</script>";
+}
+if (isset($seoContext) && is_array($seoContext)) {
+    $seoContext['custom_breadcrumb'] = true;
+}
+
 require dirname(__DIR__) . '/header.php';
 ?>
 
@@ -36,7 +72,18 @@ require dirname(__DIR__) . '/header.php';
             </div>
             <div class="flex-1 relative w-full max-w-xl mx-auto">
                 <div class="relative z-10 rounded-3xl overflow-hidden glass-card p-4 border border-white/10 shadow-2xl">
-                    <img src="/uploads/2026/03/page-modernizacao-de-legado-com-ia.jpg" alt="Tecnologia de ponta e processamento" class="rounded-2xl w-full h-auto grayscale-[0.2] hover:grayscale-0 transition-all duration-700">
+                    <?= ImageProcessor::renderPicture(
+                        '/uploads/2026/03/page-modernizacao-de-legado-com-ia.jpg',
+                        'Tecnologia de ponta e processamento',
+                        [
+                            'class' => 'rounded-2xl w-full h-auto grayscale-[0.2] hover:grayscale-0 transition-all duration-700',
+                            'loading' => 'eager',
+                            'fetchpriority' => 'high',
+                            'width' => 1024,
+                            'height' => 683,
+                            'picture_class' => 'block w-full',
+                        ]
+                    ) ?>
                 </div>
                 <div class="absolute -bottom-6 -right-6 glass-card p-6 rounded-2xl border border-primary/30 shadow-2xl animate-bounce-slow z-20">
                     <div class="flex items-center gap-4">

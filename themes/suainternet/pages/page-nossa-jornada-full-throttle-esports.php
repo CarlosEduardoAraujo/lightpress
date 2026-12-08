@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+use LightPress\Core\ImageProcessor;
+
 require dirname(__DIR__) . '/header.php';
 ?>
 
@@ -25,14 +27,35 @@ require dirname(__DIR__) . '/header.php';
         </div>
         <div class="relative group">
             <div class="absolute -inset-1 bg-gradient-to-r from-primary to-primary/50 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
-            <img src="/uploads/2026/03/2026-fte-suainternet-1.jpg" alt="Equipe de Corrida" class="relative rounded-2xl shadow-2xl w-full object-cover" loading="lazy">
+            <?= ImageProcessor::renderPicture(
+                '/uploads/2026/03/2026-fte-suainternet-1.jpg',
+                'Equipe de Corrida',
+                [
+                    'class' => 'relative rounded-2xl shadow-2xl w-full object-cover',
+                    'loading' => 'eager',
+                    'fetchpriority' => 'high',
+                    'width' => 1024,
+                    'height' => 683,
+                    'picture_class' => 'block w-full',
+                ]
+            ) ?>
         </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center mb-24">
         <div class="order-2 lg:order-1 relative group">
             <div class="absolute -inset-1 bg-gradient-to-r from-primary to-primary/50 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
-            <img src="/uploads/2026/03/2026-fte-suainternet-2.jpg" alt="Tecnologia e Dados" class="relative rounded-2xl shadow-2xl w-full object-cover" loading="lazy">
+            <?= ImageProcessor::renderPicture(
+                '/uploads/2026/03/2026-fte-suainternet-2.jpg',
+                'Tecnologia e Dados',
+                [
+                    'class' => 'relative rounded-2xl shadow-2xl w-full object-cover',
+                    'loading' => 'lazy',
+                    'width' => 1024,
+                    'height' => 683,
+                    'picture_class' => 'block w-full',
+                ]
+            ) ?>
         </div>
         <div class="order-1 lg:order-2 flex flex-col gap-6">
             <div class="flex items-center gap-3">
@@ -98,7 +121,17 @@ require dirname(__DIR__) . '/header.php';
         </div>
         <div class="relative group">
             <div class="absolute -inset-1 bg-gradient-to-r from-primary to-primary/50 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
-            <img src="/uploads/2026/03/2026-fte-suainternet-3.jpg" alt="Pódio e Sucesso" class="relative rounded-2xl shadow-2xl w-full object-cover" loading="lazy">
+            <?= ImageProcessor::renderPicture(
+                '/uploads/2026/03/2026-fte-suainternet-3.jpg',
+                'Pódio e Sucesso',
+                [
+                    'class' => 'relative rounded-2xl shadow-2xl w-full object-cover',
+                    'loading' => 'lazy',
+                    'width' => 1024,
+                    'height' => 683,
+                    'picture_class' => 'block w-full',
+                ]
+            ) ?>
         </div>
     </div>
 </div>

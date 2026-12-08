@@ -4,6 +4,40 @@ declare(strict_types=1);
 use LightPress\Core\Security;
 use LightPress\Core\ThemeManager;
 
+$canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+$promptPageUrl = $canonicalOrigin . '/melhorador-de-prompts/';
+$promptSchema = [
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'WebApplication',
+            '@id' => $promptPageUrl . '#app',
+            'name' => 'Melhorador de Prompts com IA - SuaInternet.COM',
+            'url' => $promptPageUrl,
+            'applicationCategory' => 'UtilitiesApplication',
+            'operatingSystem' => 'All',
+            'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'],
+            'description' => 'Ferramenta gratuita para estruturar e otimizar prompts para modelos de linguagem (ChatGPT, Claude e Gemini).',
+        ],
+        [
+            '@type' => 'BreadcrumbList',
+            '@id' => $promptPageUrl . '#breadcrumb',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Ferramentas', 'item' => $canonicalOrigin . '/ferramentas/'],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Melhorador de Prompts', 'item' => $promptPageUrl],
+            ],
+        ],
+    ],
+];
+$promptJson = json_encode($promptSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+if ($promptJson !== false) {
+    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $promptJson . "\n</script>";
+}
+if (isset($seoContext) && is_array($seoContext)) {
+    $seoContext['custom_breadcrumb'] = true;
+}
+
 require dirname(__DIR__) . '/header.php';
 
 $features = [

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
 
 require dirname(__DIR__) . '/header.php';
@@ -87,7 +88,18 @@ $cases = [
             <div class="flex flex-col <?= $rowClass ?> items-stretch gap-10 glass-card rounded-3xl overflow-hidden p-8 transition-all duration-500 group">
                 <div class="w-full lg:w-3/5 relative aspect-video rounded-2xl overflow-hidden shadow-2xl">
                     <div class="absolute inset-0 bg-gradient-to-tr from-primary/30 to-transparent z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <img src="<?= Security::e($item['image']) ?>" alt="<?= Security::e($item['title']) ?>" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy">
+                    <?= ImageProcessor::renderPicture(
+                        (string)$item['image'],
+                        (string)$item['title'],
+                        [
+                            'class' => 'w-full h-full object-cover transition-transform duration-700 group-hover:scale-105',
+                            'loading' => $index === 0 ? 'eager' : 'lazy',
+                            'fetchpriority' => $index === 0 ? 'high' : null,
+                            'width' => 960,
+                            'height' => 540,
+                            'picture_class' => 'block w-full h-full',
+                        ]
+                    ) ?>
                 </div>
 
                 <div class="flex w-full lg:w-2/5 flex-col justify-center gap-6">

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 
 require __DIR__ . '/header.php';
 
@@ -27,14 +28,17 @@ if (!empty($posts)) {
         </div>
     <?php else: ?>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
-            <?php foreach ($posts as $idx => $p): ?>
+            <?php foreach ($posts as $idx => $p):
+                $pPubTs = !empty($p['published_at']) ? (strtotime((string)$p['published_at']) ?: time()) : time();
+                $pCatSlug = trim((string)($p['category'] ?? 'geral'));
+            ?>
                 <article class="glass-card rounded-3xl overflow-hidden border border-white/10 flex flex-col group">
-                    <a href="/<?= Security::e((string)$p['slug']) ?>/" class="h-52 w-full overflow-hidden bg-surface block">
+                    <a href="/<?= Security::e((string)$p['slug']) ?>/" class="aspect-video w-full overflow-hidden bg-surface block">
                         <?php if (!empty($p['featured_image'])):
                             $cardImg = ImageProcessor::getResponsiveCardData((string)$p['featured_image'], (string)$p['title'], !empty($p['featured_media_id']) ? (string)$p['featured_media_id'] : null);
                             $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                         ?>
-                            <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
+                            <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> width="640" height="360" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
                         <?php else: ?>
                             <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/15 to-black">
                                 <span class="material-symbols-outlined text-4xl text-primary/40">article</span>
@@ -42,7 +46,7 @@ if (!empty($posts)) {
                         <?php endif; ?>
                     </a>
                     <div class="p-6 flex flex-col gap-3 flex-grow">
-                        <span class="text-primary text-[10px] font-bold uppercase tracking-widest"><?= Security::e((string)($p['category'] ?? 'geral')) ?></span>
+                        <span class="text-primary text-[10px] font-bold uppercase tracking-widest"><?= Security::e(Seo::resolveCategoryName($pCatSlug)) ?></span>
                         <h2 class="text-xl font-bold leading-tight text-white group-hover:text-primary transition-colors">
                             <a href="/<?= Security::e((string)$p['slug']) ?>/"><?= Security::e((string)$p['title']) ?></a>
                         </h2>
@@ -50,7 +54,7 @@ if (!empty($posts)) {
                             <?= Security::e(mb_strimwidth((string)($p['summary'] ?? ''), 0, 140, '...')) ?>
                         </p>
                         <div class="mt-auto pt-4 border-t border-white/5 text-xs text-white/50">
-                            Por <?= Security::e((string)($p['author_name'] ?? 'Equipe')) ?> &bull; <?= date('d/m/Y', strtotime((string)($p['published_at'] ?? 'now')) ?: time()) ?>
+                            Por <?= Security::e((string)($p['author_name'] ?? 'Equipe')) ?> &bull; <time datetime="<?= date('c', $pPubTs) ?>"><?= date('d/m/Y', $pPubTs) ?></time>
                         </div>
                     </div>
                 </article>
@@ -60,13 +64,13 @@ if (!empty($posts)) {
         <?php if (!empty($totalPages) && $totalPages > 1): ?>
             <div class="flex justify-center items-center gap-4 mt-12">
                 <?php if ($currentPage > 1): ?>
-                    <a href="<?= ($currentPage === 2) ? '/tag/' . urlencode($tagRaw) . '/' : '/tag/' . urlencode($tagRaw) . '/page/' . (int)($currentPage - 1) . '/' ?>" class="glass-card px-5 py-2.5 rounded-xl text-sm font-bold text-white hover:border-primary/50 transition-all">
+                    <a href="<?= ($currentPage === 2) ? '/tag/' . rawurlencode($tagRaw) . '/' : '/tag/' . rawurlencode($tagRaw) . '/page/' . (int)($currentPage - 1) . '/' ?>" class="glass-card px-5 py-2.5 rounded-xl text-sm font-bold text-white hover:border-primary/50 transition-all">
                         &larr; Anterior
                     </a>
                 <?php endif; ?>
                 <span class="text-sm font-bold text-muted">Página <?= (int)$currentPage ?> de <?= (int)$totalPages ?></span>
                 <?php if ($currentPage < $totalPages): ?>
-                    <a href="/tag/<?= urlencode($tagRaw) ?>/page/<?= (int)($currentPage + 1) ?>/" class="glass-card px-5 py-2.5 rounded-xl text-sm font-bold text-white hover:border-primary/50 transition-all">
+                    <a href="/tag/<?= rawurlencode($tagRaw) ?>/page/<?= (int)($currentPage + 1) ?>/" class="glass-card px-5 py-2.5 rounded-xl text-sm font-bold text-white hover:border-primary/50 transition-all">
                         Próxima &rarr;
                     </a>
                 <?php endif; ?>

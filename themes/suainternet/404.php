@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+$seoContext = $seoContext ?? ['type' => '404'];
 require __DIR__ . '/header.php';
 ?>
 

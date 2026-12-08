@@ -5,6 +5,7 @@ use LightPress\Core\BlockCompiler;
 use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 
 require __DIR__ . '/header.php';
 
@@ -48,7 +49,7 @@ $socials = [
             <div class="flex flex-col sm:flex-row items-start sm:items-center gap-space-md">
                 <div class="w-20 h-20 rounded-full overflow-hidden shrink-0 shadow-md bg-surface-container dark:bg-[#252b36] flex items-center justify-center font-bold text-carbon-black dark:text-pure-white text-2xl">
                     <?php if ($authorAvatar !== ''): ?>
-                        <?= ImageProcessor::renderPicture($authorAvatar, $authorName, ['class' => 'w-full h-full object-cover', 'picture_class' => 'w-full h-full block']) ?>
+                        <?= ImageProcessor::renderPicture($authorAvatar, $authorName, ['width' => 80, 'height' => 80, 'class' => 'w-full h-full object-cover', 'picture_class' => 'w-full h-full block']) ?>
                     <?php else: ?>
                         <span class="text-racing-red-text dark:text-racing-red-text-dark"><?= mb_strtoupper(mb_substr($authorName, 0, 1)) ?></span>
                     <?php endif; ?>
@@ -113,25 +114,31 @@ $socials = [
                 </div>
             <?php else: ?>
                 <div class="flex flex-col gap-space-md">
-                    <?php foreach ($posts as $item): ?>
+                    <?php foreach ($posts as $idx => $item):
+                        $itemPubTs = !empty($item['published_at']) ? (strtotime((string)$item['published_at']) ?: time()) : time();
+                        $itemCatSlug = trim((string)($item['category'] ?? 'geral'));
+                    ?>
                         <article class="group bg-pure-white dark:bg-carbon-surface p-space-md rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c] hover:shadow-md transition-all flex flex-col sm:flex-row gap-space-md items-start">
                             <a href="/<?= Security::e((string)$item['slug']) ?>/" class="w-full sm:w-48 h-32 rounded-lg overflow-hidden shrink-0 relative bg-surface-container dark:bg-[#151920] block">
                                 <?php if (!empty($item['featured_image'])):
-                                    $desc = ImageProcessor::getImageDescription((string)$item['featured_image'], null, $item['featured_media_id'] ?? null);
+                                    $cardImg = ImageProcessor::getResponsiveCardData((string)$item['featured_image'], (string)$item['title'], !empty($item['featured_media_id']) ? (string)$item['featured_media_id'] : null);
+                                    $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                                 ?>
                                     <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                         src="<?= Security::e(ImageProcessor::toThumbUrl((string)$item['featured_image'], 'avif')) ?>"
-                                         alt="<?= Security::e($desc) ?>"
-                                         loading="lazy">
+                                         src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?>
+                                         alt="<?= Security::e($cardImg['alt']) ?>"
+                                         title="<?= Security::e($cardImg['title']) ?>"
+                                         width="192" height="128"
+                                         <?= $loadingAttr ?>>
                                 <?php else: ?>
                                     <div class="w-full h-full flex items-center justify-center text-secondary text-xs">Sem foto</div>
                                 <?php endif; ?>
                             </a>
                             <div class="flex-1 flex flex-col gap-1.5">
                                 <div class="flex items-center gap-2 text-label-meta font-label-meta text-secondary dark:text-secondary-fixed-dim">
-                                    <span class="uppercase font-bold text-racing-red-text dark:text-racing-red-text-dark"><?= Security::e((string)($item['category'] ?? 'geral')) ?></span>
+                                    <span class="uppercase font-bold text-racing-red-text dark:text-racing-red-text-dark"><?= Security::e(Seo::resolveCategoryName($itemCatSlug)) ?></span>
                                     <span>•</span>
-                                    <time datetime="<?= Security::e((string)($item['published_at'] ?? '')) ?>"><?= date('d/m/Y', strtotime((string)($item['published_at'] ?? 'now')) ?: time()) ?></time>
+                                    <time datetime="<?= date('c', $itemPubTs) ?>"><?= date('d/m/Y', $itemPubTs) ?></time>
                                 </div>
                                 <h3 class="font-headline-md text-headline-sm text-carbon-black dark:text-pure-white group-hover:text-racing-red-text dark:group-hover:text-racing-red-text-dark transition-colors font-bold leading-snug">
                                     <a href="/<?= Security::e((string)$item['slug']) ?>/"><?= Security::e((string)$item['title']) ?></a>

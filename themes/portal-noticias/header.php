@@ -110,11 +110,6 @@ if (empty($trendingTags)) {
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title><?= Security::e($pageTitle ?? ($config['app']['name'] ?? 'SpeedRacing') . ' - Automobilismo e Velocidade') ?></title>
-    <?php if (empty($post)): ?>
-        <?php if (!empty($config['app']['description'])): ?>
-            <meta name="description" content="<?= Security::e($config['app']['description']) ?>">
-        <?php endif; ?>
-    <?php endif; ?>
     <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?>" href="/feed.xml">
     <?php if (!empty($category['slug'])): ?>
     <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($category['name']) ?> - <?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?>" href="/categoria/<?= Security::e($category['slug']) ?>/feed.xml">
@@ -175,6 +170,9 @@ if (empty($trendingTags)) {
 
     <!-- CSS do Portal: Estático Compilado para Máxima Performance (100/100 PageSpeed) com Fallback Seguro -->
     <link rel="stylesheet" href="<?= Security::e(ThemeManager::asset('css/style.css')) ?>">
+    <?php if (!empty($extraHeadHtml)): ?>
+        <?= $extraHeadHtml ?>
+    <?php endif; ?>
     <?php \LightPress\Core\Hook::doAction('frontend_head'); ?>
 </head>
 <body class="bg-surface dark:bg-carbon-black font-body-md text-on-surface dark:text-pure-white antialiased transition-colors duration-200">

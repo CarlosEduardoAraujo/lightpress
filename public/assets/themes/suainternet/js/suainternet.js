@@ -4,18 +4,34 @@
 (function () {
     'use strict';
 
+    // 0. Ativação não-bloqueante de folhas de estilo assíncronas (CSP estrita sem onload inline)
+    document.querySelectorAll('link[data-async-style][media="print"]').forEach(function (link) {
+        function activate() {
+            if (link.media !== 'all') {
+                link.media = 'all';
+            }
+        }
+        link.addEventListener('load', activate);
+        if (link.sheet) {
+            activate();
+        }
+    });
+
     // 1. Efeito de scroll no cabeçalho
     var header = document.getElementById('main-header');
+    function syncHeaderScrollState() {
+        if (!header) return;
+        if (window.scrollY > 20) {
+            header.classList.remove('bg-transparent', 'border-transparent', 'py-5');
+            header.classList.add('bg-background/80', 'backdrop-blur-md', 'border-white/5', 'py-3');
+        } else {
+            header.classList.add('bg-transparent', 'border-transparent', 'py-5');
+            header.classList.remove('bg-background/80', 'backdrop-blur-md', 'border-white/5', 'py-3');
+        }
+    }
     if (header) {
-        window.addEventListener('scroll', function () {
-            if (window.scrollY > 20) {
-                header.classList.remove('bg-transparent', 'border-transparent', 'py-5');
-                header.classList.add('bg-background/80', 'backdrop-blur-md', 'border-white/5', 'py-3');
-            } else {
-                header.classList.add('bg-transparent', 'border-transparent', 'py-5');
-                header.classList.remove('bg-background/80', 'backdrop-blur-md', 'border-white/5', 'py-3');
-            }
-        }, { passive: true });
+        syncHeaderScrollState();
+        window.addEventListener('scroll', syncHeaderScrollState, { passive: true });
     }
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -55,6 +71,7 @@
 
         // 3. Copiar Link de Compartilhamento (post.php)
         var copyButtons = document.querySelectorAll('.js-copy-share');
+        var CHECK_SVG_HTML = '<svg viewBox="0 0 24 24" fill="none" class="inline-block shrink-0 align-middle w-4 h-4" width="18" height="18" aria-hidden="true"><polyline points="20 6 9 17 4 12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         function copyTextFallback(text) {
             if (navigator.clipboard && window.isSecureContext) {
                 return navigator.clipboard.writeText(text);
@@ -81,9 +98,10 @@
 
         copyButtons.forEach(function (button) {
             var icon = button.querySelector('.material-symbols-outlined');
+            var originalHtml = button.innerHTML;
             button.addEventListener('click', function () {
                 var url = button.getAttribute('data-copy-url');
-                if (!url || !icon) return;
+                if (!url) return;
                 copyTextFallback(url).then(function () {
                     var successLabel = button.getAttribute('data-success-label') || 'Copiado';
                     var defaultLabel = button.getAttribute('data-default-label') || 'Copiar link';
@@ -93,13 +111,21 @@
                     button.setAttribute('aria-label', successLabel);
                     button.classList.remove('bg-white/10');
                     button.classList.add('bg-primary');
-                    icon.textContent = successIcon;
+                    if (icon) {
+                        icon.textContent = successIcon;
+                    } else {
+                        button.innerHTML = CHECK_SVG_HTML;
+                    }
 
                     window.setTimeout(function () {
                         button.setAttribute('aria-label', defaultLabel);
                         button.classList.remove('bg-primary');
                         button.classList.add('bg-white/10');
-                        icon.textContent = defaultIcon;
+                        if (icon) {
+                            icon.textContent = defaultIcon;
+                        } else {
+                            button.innerHTML = originalHtml;
+                        }
                     }, 2000);
                 }).catch(function () {});
             });

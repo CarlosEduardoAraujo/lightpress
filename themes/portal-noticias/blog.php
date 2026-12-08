@@ -4,6 +4,7 @@ declare(strict_types=1);
 use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 use LightPress\Core\ThemeManager;
 
 require __DIR__ . '/header.php';
@@ -53,7 +54,9 @@ $formatPtDate = function(?string $dateStr) use ($ptMonths, $config): string {
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">
             <?php 
             ImageProcessor::preloadDescriptions(array_filter(array_column($posts, 'featured_image')));
-            foreach ($posts as $idx => $p): 
+            foreach ($posts as $idx => $p):
+                $pPubTs = !empty($p['published_at']) ? (strtotime((string)$p['published_at']) ?: time()) : time();
+                $pCatSlug = trim((string)($p['category'] ?? 'geral'));
             ?>
                 <article class="flex flex-col bg-pure-white dark:bg-carbon-surface rounded-xl overflow-hidden shadow-xs border border-subtle-border dark:border-[#2a303c] hover:shadow-md transition-shadow group">
                     <a href="/<?= Security::e($p['slug']) ?>/" class="block overflow-hidden relative aspect-video bg-surface-container-high dark:bg-[#1a202c]">
@@ -61,7 +64,7 @@ $formatPtDate = function(?string $dateStr) use ($ptMonths, $config): string {
                             $cardImg = ImageProcessor::getResponsiveCardData($p['featured_image'], $p['title'], !empty($p['featured_media_id']) ? (string)$p['featured_media_id'] : null);
                             $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                         ?>
-                            <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" <?= $loadingAttr ?>>
+                            <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" width="640" height="360" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" <?= $loadingAttr ?>>
                         <?php else: ?>
                             <div class="w-full h-full flex items-center justify-center text-secondary dark:text-secondary-fixed-dim">
                                 <?= Icon::svg('article', 'w-10 h-10', 40) ?>
@@ -70,7 +73,7 @@ $formatPtDate = function(?string $dateStr) use ($ptMonths, $config): string {
                     </a>
                     <div class="p-space-md flex flex-col flex-grow">
                         <span class="font-label-category text-label-category uppercase tracking-wider text-racing-red-text dark:text-racing-red-text-dark font-bold mb-1">
-                            <?= Security::e($p['category']) ?>
+                            <?= Security::e(Seo::resolveCategoryName($pCatSlug)) ?>
                         </span>
                         <h2 class="font-headline-sm text-base md:text-lg font-bold text-carbon-black dark:text-pure-white line-clamp-2 group-hover:text-racing-red transition-colors mb-2">
                             <a href="/<?= Security::e($p['slug']) ?>/">
@@ -84,7 +87,7 @@ $formatPtDate = function(?string $dateStr) use ($ptMonths, $config): string {
                         <?php endif; ?>
                         <div class="pt-3 border-t border-subtle-border/60 dark:border-[#2a303c] text-label-meta font-label-meta text-secondary dark:text-secondary-fixed-dim flex items-center justify-between">
                             <span><?= Security::e($p['author_name'] ?? 'Redação') ?></span>
-                            <span><?= Security::e($formatPtDate($p['published_at'])) ?></span>
+                            <time datetime="<?= date('c', $pPubTs) ?>"><?= Security::e($formatPtDate($p['published_at'])) ?></time>
                         </div>
                     </div>
                 </article>

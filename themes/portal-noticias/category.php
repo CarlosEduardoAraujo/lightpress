@@ -3,6 +3,7 @@ declare(strict_types=1);
 use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 
 require __DIR__ . '/header.php';
 
@@ -45,7 +46,7 @@ $getSubtopic = function(?string $tagsStr, string $fallback = 'Velocidade Máxima
     return !empty($parts[0]) ? $parts[0] : $fallback;
 };
 
-$categorySlug = Security::e($category['slug'] ?? 'geral');
+$categorySlug = Security::e(rawurlencode((string)($category['slug'] ?? 'geral')));
 $categoryName = Security::e($category['name'] ?? 'Categoria');
 ?>
 
@@ -115,31 +116,35 @@ $categoryName = Security::e($category['name'] ?? 'Categoria');
             <?php else: ?>
                 <!-- Editorial Articles List -->
                 <div class="flex flex-col gap-space-md">
-                    <?php foreach ($posts as $item): ?>
+                    <?php foreach ($posts as $idx => $item):
+                        $itemPubTs = !empty($item['published_at']) ? (strtotime((string)$item['published_at']) ?: time()) : time();
+                    ?>
                         <article class="group bg-pure-white dark:bg-carbon-surface p-space-md rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c] hover:shadow-md dark:hover:border-racing-red/50 transition-all flex flex-col sm:flex-row gap-space-md items-start">
                             <a href="/<?= Security::e($item['slug']) ?>/" class="w-full sm:w-48 h-32 rounded-lg overflow-hidden shrink-0 relative bg-surface-container dark:bg-[#151920] block">
                                 <?php if (!empty($item['featured_image'])): 
-                                    $catImgDesc = ImageProcessor::getImageDescription($item['featured_image']);
+                                    $catCardImg = ImageProcessor::getResponsiveCardData((string)$item['featured_image'], (string)$item['title'], !empty($item['featured_media_id']) ? (string)$item['featured_media_id'] : null);
+                                    $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                                 ?>
                                     <figure class="w-full h-full m-0 p-0 overflow-hidden">
                                         <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                             src="<?= Security::e(ImageProcessor::toThumbUrl($item['featured_image'], 'avif')) ?>" 
-                                             alt="<?= Security::e($catImgDesc) ?>" 
-                                             title="<?= Security::e($catImgDesc) ?>" 
-                                             loading="lazy">
+                                             src="<?= Security::e($catCardImg['src']) ?>"<?= !empty($catCardImg['srcset']) ? ' srcset="' . Security::e($catCardImg['srcset']) . '" sizes="' . Security::e($catCardImg['sizes']) . '"' : '' ?>
+                                             alt="<?= Security::e($catCardImg['alt']) ?>" 
+                                             title="<?= Security::e($catCardImg['title']) ?>" 
+                                             width="192" height="128"
+                                             <?= $loadingAttr ?>>
                                     </figure>
                                 <?php else: ?>
                                     <div class="w-full h-full flex items-center justify-center text-secondary dark:text-secondary-fixed-dim text-xs">Sem foto</div>
                                 <?php endif; ?>
                                 <span class="absolute top-2 left-2 bg-carbon-black/85 backdrop-blur-sm text-pure-white font-label-category text-label-category px-1.5 py-0.5 rounded uppercase">
-                                    <?= Security::e($item['category']) ?>
+                                    <?= $categoryName ?>
                                 </span>
                             </a>
                             <div class="flex-1 flex flex-col justify-between h-full w-full">
                                 <div class="space-y-space-xs">
                                     <div class="flex items-center gap-space-xs text-secondary dark:text-secondary-fixed-dim font-label-meta text-label-meta">
                                         <?= Icon::svg('calendar_today', '', 14) ?>
-                                        <time datetime="<?= $item['published_at'] ?>"><?= $formatPtDate($item['published_at']) ?></time>
+                                        <time datetime="<?= date('c', $itemPubTs) ?>"><?= $formatPtDate($item['published_at']) ?></time>
                                         <span>•</span>
                                         <span class="capitalize"><?= Security::e($getSubtopic($item['tags'] ?? null, $item['category'])) ?></span>
                                     </div>

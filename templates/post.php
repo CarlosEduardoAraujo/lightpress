@@ -4,6 +4,7 @@ use LightPress\Core\ImageProcessor;
 use LightPress\Core\PostService;
 use LightPress\Core\Security;
 use LightPress\Core\Icon;
+use LightPress\Core\Seo;
 
 require __DIR__ . '/header.php';
 
@@ -43,13 +44,16 @@ $postUrlEncoded = rawurlencode($postUrl);
 
 // Tags
 $tagsList = !empty($post['tags']) ? array_filter(array_map('trim', explode(',', $post['tags']))) : [];
-$primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $post['category'];
+$postCategorySlug = trim((string)($post['category'] ?? 'geral'));
+$postCategoryLabel = Seo::resolveCategoryName($postCategorySlug);
+$primarySubtopic = !empty($tagsList[0]) ? $tagsList[0] : $postCategoryLabel;
 $authorUsername = trim((string)($post['author_username'] ?? ''));
 $authorUrl = $authorUsername !== '' ? '/autor/' . rawurlencode($authorUsername) . '/' : '';
 $pubTs = !empty($post['published_at']) ? strtotime((string)$post['published_at']) : false;
 $modTs = !empty($post['updated_at']) ? strtotime((string)$post['updated_at']) : false;
 $showUpdatedBadge = ($pubTs !== false && $modTs !== false && ($modTs - $pubTs) > 300);
 $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
+$authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
 ?>
 
 <div class="flex flex-col w-full">
@@ -61,12 +65,12 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
                 Home
             </a>
             <?= Icon::svg('chevron_right', 'text-secondary-fixed-dim', 13) ?>
-            <a class="hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors capitalize" href="/categoria/<?= Security::e($post['category']) ?>/">
-                <?= Security::e($post['category']) ?>
+            <a class="hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors" href="/categoria/<?= Security::e(rawurlencode($postCategorySlug)) ?>/">
+                <?= Security::e($postCategoryLabel) ?>
             </a>
             <?= Icon::svg('chevron_right', 'text-secondary-fixed-dim', 13) ?>
             <span class="text-carbon-black dark:text-pure-white font-semibold truncate max-w-[200px] sm:max-w-xs md:max-w-md">
-                <?= Security::e($primarySubtopic) ?>
+                <?= Security::e((string)($post['title'] ?? '')) ?>
             </span>
         </div>
         <div class="inline-flex items-center gap-2 px-space-sm py-1 bg-surface-container dark:bg-carbon-surface rounded-full text-label-category font-label-category text-carbon-black dark:text-pure-white uppercase border border-subtle-border dark:border-[#2a303c]">
@@ -84,8 +88,8 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
             <!-- 1. Header Section -->
             <header class="flex flex-col gap-space-sm">
                 <div class="flex items-center gap-space-xs flex-wrap">
-                    <a href="/categoria/<?= Security::e($post['category']) ?>/" class="bg-carbon-black text-pure-white text-label-category font-label-category px-space-sm py-1 uppercase rounded-sm hover:bg-racing-red transition-colors">
-                        <?= Security::e($post['category']) ?>
+                    <a href="/categoria/<?= Security::e(rawurlencode($postCategorySlug)) ?>/" class="bg-carbon-black text-pure-white text-label-category font-label-category px-space-sm py-1 uppercase rounded-sm hover:bg-racing-red transition-colors">
+                        <?= Security::e($postCategoryLabel) ?>
                     </a>
                     <span class="bg-surface-container dark:bg-carbon-surface text-racing-red-text dark:text-racing-red-text-dark text-label-category font-label-category px-space-sm py-1 uppercase rounded-sm font-bold border border-subtle-border dark:border-[#2a303c]">
                         <?= Security::e($primarySubtopic) ?>
@@ -113,7 +117,7 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
                     <div class="flex items-center gap-space-sm">
                         <div class="relative w-11 h-11 rounded-full overflow-hidden shrink-0 shadow-sm bg-surface-container dark:bg-[#252b36] flex items-center justify-center font-bold text-carbon-black dark:text-pure-white">
                             <?php if (!empty($post['author_avatar'])): ?>
-                                <?= ImageProcessor::renderPicture($post['author_avatar'], (string)($post['author_name'] ?? 'Autor'), ['class' => 'w-full h-full object-cover', 'picture_class' => 'w-full h-full block']) ?>
+                                <?= ImageProcessor::renderPicture($post['author_avatar'], (string)($post['author_name'] ?? 'Autor'), ['width' => 44, 'height' => 44, 'class' => 'w-full h-full object-cover', 'picture_class' => 'w-full h-full block']) ?>
                             <?php else: ?>
                                 <span class="text-racing-red-text dark:text-racing-red-text-dark font-headline-sm"><?= mb_strtoupper(mb_substr($post['author_name'] ?? 'S', 0, 1)) ?></span>
                             <?php endif; ?>
@@ -130,12 +134,15 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
                                     </span>
                                 <?php endif; ?>
                                 <span title="Jornalista Verificado SpeedRacing"><?= Icon::svg('verified', 'text-flag-green', 15) ?></span>
+                                <?php if (!empty($post['author_job_title'])): ?>
+                                    <span class="text-label-meta text-secondary dark:text-secondary-fixed-dim">• <?= Security::e((string)$post['author_job_title']) ?></span>
+                                <?php endif; ?>
                             </div>
                             <div class="flex flex-wrap items-center gap-2 text-label-meta font-label-meta text-secondary dark:text-secondary-fixed-dim">
-                                <time datetime="<?= Security::e((string)($post['published_at'] ?? '')) ?>">Publicado em <?= $formatPtFullDate($post['published_at'] ?? null) ?></time>
+                                <time datetime="<?= date('c', $pubTs ?: time()) ?>">Publicado em <?= $formatPtFullDate($post['published_at'] ?? null) ?></time>
                                 <?php if ($showUpdatedBadge): ?>
                                     <span>•</span>
-                                    <time datetime="<?= Security::e((string)($post['updated_at'] ?? '')) ?>" class="font-semibold text-carbon-black dark:text-pure-white">Atualizado em <?= $formatPtFullDate($post['updated_at'] ?? null) ?></time>
+                                    <time datetime="<?= date('c', $modTs ?: time()) ?>" class="font-semibold text-carbon-black dark:text-pure-white">Atualizado em <?= $formatPtFullDate($post['updated_at'] ?? null) ?></time>
                                 <?php endif; ?>
                                 <span>•</span>
                                 <span class="flex items-center gap-1 text-carbon-black dark:text-pure-white">
@@ -178,6 +185,8 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
                             [
                                 'class' => 'w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.01]',
                                 'title' => !empty($heroImageDesc) ? $heroImageDesc : null,
+                                'width' => 1280,
+                                'height' => 720,
                                 'loading' => 'eager',
                                 'fetchpriority' => 'high',
                                 'decoding' => 'async',
@@ -226,23 +235,43 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
                 <div class="flex items-center gap-space-md">
                     <div class="w-16 h-16 rounded-full overflow-hidden shrink-0 shadow-md bg-surface-container dark:bg-[#252b36] flex items-center justify-center font-bold text-carbon-black dark:text-pure-white text-xl">
                         <?php if (!empty($post['author_avatar'])): ?>
-                            <?= ImageProcessor::renderPicture($post['author_avatar'], (string)($post['author_name'] ?? 'Autor'), ['class' => 'w-full h-full object-cover', 'picture_class' => 'w-full h-full block']) ?>
+                            <?= ImageProcessor::renderPicture($post['author_avatar'], (string)($post['author_name'] ?? 'Autor'), ['width' => 64, 'height' => 64, 'class' => 'w-full h-full object-cover', 'picture_class' => 'w-full h-full block']) ?>
                         <?php else: ?>
                             <span class="text-racing-red-text dark:text-racing-red-text-dark"><?= mb_strtoupper(mb_substr($post['author_name'] ?? 'S', 0, 1)) ?></span>
                         <?php endif; ?>
                     </div>
                     <div class="flex flex-col">
-                        <div class="flex items-center gap-2">
-                            <h4 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">
-                                <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
-                            </h4>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <?php if ($authorUrl !== ''): ?>
+                                <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">
+                                    <a href="<?= Security::e($authorUrl) ?>" class="hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors">
+                                        <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
+                                    </a>
+                                </h2>
+                            <?php else: ?>
+                                <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">
+                                    <?= Security::e($post['author_name'] ?? 'Redação SpeedRacing') ?>
+                                </h2>
+                            <?php endif; ?>
                             <span class="px-1.5 py-0.5 bg-carbon-black dark:bg-[#252b36] text-pure-white text-[10px] font-label-category rounded uppercase">
-                                Redação Oficial
+                                <?= !empty($post['author_job_title']) ? Security::e((string)$post['author_job_title']) : 'Redação Oficial' ?>
                             </span>
                         </div>
                         <p class="font-body-sm text-body-sm text-secondary dark:text-secondary-fixed-dim mt-1 max-w-xl">
                             <?= Security::e($post['author_bio'] ?? 'Cobertura técnica in loco, telemetria de precisão e bastidores do automobilismo mundial pelo SpeedRacing desde 2002.') ?>
                         </p>
+                        <?php if ($authorUrl !== '' || !empty($authorSocialUrls)): ?>
+                            <div class="flex flex-wrap items-center gap-3 mt-2 text-label-meta font-label-meta">
+                                <?php if ($authorUrl !== ''): ?>
+                                    <a href="<?= Security::e($authorUrl) ?>" class="text-racing-red-text dark:text-racing-red-text-dark font-semibold hover:underline">Ver todos os artigos &rarr;</a>
+                                <?php endif; ?>
+                                <?php foreach ($authorSocialUrls as $sUrl):
+                                    $label = str_contains($sUrl, 'linkedin.com') ? 'LinkedIn' : (str_contains($sUrl, 'instagram.com') ? 'Instagram' : 'X');
+                                ?>
+                                    <a href="<?= Security::e($sUrl) ?>" target="_blank" rel="noopener noreferrer me" class="text-secondary dark:text-secondary-fixed-dim hover:text-racing-red-text dark:hover:text-racing-red-text-dark underline"><?= Security::e($label) ?></a>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </aside>
@@ -276,22 +305,21 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <?= Icon::svg('recommend', 'text-racing-red-text dark:text-racing-red-text-dark', 20) ?>
-                            <h4 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">Notícias Relacionadas</h4>
+                            <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">Notícias Relacionadas</h2>
                         </div>
                         <?= Icon::svg('trending_up', 'text-secondary dark:text-secondary-fixed-dim', 18) ?>
                     </div>
                     <div class="flex flex-col gap-space-sm mt-1">
-                        <?php foreach ($relatedPosts as $rel): ?>
+                        <?php foreach ($relatedPosts as $rel):
+                            $relPubTs = !empty($rel['published_at']) ? (strtotime((string)$rel['published_at']) ?: time()) : time();
+                        ?>
                             <a class="group flex gap-space-sm items-start p-space-xs rounded-lg hover:bg-canvas-cream dark:hover:bg-[#252b36] transition-colors border border-transparent hover:border-subtle-border dark:hover:border-[#2a303c]" href="/<?= Security::e($rel['slug']) ?>/">
                                 <div class="w-20 h-20 rounded-md overflow-hidden shrink-0 shadow-xs relative bg-surface-container dark:bg-[#151920]">
-                                    <?php if (!empty($rel['featured_image'])): ?>
-                                        <?php 
-                                            $relDesc = ImageProcessor::getImageDescription($rel['featured_image']);
-                                            $relAltAttr = !empty($relDesc) ? Security::e($relDesc) : '';
-                                            $relTitleAttr = !empty($relDesc) ? ' title="' . Security::e($relDesc) . '"' : '';
-                                        ?>
+                                    <?php if (!empty($rel['featured_image'])):
+                                        $relCardImg = ImageProcessor::getResponsiveCardData((string)$rel['featured_image'], (string)$rel['title'], !empty($rel['featured_media_id']) ? (string)$rel['featured_media_id'] : null);
+                                    ?>
                                         <figure class="w-full h-full m-0 p-0 overflow-hidden">
-                                            <img alt="<?= $relAltAttr ?>"<?= $relTitleAttr ?> class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="<?= Security::e(ImageProcessor::toThumbUrl($rel['featured_image'], 'avif')) ?>" loading="lazy">
+                                            <img alt="<?= Security::e($relCardImg['alt']) ?>" title="<?= Security::e($relCardImg['title']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="<?= Security::e($relCardImg['src']) ?>"<?= !empty($relCardImg['srcset']) ? ' srcset="' . Security::e($relCardImg['srcset']) . '" sizes="' . Security::e($relCardImg['sizes']) . '"' : '' ?> width="80" height="80" loading="lazy">
                                         </figure>
                                     <?php else: ?>
                                         <div class="w-full h-full flex items-center justify-center text-[10px] text-secondary">Sem foto</div>
@@ -299,13 +327,13 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
                                 </div>
                                 <div class="flex flex-col gap-1 min-w-0 flex-1">
                                     <span class="text-[10px] font-label-category uppercase text-racing-red-text dark:text-racing-red-text-dark font-bold">
-                                        <?= Security::e($rel['category']) ?>
+                                        <?= Security::e(Seo::resolveCategoryName((string)($rel['category'] ?? 'geral'))) ?>
                                     </span>
-                                    <h5 class="font-headline-sm text-body-sm font-semibold text-carbon-black dark:text-pure-white group-hover:text-racing-red-text dark:group-hover:text-racing-red-text-dark line-clamp-2 transition-colors leading-snug">
+                                    <h3 class="font-headline-sm text-body-sm font-semibold text-carbon-black dark:text-pure-white group-hover:text-racing-red-text dark:group-hover:text-racing-red-text-dark line-clamp-2 transition-colors leading-snug">
                                         <?= Security::e($rel['title']) ?>
-                                    </h5>
+                                    </h3>
                                     <span class="text-[11px] font-label-meta text-secondary dark:text-secondary-fixed-dim">
-                                        <?= date('d/m/Y', strtotime((string)($rel['published_at'] ?? '')) ?: time()) ?>
+                                        <time datetime="<?= date('c', $relPubTs) ?>"><?= date('d/m/Y', $relPubTs) ?></time>
                                     </span>
                                 </div>
                             </a>
@@ -321,9 +349,9 @@ $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
                     <?= Icon::svg('chat', 'text-flag-green', 24) ?>
                     <span class="font-label-category text-label-category uppercase tracking-wider text-pure-white font-bold">Canal Oficial</span>
                 </div>
-                <h4 class="font-headline-sm text-headline-sm text-pure-white leading-tight font-bold">
+                <h2 class="font-headline-sm text-headline-sm text-pure-white leading-tight font-bold">
                     Receba notícias e resultados direto no WhatsApp
-                </h4>
+                </h2>
                 <p class="font-body-sm text-body-sm text-surface-container">
                     Siga o canal oficial do SpeedRacing para acompanhar bastidores, classificações e matérias em tempo real.
                 </p>

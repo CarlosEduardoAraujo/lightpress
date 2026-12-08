@@ -4,58 +4,73 @@ declare(strict_types=1);
 use LightPress\Core\Security;
 use LightPress\Core\ThemeManager;
 
+$canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+$cwvPageUrl = $canonicalOrigin . '/otimizacao-core-web-vitals/';
+$cwvSchema = [
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'Service',
+            '@id' => $cwvPageUrl . '#service',
+            'name' => 'Otimização Core Web Vitals',
+            'serviceType' => 'Otimização de Performance Web e Core Web Vitals',
+            'url' => $cwvPageUrl,
+            'provider' => ['@id' => $canonicalOrigin . '/#organization'],
+            'areaServed' => 'BR',
+            'description' => 'Auditoria técnica e otimização de LCP, INP e CLS para aprovação nos Core Web Vitals do Google sem alterar o design.',
+        ],
+        [
+            '@type' => 'BreadcrumbList',
+            '@id' => $cwvPageUrl . '#breadcrumb',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Serviços', 'item' => $canonicalOrigin . '/servicos/'],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Otimização Core Web Vitals', 'item' => $cwvPageUrl],
+            ],
+        ],
+        [
+            '@type' => 'FAQPage',
+            '@id' => $cwvPageUrl . '#faq',
+            'mainEntity' => [
+                [
+                    '@type' => 'Question',
+                    'name' => 'Quanto tempo leva para otimizar um site?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'O processo de auditoria, intervenção técnica e validação dos Core Web Vitals geralmente leva entre 3 a 7 dias úteis, dependendo do porte da aplicação e da complexidade da infraestrutura.'],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Quais plataformas vocês atendem?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Atendemos WordPress, WooCommerce, plataformas headless, landing pages estáticas em HTML/CSS/JS, Shopify, Laravel e aplicações customizadas em PHP ou Node.js.'],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'A pontuação de velocidade pode cair depois de algum tempo?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'O código e a arquitetura de cache entregues são definitivos. No entanto, se novas imagens muito pesadas forem inseridas sem tratamento ou se novos scripts não otimizados forem instalados, a nota pode oscilar. Por isso, entregamos um guia de boas práticas e oferecemos acompanhamento contínuo.'],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Vocês garantem nota 100 no Google PageSpeed Insights?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => "Trabalhamos com transparência e foco comercial real: nossa meta é a aprovação integral nas métricas de campo do Core Web Vitals (LCP, INP e CLS) e notas verdes 90+ em Mobile. Não buscamos 'truques de vaidade' que apenas enganam ferramentas sintéticas sem gerar velocidade perceptível para o usuário final."],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Minhas tags do Google Tag Manager, Pixel do Meta ou TikTok serão afetadas?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Absolutamente não. Reorganizamos a fila de prioridades de execução (Tag Sequencing) para que os scripts disparem com precisão sem travar a thread principal de renderização. Suas conversões continuam 100% monitoradas.'],
+                ],
+            ],
+        ],
+    ],
+];
+$cwvJson = json_encode($cwvSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+if ($cwvJson !== false) {
+    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $cwvJson . "\n</script>";
+}
+if (isset($seoContext) && is_array($seoContext)) {
+    $seoContext['custom_breadcrumb'] = true;
+}
+
 require dirname(__DIR__) . '/header.php';
 ?>
-
-<!-- Schema.org FAQPage JSON-LD para SEO -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Quanto tempo leva para otimizar um site?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "O processo de auditoria, intervenção técnica e validação dos Core Web Vitals geralmente leva entre 3 a 7 dias úteis, dependendo do porte da aplicação e da complexidade da infraestrutura."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Quais plataformas vocês atendem?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Atendemos WordPress, WooCommerce, plataformas headless, landing pages estáticas em HTML/CSS/JS, Shopify, Laravel e aplicações customizadas em PHP ou Node.js."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "A pontuação de velocidade pode cair depois de algum tempo?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "O código e a arquitetura de cache entregues são definitivos. No entanto, se novas imagens muito pesadas forem inseridas sem tratamento ou se novos scripts não otimizados forem instalados, a nota pode oscilar. Por isso, entregamos um guia de boas práticas e oferecemos acompanhamento contínuo."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Vocês garantem nota 100 no Google PageSpeed Insights?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Trabalhamos com transparência e foco comercial real: nossa meta é a aprovação integral nas métricas de campo do Core Web Vitals (LCP, INP e CLS) e notas verdes 90+ em Mobile. Não buscamos 'truques de vaidade' que apenas enganam ferramentas sintéticas sem gerar velocidade perceptível para o usuário final."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Minhas tags do Google Tag Manager, Pixel do Meta ou TikTok serão afetadas?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Absolutamente não. Reorganizamos a fila de prioridades de execução (Tag Sequencing) para que os scripts disparem com precisão sem travar a thread principal de renderização. Suas conversões continuam 100% monitoradas."
-      }
-    }
-  ]
-}
-</script>
 
 <div class="relative min-h-screen overflow-hidden text-white">
     <!-- Ambient Background Gradients -->

@@ -8,6 +8,61 @@ if (!headers_sent()) {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; connect-src 'self' blob: data: https://cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; frame-ancestors 'self';");
 }
 
+$canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+$convPageUrl = $canonicalOrigin . '/conversor-jpg-webp/';
+$convSchema = [
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'WebApplication',
+            '@id' => $convPageUrl . '#app',
+            'name' => 'Conversor de Imagens WebP, AVIF, JPG e PNG - SuaInternet.COM',
+            'url' => $convPageUrl,
+            'applicationCategory' => 'MultimediaApplication',
+            'operatingSystem' => 'All',
+            'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'],
+            'description' => 'Conversor e otimizador gratuito de imagens JPG, PNG, WebP e AVIF com processamento 100% local via navegador, redimensionamento em lote e download em ZIP.',
+        ],
+        [
+            '@type' => 'BreadcrumbList',
+            '@id' => $convPageUrl . '#breadcrumb',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Ferramentas', 'item' => $canonicalOrigin . '/ferramentas/'],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Conversor JPG para WebP', 'item' => $convPageUrl],
+            ],
+        ],
+        [
+            '@type' => 'FAQPage',
+            '@id' => $convPageUrl . '#faq',
+            'mainEntity' => [
+                [
+                    '@type' => 'Question',
+                    'name' => 'O que acontece se eu converter uma imagem com fundo transparente (PNG/WebP) para JPG?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Como o formato JPG não possui suporte técnico a canal de transparência (Alpha), nossa ferramenta aplica automaticamente um fundo branco puro (#FFFFFF) nas áreas transparentes antes de gerar o JPG, evitando que logotipos ou fotos de produtos fiquem com fundo preto.'],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Posso converter arquivos para formatos diferentes na mesma fila?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Sim! Cada imagem enviada respeita o formato de saída (WebP, AVIF, JPG ou PNG), o nível de compressão e o redimensionamento que estavam selecionados no momento do envio, permitindo baixar tudo junto em um único arquivo .ZIP.'],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Qual a diferença entre converter para WebP e AVIF?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Ambos são formatos Next-Gen recomendados pelo Google. O WebP oferece excelente equilíbrio entre compressão e compatibilidade universal (97%+), enquanto o AVIF alcança taxas de compressão ainda maiores para máxima pontuação no Core Web Vitals.'],
+                ],
+            ],
+        ],
+    ],
+];
+$convJson = json_encode($convSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+if ($convJson !== false) {
+    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $convJson . "\n</script>";
+}
+if (isset($seoContext) && is_array($seoContext)) {
+    $seoContext['custom_breadcrumb'] = true;
+}
+
 require dirname(__DIR__) . '/header.php';
 ?>
 
@@ -682,56 +737,6 @@ require dirname(__DIR__) . '/header.php';
 
     </div>
 </div>
-
-<!-- Dados Estruturados JSON-LD (SEO Rich Snippets: WebApplication + FAQPage) -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebApplication",
-      "name": "Conversor de Imagens WebP, AVIF, JPG e PNG - SuaInternet.COM",
-      "applicationCategory": "MultimediaApplication",
-      "operatingSystem": "All",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "BRL"
-      },
-      "description": "Conversor e otimizador gratuito de imagens JPG, PNG, WebP e AVIF com processamento 100% local via navegador, redimensionamento em lote e download em ZIP."
-    },
-    {
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "O que acontece se eu converter uma imagem com fundo transparente (PNG/WebP) para JPG?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Como o formato JPG não possui suporte técnico a canal de transparência (Alpha), nossa ferramenta aplica automaticamente um fundo branco puro (#FFFFFF) nas áreas transparentes antes de gerar o JPG, evitando que logotipos ou fotos de produtos fiquem com fundo preto."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Posso converter arquivos para formatos diferentes na mesma fila?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Sim! Cada imagem enviada respeita o formato de saída (WebP, AVIF, JPG ou PNG), o nível de compressão e o redimensionamento que estavam selecionados no momento do envio, permitindo baixar tudo junto em um único arquivo .ZIP."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Qual a diferença entre converter para WebP e AVIF?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Ambos são formatos Next-Gen recomendados pelo Google. O WebP oferece excelente equilíbrio entre compressão e compatibilidade universal (97%+), enquanto o AVIF alcança taxas de compressão ainda maiores para máxima pontuação no Core Web Vitals."
-          }
-        }
-      ]
-    }
-  ]
-}
-</script>
 
 <div id="conversor-config" class="hidden"
      data-assets-uri="<?= Security::e('/assets/themes/' . ThemeManager::getActiveTheme()) ?>"

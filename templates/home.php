@@ -3,6 +3,7 @@ declare(strict_types=1);
 use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 
 require __DIR__ . '/header.php';
 
@@ -100,7 +101,7 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
         <div class="relative z-10 p-space-md md:p-space-xl flex flex-col gap-space-sm text-pure-white pointer-events-none">
             <div class="flex flex-wrap items-center gap-space-xs">
                 <span class="px-space-sm py-1 bg-racing-red text-pure-white font-label-category text-label-category uppercase tracking-wider rounded">
-                    <?= Security::e($mainLead['category']) ?>
+                    <?= Security::e(Seo::resolveCategoryName((string)($mainLead['category'] ?? 'geral'))) ?>
                 </span>
                 <span class="px-space-sm py-1 bg-carbon-surface/80 backdrop-blur-md text-surface-container font-data-telemetry text-data-telemetry rounded flex items-center gap-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-flag-green"></span>
@@ -123,7 +124,8 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
                     Por <?= Security::e($mainLead['author_name'] ?? 'Redação SpeedRacing') ?>
                 </span>
                 <span>•</span>
-                <time datetime="<?= $mainLead['published_at'] ?>"><?= $formatPtDate($mainLead['published_at']) ?></time>
+                <?php $mainLeadPubTs = !empty($mainLead['published_at']) ? (strtotime((string)$mainLead['published_at']) ?: time()) : time(); ?>
+                <time datetime="<?= date('c', $mainLeadPubTs) ?>"><?= $formatPtDate($mainLead['published_at']) ?></time>
             </div>
         </div>
     </article>
@@ -137,7 +139,7 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-space-xs">
                             <span class="px-2 py-0.5 bg-surface-container dark:bg-[#252b36] font-label-category text-label-category text-carbon-black dark:text-pure-white uppercase rounded">
-                                <?= Security::e($sec['category']) ?>
+                                <?= Security::e(Seo::resolveCategoryName((string)($sec['category'] ?? 'geral'))) ?>
                             </span>
                             <span class="font-label-meta text-label-meta text-secondary dark:text-secondary-fixed-dim">
                                 <?= $formatTime($sec['published_at']) ?>
@@ -160,13 +162,14 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
                 <!-- Thumbnail Compacta à Direita -->
                 <a href="/<?= Security::e($sec['slug']) ?>/" class="w-24 h-24 sm:w-28 sm:h-24 shrink-0 rounded-lg overflow-hidden relative bg-surface-container dark:bg-[#151920] block group-hover:opacity-95 transition-opacity" title="<?= Security::e($sec['title']) ?>">
                     <?php if (!empty($sec['featured_image'])): 
-                        $secImgDesc = ImageProcessor::getImageDescription($sec['featured_image']);
+                        $secCardImg = ImageProcessor::getResponsiveCardData((string)$sec['featured_image'], (string)$sec['title'], !empty($sec['featured_media_id']) ? (string)$sec['featured_media_id'] : null);
                     ?>
                         <figure class="w-full h-full m-0 p-0 overflow-hidden">
                             <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                 src="<?= Security::e(ImageProcessor::toThumbUrl($sec['featured_image'], 'avif')) ?>" 
-                                 alt="<?= Security::e($secImgDesc) ?>" 
-                                 title="<?= Security::e($secImgDesc) ?>" 
+                                 src="<?= Security::e($secCardImg['src']) ?>"<?= !empty($secCardImg['srcset']) ? ' srcset="' . Security::e($secCardImg['srcset']) . '" sizes="' . Security::e($secCardImg['sizes']) . '"' : '' ?>
+                                 alt="<?= Security::e($secCardImg['alt']) ?>" 
+                                 title="<?= Security::e($secCardImg['title']) ?>" 
+                                 width="112" height="96"
                                  loading="lazy">
                         </figure>
                     <?php else: ?>
@@ -199,27 +202,29 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
                 <article class="group bg-pure-white dark:bg-carbon-surface p-space-md rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c] hover:shadow-md dark:hover:border-racing-red/50 transition-all flex flex-col sm:flex-row gap-space-md items-start">
                     <a href="/<?= Security::e($item['slug']) ?>/" class="w-full sm:w-48 h-32 rounded-lg overflow-hidden shrink-0 relative bg-surface-container dark:bg-[#151920] block">
                         <?php if (!empty($item['featured_image'])): 
-                            $feedImgDesc = ImageProcessor::getImageDescription($item['featured_image']);
+                            $feedCardImg = ImageProcessor::getResponsiveCardData((string)$item['featured_image'], (string)$item['title'], !empty($item['featured_media_id']) ? (string)$item['featured_media_id'] : null);
                         ?>
                             <figure class="w-full h-full m-0 p-0 overflow-hidden">
                                 <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                     src="<?= Security::e(ImageProcessor::toThumbUrl($item['featured_image'], 'avif')) ?>" 
-                                     alt="<?= Security::e($feedImgDesc) ?>" 
-                                     title="<?= Security::e($feedImgDesc) ?>" 
+                                     src="<?= Security::e($feedCardImg['src']) ?>"<?= !empty($feedCardImg['srcset']) ? ' srcset="' . Security::e($feedCardImg['srcset']) . '" sizes="' . Security::e($feedCardImg['sizes']) . '"' : '' ?>
+                                     alt="<?= Security::e($feedCardImg['alt']) ?>" 
+                                     title="<?= Security::e($feedCardImg['title']) ?>" 
+                                     width="192" height="128"
                                      loading="lazy">
                             </figure>
                         <?php else: ?>
                             <div class="w-full h-full flex items-center justify-center text-secondary dark:text-secondary-fixed-dim text-xs">Sem foto</div>
                         <?php endif; ?>
                         <span class="absolute top-2 left-2 bg-carbon-black/85 backdrop-blur-sm text-pure-white font-label-category text-label-category px-1.5 py-0.5 rounded uppercase">
-                            <?= Security::e($item['category']) ?>
+                            <?= Security::e(Seo::resolveCategoryName((string)($item['category'] ?? 'geral'))) ?>
                         </span>
                     </a>
                     <div class="flex-1 flex flex-col justify-between h-full w-full">
                         <div class="space-y-space-xs">
                             <div class="flex items-center gap-space-xs text-secondary dark:text-secondary-fixed-dim font-label-meta text-label-meta">
                                 <?= Icon::svg('calendar_today', '', 14) ?>
-                                <time datetime="<?= $item['published_at'] ?>"><?= $formatPtDate($item['published_at']) ?></time>
+                                <?php $itemPubTs = !empty($item['published_at']) ? (strtotime((string)$item['published_at']) ?: time()) : time(); ?>
+                                <time datetime="<?= date('c', $itemPubTs) ?>"><?= $formatPtDate($item['published_at']) ?></time>
                                 <span>•</span>
                                 <span class="capitalize"><?= Security::e($getSubtopic($item['tags'] ?? null, $item['category'])) ?></span>
                             </div>

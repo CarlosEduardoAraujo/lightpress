@@ -5,6 +5,7 @@ use LightPress\Core\Database;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\ObjectCache;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 use LightPress\Core\ThemeManager;
 
 require __DIR__ . '/header.php';
@@ -41,10 +42,20 @@ if (!empty($posts)) {
             <?php if ($featuredPost !== null): ?>
                 <a href="/<?= Security::e((string)$featuredPost['slug']) ?>/" class="group cursor-pointer block">
                     <div class="relative overflow-hidden rounded-2xl aspect-[21/9] mb-8 shadow-2xl bg-surface">
-                        <?php if (!empty($featuredPost['featured_image'])):
-                            $featImg = ImageProcessor::getResponsiveCardData((string)$featuredPost['featured_image'], (string)$featuredPost['title'], !empty($featuredPost['featured_media_id']) ? (string)$featuredPost['featured_media_id'] : null);
-                        ?>
-                            <img src="<?= Security::e($featImg['src']) ?>"<?= !empty($featImg['srcset']) ? ' srcset="' . Security::e($featImg['srcset']) . '" sizes="' . Security::e($featImg['sizes']) . '"' : '' ?> class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" alt="<?= Security::e($featImg['alt']) ?>" title="<?= Security::e($featImg['title']) ?>" loading="eager" fetchpriority="high">
+                        <?php if (!empty($featuredPost['featured_image'])): ?>
+                            <?= ImageProcessor::renderPicture(
+                                (string)$featuredPost['featured_image'],
+                                (string)$featuredPost['title'],
+                                [
+                                    'class' => 'absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105',
+                                    'width' => 1200,
+                                    'height' => 514,
+                                    'loading' => 'eager',
+                                    'fetchpriority' => 'high',
+                                    'picture_class' => 'absolute inset-0 w-full h-full block',
+                                ],
+                                !empty($featuredPost['featured_media_id']) ? (string)$featuredPost['featured_media_id'] : null
+                            ) ?>
                         <?php else: ?>
                             <div class="absolute inset-0 bg-gradient-to-br from-primary/20 to-black flex items-center justify-center">
                                 <span class="material-symbols-outlined text-6xl text-primary/40">article</span>
@@ -68,14 +79,17 @@ if (!empty($posts)) {
                 <p class="text-muted">Nenhum post encontrado.</p>
             <?php else: ?>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
-                    <?php foreach ($gridPosts as $idx => $p): ?>
+                    <?php foreach ($gridPosts as $idx => $p):
+                        $pPubTs = !empty($p['published_at']) ? (strtotime((string)$p['published_at']) ?: time()) : time();
+                        $pCatSlug = trim((string)($p['category'] ?? ''));
+                    ?>
                         <article class="group flex flex-col gap-5">
-                            <a href="/<?= Security::e((string)$p['slug']) ?>/" class="h-56 w-full rounded-2xl overflow-hidden shadow-lg bg-surface block">
+                            <a href="/<?= Security::e((string)$p['slug']) ?>/" class="aspect-video w-full rounded-2xl overflow-hidden shadow-lg bg-surface block">
                                 <?php if (!empty($p['featured_image'])):
                                     $cardImg = ImageProcessor::getResponsiveCardData((string)$p['featured_image'], (string)$p['title'], !empty($p['featured_media_id']) ? (string)$p['featured_media_id'] : null);
                                     $loadingAttr = (!$isFirstPage && $idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                                 ?>
-                                    <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
+                                    <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> width="640" height="360" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
                                 <?php else: ?>
                                     <div class="w-full h-full bg-gradient-to-br from-primary/15 to-black flex items-center justify-center">
                                         <span class="material-symbols-outlined text-5xl text-primary/40">article</span>
@@ -83,8 +97,8 @@ if (!empty($posts)) {
                                 <?php endif; ?>
                             </a>
                             <div class="space-y-3">
-                                <?php if (!empty($p['category'])): ?>
-                                    <a href="/categoria/<?= Security::e((string)$p['category']) ?>/" class="text-primary text-[10px] font-bold uppercase tracking-widest inline-block"><?= Security::e((string)$p['category']) ?></a>
+                                <?php if ($pCatSlug !== ''): ?>
+                                    <a href="/categoria/<?= Security::e(rawurlencode($pCatSlug)) ?>/" class="text-primary text-[10px] font-bold uppercase tracking-widest inline-block"><?= Security::e(Seo::resolveCategoryName($pCatSlug)) ?></a>
                                 <?php endif; ?>
                                 <h3 class="text-2xl font-bold leading-tight group-hover:text-primary transition-colors">
                                     <a href="/<?= Security::e((string)$p['slug']) ?>/"><?= Security::e((string)$p['title']) ?></a>
@@ -93,7 +107,7 @@ if (!empty($posts)) {
                                     <?= Security::e(mb_strimwidth((string)($p['summary'] ?? ''), 0, 150, '...')) ?>
                                 </div>
                                 <div class="text-xs text-white/50">
-                                    Por <?= Security::e((string)($p['author_name'] ?? 'Equipe')) ?> &bull; <?= date('d/m/Y', strtotime((string)($p['published_at'] ?? 'now')) ?: time()) ?>
+                                    Por <?= Security::e((string)($p['author_name'] ?? 'Equipe')) ?> &bull; <time datetime="<?= date('c', $pPubTs) ?>"><?= date('d/m/Y', $pPubTs) ?></time>
                                 </div>
                                 <a href="/<?= Security::e((string)$p['slug']) ?>/" class="text-white font-bold text-sm flex items-center gap-2 group-hover:text-primary transition-all">
                                     Ler Mais <span class="material-symbols-outlined text-sm">arrow_forward</span>
@@ -129,7 +143,7 @@ if (!empty($posts)) {
                 </h2>
                 <div class="flex flex-wrap gap-2">
                     <?php foreach ($activeCategories as $cat): ?>
-                        <a href="/categoria/<?= Security::e((string)$cat['slug']) ?>/" class="bg-white/5 hover:bg-primary transition-colors cursor-pointer px-4 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white">
+                        <a href="/categoria/<?= Security::e(rawurlencode((string)$cat['slug'])) ?>/" class="bg-white/5 hover:bg-primary transition-colors cursor-pointer px-4 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white">
                             <?= Security::e((string)$cat['name']) ?>
                         </a>
                     <?php endforeach; ?>

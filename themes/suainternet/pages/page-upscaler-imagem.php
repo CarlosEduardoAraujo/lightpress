@@ -8,6 +8,56 @@ if (!headers_sent()) {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; connect-src 'self' blob: data: https://cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; frame-ancestors 'self';");
 }
 
+$canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+$upscalerPageUrl = $canonicalOrigin . '/upscaler-imagem/';
+$upscalerSchema = [
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'WebApplication',
+            '@id' => $upscalerPageUrl . '#app',
+            'name' => 'Upscaler de Imagens com IA 2x e 4x - SuaInternet.COM',
+            'url' => $upscalerPageUrl,
+            'applicationCategory' => 'MultimediaApplication',
+            'operatingSystem' => 'All',
+            'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'],
+            'description' => 'Amplie e restaure imagens em 2x ou 4x com IA (Real-ESRGAN) diretamente no navegador via WebGPU, sem enviar arquivos para servidores e com download em ZIP.',
+        ],
+        [
+            '@type' => 'BreadcrumbList',
+            '@id' => $upscalerPageUrl . '#breadcrumb',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Ferramentas', 'item' => $canonicalOrigin . '/ferramentas/'],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Upscaler de Imagens IA', 'item' => $upscalerPageUrl],
+            ],
+        ],
+        [
+            '@type' => 'FAQPage',
+            '@id' => $upscalerPageUrl . '#faq',
+            'mainEntity' => [
+                [
+                    '@type' => 'Question',
+                    'name' => 'Minhas imagens são enviadas para algum servidor?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Não. Todo o processamento é executado localmente no seu dispositivo usando WebGPU ou WebAssembly (WASM). Nenhuma imagem sai da sua máquina.'],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Funciona com imagens PNG com fundo transparente?',
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Sim! Ao exportar para PNG ou WebP, o canal de transparência (Alpha) é preservado e ampliado proporcionalmente. No formato JPG, aplicamos fundo branco puro (#FFFFFF) automaticamente.'],
+                ],
+            ],
+        ],
+    ],
+];
+$upscalerJson = json_encode($upscalerSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+if ($upscalerJson !== false) {
+    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $upscalerJson . "\n</script>";
+}
+if (isset($seoContext) && is_array($seoContext)) {
+    $seoContext['custom_breadcrumb'] = true;
+}
+
 require dirname(__DIR__) . '/header.php';
 ?>
 
@@ -520,48 +570,6 @@ require dirname(__DIR__) . '/header.php';
         </div>
     </div>
 </div>
-
-<!-- Dados Estruturados JSON-LD -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebApplication",
-      "name": "Upscaler de Imagens com IA 2x e 4x - SuaInternet.COM",
-      "applicationCategory": "MultimediaApplication",
-      "operatingSystem": "All",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "BRL"
-      },
-      "description": "Amplie e restaure imagens em 2x ou 4x com IA (Real-ESRGAN) diretamente no navegador via WebGPU, sem enviar arquivos para servidores e com download em ZIP."
-    },
-    {
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Minhas imagens são enviadas para algum servidor?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Não. Todo o processamento é executado localmente no seu dispositivo usando WebGPU ou WebAssembly (WASM). Nenhuma imagem sai da sua máquina."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Funciona com imagens PNG com fundo transparente?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Sim! Ao exportar para PNG ou WebP, o canal de transparência (Alpha) é preservado e ampliado proporcionalmente. No formato JPG, aplicamos fundo branco puro (#FFFFFF) automaticamente."
-          }
-        }
-      ]
-    }
-  ]
-}
-</script>
 
 <div id="upscaler-config" class="hidden"
      data-assets-uri="<?= Security::e('/assets/themes/' . ThemeManager::getActiveTheme()) ?>"

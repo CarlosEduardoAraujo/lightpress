@@ -28,9 +28,6 @@ $headerCtaLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('header
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title><?= Security::e($pageTitle ?? $siteName) ?></title>
-    <?php if (empty($post) && !empty($config['app']['description'])): ?>
-        <meta name="description" content="<?= Security::e($config['app']['description']) ?>">
-    <?php endif; ?>
 
     <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($siteName) ?>" href="/feed.xml">
     <?php
@@ -54,6 +51,10 @@ $headerCtaLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('header
 
     <!-- CSS Corporativo -->
     <link rel="stylesheet" href="<?= Security::e(ThemeManager::asset('css/style.css')) ?>">
+
+    <?php if (!empty($extraHeadHtml)): ?>
+        <?= $extraHeadHtml ?>
+    <?php endif; ?>
 
     <!-- Scripts de Inicialização de Tema e App (Compatibilidade Estrita com CSP sem unsafe-inline) -->
     <script src="/assets/js/theme-init.js" defer></script>

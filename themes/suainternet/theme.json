@@ -114,6 +114,12 @@
       "default": "Suporte",
       "description": "Rótulo da terceira métrica."
     },
+    "show_recent_posts": {
+      "type": "boolean",
+      "label": "Exibir Seção de Artigos Recentes na Home",
+      "default": "1",
+      "description": "Se ativado, exibe os 3 artigos mais recentes com link para o Blog."
+    },
     "home_cta_title": {
       "type": "text",
       "label": "Título da Faixa CTA Final (Home)",
@@ -170,21 +176,21 @@
     },
     "author_box_name": {
       "type": "text",
-      "label": "Nome do Autor Destaque (Artigos)",
+      "label": "Nome Padrão do Autor (Fallback)",
       "default": "Carlos Araújo",
-      "description": "Nome exibido no box de autor ao final dos artigos do blog."
+      "description": "Nome exibido como fallback nos artigos caso o autor no banco não possua nome definido."
     },
     "author_box_avatar": {
       "type": "image",
-      "label": "Foto do Autor Destaque (Artigos)",
+      "label": "Foto Padrão do Autor (Opcional)",
       "default": "/uploads/2026/04/carlos-araujo-perfil.webp",
-      "description": "Imagem do avatar do autor exibida no box de autor dos artigos."
+      "description": "Referência opcional de avatar; nos artigos é exibido o avatar cadastrado no perfil do autor em Usuários."
     },
     "author_box_bio": {
       "type": "textarea",
-      "label": "Biografia do Autor Destaque (Artigos)",
+      "label": "Biografia Padrão do Autor (Opcional)",
       "default": "Especialista em tecnologia e fundador da SuaInternet.COM. Com sólida experiência em desenvolvimento de software e inteligência artificial, dedica-se a criar soluções de alta performance e sites otimizados que conectam marcas a resultados. Entusiasta de sistemas Linux e automação, partilha aqui análises técnicas e tendências do ecossistema digital.",
-      "description": "Texto biográfico exibido no box de autor dos artigos."
+      "description": "Referência opcional de biografia; nos artigos é exibida a biografia cadastrada no perfil do autor em Usuários."
     }
   }
 }

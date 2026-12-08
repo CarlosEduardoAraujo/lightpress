@@ -80,11 +80,6 @@ if (empty($trendingTags)) {
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title><?= Security::e($pageTitle ?? ($config['app']['name'] ?? 'SpeedRacing') . ' - Automobilismo e Velocidade') ?></title>
-    <?php if (empty($post)): ?>
-        <?php if (!empty($config['app']['description'])): ?>
-            <meta name="description" content="<?= Security::e($config['app']['description']) ?>">
-        <?php endif; ?>
-    <?php endif; ?>
     <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?>" href="/feed.xml">
     <?php if (!empty($category['slug'])): ?>
     <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($category['name']) ?> - <?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?>" href="/categoria/<?= Security::e($category['slug']) ?>/feed.xml">
@@ -109,10 +104,14 @@ if (empty($trendingTags)) {
     <?php endif; ?>
 
     <!-- Open Graph & Twitter Cards -->
-    <?= !empty($seoContext) ? Seo::renderMetaTags($post ?? null, $config, $seoContext) : Seo::renderMetaTags($post ?? null, $config) ?>
+    <?= Seo::renderMetaTags($post ?? null, $config, $seoContext ?? []) ?>
 
     <!-- Schema.org JSON-LD para Google Notícias -->
     <?= Seo::renderJsonLd($post ?? null, $config, $seoContext ?? []) ?>
+
+    <?php if (!empty($extraHeadHtml)): ?>
+        <?= $extraHeadHtml ?>
+    <?php endif; ?>
 
     <!-- Pré-carregamento Prioritário da Imagem LCP (Elimina atraso de descoberta) -->
     <?php if (!empty($post['featured_image'])): 

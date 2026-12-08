@@ -30,7 +30,7 @@ $socials = [
     <header class="bg-[#111] border border-white/10 rounded-xl p-6 md:p-8 flex flex-col sm:flex-row gap-6 items-center sm:items-start mb-10">
         <div class="w-24 h-24 rounded-full overflow-hidden shrink-0 bg-primary/20 flex items-center justify-center border border-white/10 font-bold text-primary text-3xl">
             <?php if ($authorAvatar !== ''): ?>
-                <img src="<?= Security::e(ImageProcessor::toWebpUrl($authorAvatar)) ?>" alt="<?= Security::e($authorName) ?>" class="w-full h-full object-cover" loading="eager">
+                <img src="<?= Security::e(ImageProcessor::toWebpUrl($authorAvatar)) ?>" alt="<?= Security::e($authorName) ?>" width="96" height="96" class="w-full h-full object-cover" loading="eager">
             <?php else: ?>
                 <span><?= Security::e(mb_strtoupper(mb_substr($authorName, 0, 1))) ?></span>
             <?php endif; ?>
@@ -61,18 +61,21 @@ $socials = [
         <p class="text-white/60 text-center py-10">Nenhuma publicação encontrada para este autor.</p>
     <?php else: ?>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <?php foreach ($posts as $item): ?>
+            <?php foreach ($posts as $idx => $item):
+                $itemPubTs = !empty($item['published_at']) ? (strtotime((string)$item['published_at']) ?: time()) : time();
+            ?>
                 <a href="/<?= Security::e((string)$item['slug']) ?>/" class="group block overflow-hidden rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition-colors">
-                    <div class="h-48 bg-gray-800 overflow-hidden">
+                    <div class="aspect-video bg-gray-800 overflow-hidden">
                         <?php if (!empty($item['featured_image'])):
                             $imgData = ImageProcessor::getResponsiveCardData((string)$item['featured_image'], (string)$item['title'], !empty($item['featured_media_id']) ? (string)$item['featured_media_id'] : null);
+                            $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                         ?>
-                            <img src="<?= Security::e($imgData['src']) ?>" alt="<?= Security::e($imgData['alt']) ?>" class="w-full h-full object-cover" loading="lazy">
+                            <img src="<?= Security::e($imgData['src']) ?>"<?= !empty($imgData['srcset']) ? ' srcset="' . Security::e($imgData['srcset']) . '" sizes="' . Security::e($imgData['sizes']) . '"' : '' ?> alt="<?= Security::e($imgData['alt']) ?>" title="<?= Security::e($imgData['title']) ?>" width="640" height="360" class="w-full h-full object-cover" <?= $loadingAttr ?>>
                         <?php endif; ?>
                     </div>
                     <div class="p-5">
                         <h2 class="text-white font-bold text-lg leading-tight group-hover:text-primary transition-colors line-clamp-3"><?= Security::e((string)$item['title']) ?></h2>
-                        <p class="text-white/60 text-xs mt-3"><?= date('d/m/Y', strtotime((string)($item['published_at'] ?? 'now')) ?: time()) ?></p>
+                        <p class="text-white/60 text-xs mt-3"><time datetime="<?= date('c', $itemPubTs) ?>"><?= date('d/m/Y', $itemPubTs) ?></time></p>
                     </div>
                 </a>
             <?php endforeach; ?>

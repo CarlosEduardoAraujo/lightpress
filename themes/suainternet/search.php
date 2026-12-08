@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\Seo;
 
+$seoContext = $seoContext ?? ['type' => 'search', 'query' => (string)($query ?? ''), 'page' => (int)($currentPage ?? 1)];
 require __DIR__ . '/header.php';
 
 $currentPage = max(1, (int)($currentPage ?? 1));
@@ -30,14 +32,17 @@ if (!empty($posts)) {
         </div>
     <?php else: ?>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
-            <?php foreach ($posts as $idx => $p): ?>
+            <?php foreach ($posts as $idx => $p):
+                $pPubTs = !empty($p['published_at']) ? (strtotime((string)$p['published_at']) ?: time()) : time();
+                $pCatSlug = trim((string)($p['category'] ?? 'geral'));
+            ?>
                 <article class="glass-card rounded-3xl overflow-hidden border border-white/10 flex flex-col group">
-                    <a href="/<?= Security::e((string)$p['slug']) ?>/" class="h-52 w-full overflow-hidden bg-surface block">
+                    <a href="/<?= Security::e((string)$p['slug']) ?>/" class="aspect-video w-full overflow-hidden bg-surface block">
                         <?php if (!empty($p['featured_image'])):
                             $cardImg = ImageProcessor::getResponsiveCardData((string)$p['featured_image'], (string)$p['title'], !empty($p['featured_media_id']) ? (string)$p['featured_media_id'] : null);
                             $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                         ?>
-                            <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
+                            <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> width="640" height="360" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
                         <?php else: ?>
                             <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/15 to-black">
                                 <span class="material-symbols-outlined text-4xl text-primary/40">article</span>
@@ -45,7 +50,7 @@ if (!empty($posts)) {
                         <?php endif; ?>
                     </a>
                     <div class="p-6 flex flex-col gap-3 flex-grow">
-                        <span class="text-primary text-[10px] font-bold uppercase tracking-widest"><?= Security::e((string)($p['category'] ?? 'geral')) ?></span>
+                        <span class="text-primary text-[10px] font-bold uppercase tracking-widest"><?= Security::e(Seo::resolveCategoryName($pCatSlug)) ?></span>
                         <h2 class="text-xl font-bold leading-tight text-white group-hover:text-primary transition-colors">
                             <a href="/<?= Security::e((string)$p['slug']) ?>/"><?= Security::e((string)$p['title']) ?></a>
                         </h2>
@@ -53,7 +58,7 @@ if (!empty($posts)) {
                             <?= Security::e(mb_strimwidth((string)($p['summary'] ?? ''), 0, 140, '...')) ?>
                         </p>
                         <div class="mt-auto pt-4 border-t border-white/5 text-xs text-white/50">
-                            Por <?= Security::e((string)($p['author_name'] ?? 'Equipe')) ?> &bull; <?= date('d/m/Y', strtotime((string)($p['published_at'] ?? 'now')) ?: time()) ?>
+                            Por <?= Security::e((string)($p['author_name'] ?? 'Equipe')) ?> &bull; <time datetime="<?= date('c', $pPubTs) ?>"><?= date('d/m/Y', $pPubTs) ?></time>
                         </div>
                     </div>
                 </article>
