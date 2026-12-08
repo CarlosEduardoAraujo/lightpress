@@ -7,6 +7,34 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Alternador de Tema Claro / Escuro Visível e Configurável no `portal-noticias` — 2026-12-08
+
+#### Adicionado
+- **Opções de Modo de Cor no Customizador do Tema (`themes/portal-noticias/theme.json`):**
+  - Adicionada a opção `default_color_mode` (`select`: `dark` padrão, `light` e `system`) para definir a aparência inicial de novos visitantes pelo painel `/admin/themes.php?customize=portal-noticias`.
+  - Adicionada a opção `show_theme_toggle` (`boolean`, padrão `true`) para habilitar ou ocultar os botões de alternância Claro/Escuro no front-end.
+- **Botão Secundário de Alternância no Rodapé (`themes/portal-noticias/footer.php`):**
+  - Adicionado botão compacto em formato *pill* (`data-theme-toggle` com rótulo `Tema Claro` / `Tema Escuro`) na barra inferior do rodapé, sincronizado automaticamente com o controle do topo.
+- **Utilitário `.no-scrollbar` (`src/input.css`):**
+  - Adicionada a camada `@layer utilities` com `.no-scrollbar` (Firefox e WebKit) para rolagem horizontal limpa do menu de categorias em larguras intermediárias.
+
+#### Alterado
+- **Reposicionamento e Destaque do Alternador no Cabeçalho (`themes/portal-noticias/header.php`):**
+  - Movido o botão `#btnThemeToggle` para a barra preta superior (*Top Strip*), à direita de *Canal WhatsApp* e *Social*, em formato *pill* de alto contraste (`bg-carbon-surface`, ícone `text-flag-yellow` e rótulo curto `Claro` / `Escuro`), com `shrink-0` e truncamento seguro (`min-w-0 truncate`) no texto à esquerda.
+  - Atributos iniciais da tag `<html>` (`class`, `data-theme`, `data-default-theme`) passaram a respeitar `default_color_mode` (mantendo **Escuro** como padrão).
+  - Movido `<script src="...js/app.js" defer>` de dentro do container `<main>` para o `<head>` logo após `theme-init.js` (eliminando impacto no `space-y-space-xl` e mantendo conformidade estrita com CSP sem scripts inline).
+- **Scripts de Tema Resilientes e Sincronizados (`themes/portal-noticias/assets/js/theme-init.js`, `app.js` e cópias em `public/assets/themes/portal-noticias/js/`):**
+  - `theme-init.js` passou a encapsular `localStorage` em `try/catch` e resolver o tema na ordem `sr_theme` salvo → `data-default-theme` (`dark`, `light` ou `system` via `prefers-color-scheme`).
+  - `app.js` passou a encapsular leitura/escrita de `localStorage` em `try/catch`, sincronizar todos os botões `[data-theme-toggle]` e `#btnThemeToggle` (SVG, rótulo curto/longo, `aria-pressed`, `aria-label` e `title`) e escutar mudanças do sistema operacional quando `default_color_mode === 'system'` sem preferência manual salva.
+- **Rebuild do Bundle Tailwind CSS (`public/assets/style.css`, `public/assets/themes/portal-noticias/css/style.css`, `themes/portal-noticias/assets/css/style.css`):**
+  - Recompilado via `npm run build:css` com sincronia integral entre todas as cópias.
+
+#### Corrigido
+- **Overflow Horizontal na Barra Principal de Navegação (`themes/portal-noticias/header.php`):**
+  - Aplicados `min-w-0 flex-1` no container esquerdo, `min-w-0 overflow-x-auto no-scrollbar` no `<nav>`, `shrink-0` no bloco de ações da direita e `pr-10` no campo de busca, impedindo que listas longas de categorias em viewports `1280px`–`1440px` (`xl`) empurrem controles da direita para fora da área visível.
+- **Suporte a Modo Claro/Escuro nas Páginas de Erro (`themes/portal-noticias/404.php`, `themes/portal-noticias/500.php`):**
+  - Substituídos estilos inline dependentes de variáveis CSS inexistentes (`var(--primary)`, `var(--primary-accent)`, `var(--text-muted)`, `var(--radius)`) por classes Tailwind com variantes `dark:*`.
+
 ### Links Internos na Mesma Guia nos Editores e Sanitizador — 2026-12-08
 
 #### Alterado
