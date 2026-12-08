@@ -1,0 +1,12 @@
+{
+  "id": "google-indexing",
+  "name": "Google Indexing API",
+  "version": "1.0.0",
+  "description": "Notifica automaticamente o Google via Web Search Indexing API v3 (OAuth2 Service Account) ao publicar, atualizar, alterar slug, despublicar ou excluir matérias, com suporte a envio em lote, consulta de metadados e controle de cota diária.",
+  "author": "LightPress",
+  "author_url": "https://lightpress.org",
+  "min_lp_version": "1.0.0",
+  "admin_settings": true,
+  "admin_title": "Google Indexing API",
+  "requires_db": true
+}

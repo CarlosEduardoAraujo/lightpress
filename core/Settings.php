@@ -30,6 +30,7 @@ class Settings
         'ai_copilot_custom_key',
         'plugin_webhook_sender_urls',
         'redis_cache_pro_settings',
+        'google_indexing_sa_json',
     ];
 
     /**
