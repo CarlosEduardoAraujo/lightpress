@@ -9,6 +9,16 @@
     }
 }
 
+@layer utilities {
+    .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+}
+
 /* Barra de rolagem visível e moderna adaptada aos modos Claro e Escuro */
 html {
     scrollbar-color: #94a3b8 transparent;

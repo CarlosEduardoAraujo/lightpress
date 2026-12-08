@@ -3,6 +3,10 @@ declare(strict_types=1);
 use LightPress\Core\Icon;
 use LightPress\Core\Security;
 use LightPress\Core\ThemeManager;
+
+$footerDefaultColorMode = (string)ThemeManager::option('default_color_mode', 'dark');
+$footerShowThemeToggle = (bool)ThemeManager::option('show_theme_toggle', true);
+$footerInitialIsDark = ($footerDefaultColorMode !== 'light');
 ?>
         </div>
     </main>
@@ -57,10 +61,21 @@ use LightPress\Core\ThemeManager;
 
             <div class="flex flex-col sm:flex-row items-center justify-between gap-space-sm font-label-meta text-label-meta text-secondary-fixed-dim">
                 <span>© 2002–<?= date('Y') ?> <?= Security::e((string)ThemeManager::option('footer_copyright_company', ($config['app']['name'] ?? 'SpeedRacing') . ' Comunicação Ltda.')) ?> Todos os direitos reservados.</span>
-                <div class="flex items-center gap-space-md">
+                <div class="flex flex-wrap items-center justify-center sm:justify-end gap-space-md">
                     <a class="hover:text-pure-white transition-colors" href="/termos-de-uso/">Termos de Uso</a>
                     <a class="hover:text-pure-white transition-colors" href="/politica-de-privacidade/">Privacidade</a>
                     <a class="hover:text-pure-white transition-colors" href="/feed.xml">RSS Feed</a>
+                    <?php if ($footerShowThemeToggle): ?>
+                        <button type="button"
+                                data-theme-toggle
+                                aria-label="<?= $footerInitialIsDark ? 'Mudar para tema claro' : 'Mudar para tema escuro' ?>"
+                                aria-pressed="<?= $footerInitialIsDark ? 'true' : 'false' ?>"
+                                title="<?= $footerInitialIsDark ? 'Mudar para tema claro' : 'Mudar para tema escuro' ?>"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-carbon-surface hover:bg-[#252b36] text-pure-white border border-[#2f3744] hover:border-racing-red-text-dark transition-colors cursor-pointer">
+                            <span data-theme-icon class="inline-flex items-center text-flag-yellow"><?= Icon::svg($footerInitialIsDark ? 'light_mode' : 'dark_mode', 'w-3.5 h-3.5', 14) ?></span>
+                            <span data-theme-label="long" class="text-[11px] font-label-category uppercase tracking-wider leading-none"><?= $footerInitialIsDark ? 'Tema Claro' : 'Tema Escuro' ?></span>
+                        </button>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

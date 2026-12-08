@@ -18,6 +18,23 @@
       "default": "Credibilidade no automobilismo desde 2002",
       "description": "Texto exibido na barra preta superior ao lado da data."
     },
+    "default_color_mode": {
+      "type": "select",
+      "label": "Modo de Cor Padrão",
+      "default": "dark",
+      "choices": {
+        "dark": "Escuro (Padrão)",
+        "light": "Claro",
+        "system": "Automático (Sistema do Visitante)"
+      },
+      "description": "Define a aparência inicial para novos visitantes antes de escolherem manualmente."
+    },
+    "show_theme_toggle": {
+      "type": "boolean",
+      "label": "Exibir Alternador de Tema Claro/Escuro",
+      "default": true,
+      "description": "Mostra o botão para o visitante alternar entre modo claro e escuro no topo e no rodapé do site."
+    },
     "whatsapp_url": {
       "type": "url",
       "label": "Link do Canal no WhatsApp",

@@ -103,9 +103,19 @@ $trendingTags = ObjectCache::remember('header_trending_tags', 600, function (): 
 if (empty($trendingTags)) {
     $trendingTags = ['Fórmula 1', 'Stock Car', 'NASCAR', 'IndyCar', 'Le Mans'];
 }
+
+// Preferências de modo de cor e alternador do tema
+$defaultColorMode = (string)ThemeManager::option('default_color_mode', 'dark');
+if (!in_array($defaultColorMode, ['dark', 'light', 'system'], true)) {
+    $defaultColorMode = 'dark';
+}
+$showThemeToggle = (bool)ThemeManager::option('show_theme_toggle', true);
+$initialIsDark = ($defaultColorMode !== 'light');
+$initialHtmlClass = $initialIsDark ? ' class="dark"' : '';
+$initialDataTheme = $initialIsDark ? 'dark' : 'light';
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark" data-theme="dark">
+<html lang="pt-BR"<?= $initialHtmlClass ?> data-theme="<?= $initialDataTheme ?>" data-default-theme="<?= Security::e($defaultColorMode) ?>">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -156,8 +166,9 @@ if (empty($trendingTags)) {
         <link rel="preload" as="image" href="<?= Security::e($heroPreloadUrl) ?>" type="<?= $heroPreloadType ?>" fetchpriority="high">
     <?php endif; ?>
 
-    <!-- Script Anti-Flash de Tema (deferido para eliminar bloqueio de renderização) -->
+    <!-- Scripts de Tema e Aplicação (deferidos e desacoplados para conformidade estrita com CSP) -->
     <script src="<?= Security::e(ThemeManager::asset('js/theme-init.js')) ?>" defer></script>
+    <script src="<?= Security::e(ThemeManager::asset('js/app.js')) ?>" defer></script>
 
     <!-- Tipografia do Design System SpeedRacing (Kinetic Apex Editorial) - Carregamento Não-Bloqueante -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -190,24 +201,37 @@ if (empty($trendingTags)) {
     <header class="fixed top-0 left-0 right-0 z-50 bg-pure-white/95 dark:bg-carbon-black/95 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_1px_8px_rgba(0,0,0,0.5)] border-b border-subtle-border dark:border-[#222]">
         <!-- 1. Top Strip -->
         <div class="w-full bg-carbon-black text-on-tertiary">
-            <div class="max-w-[1900px] mx-auto px-margin-mobile md:px-margin flex items-center justify-between min-h-[38px] text-label-meta font-label-meta py-0.5">
-                <div class="flex items-center gap-space-md">
-                    <span class="text-secondary-fixed-dim"><?= Security::e((string)ThemeManager::option('top_strip_text', 'Credibilidade no automobilismo desde 2002')) ?></span>
+            <div class="max-w-[1900px] mx-auto px-margin-mobile md:px-margin flex items-center justify-between gap-space-sm min-h-[38px] text-label-meta font-label-meta py-0.5">
+                <div class="flex items-center gap-space-md min-w-0">
+                    <span class="text-secondary-fixed-dim truncate"><?= Security::e((string)ThemeManager::option('top_strip_text', 'Credibilidade no automobilismo desde 2002')) ?></span>
                 </div>
-                <div class="flex items-center gap-space-sm">
-                    <a class="text-surface-container-lowest hover:text-primary-fixed-dim transition-colors flex items-center justify-center min-w-[44px] min-h-[36px] px-2 py-1 gap-1.5" href="<?= Security::e(BlockCompiler::sanitizeUrl((string)ThemeManager::option('whatsapp_url', 'https://whatsapp.com/channel/0029VbDiks83GJP7Lbzm2d3c')) ?: '#') ?>" target="_blank" rel="noopener noreferrer"  aria-label="Receba notícias e atualizações pelo WhatsApp">
+                <div class="flex items-center gap-space-xs sm:gap-space-sm shrink-0">
+                    <a class="text-surface-container-lowest hover:text-primary-fixed-dim transition-colors flex items-center justify-center min-w-[36px] min-h-[36px] px-2 py-1 gap-1.5" href="<?= Security::e(BlockCompiler::sanitizeUrl((string)ThemeManager::option('whatsapp_url', 'https://whatsapp.com/channel/0029VbDiks83GJP7Lbzm2d3c')) ?: '#') ?>" target="_blank" rel="noopener noreferrer" aria-label="Receba notícias e atualizações pelo WhatsApp">
                         <?= Icon::svg('chat', 'text-surface-container-lowest', 16) ?><span class="hidden lg:inline">Canal WhatsApp</span>
                     </a>
-                    <a class="text-surface-container-lowest hover:text-primary-fixed-dim transition-colors flex items-center justify-center min-w-[44px] min-h-[36px] px-2 py-1 gap-1.5" href="<?= Security::e(BlockCompiler::sanitizeUrl((string)ThemeManager::option('instagram_url', 'https://www.instagram.com/speedracing.com.br/')) ?: '#') ?>" target="_blank" rel="noopener noreferrer" aria-label="Siga no Instagram">
+                    <a class="text-surface-container-lowest hover:text-primary-fixed-dim transition-colors flex items-center justify-center min-w-[36px] min-h-[36px] px-2 py-1 gap-1.5" href="<?= Security::e(BlockCompiler::sanitizeUrl((string)ThemeManager::option('instagram_url', 'https://www.instagram.com/speedracing.com.br/')) ?: '#') ?>" target="_blank" rel="noopener noreferrer" aria-label="Siga no Instagram">
                         <?= Icon::svg('share', 'text-surface-container-lowest', 16) ?><span class="hidden lg:inline">Social</span>
                     </a>
+                    <?php if ($showThemeToggle): ?>
+                        <span class="h-4 w-px bg-track-asphalt hidden sm:inline-block" aria-hidden="true"></span>
+                        <button type="button"
+                                id="btnThemeToggle"
+                                data-theme-toggle
+                                aria-label="<?= $initialIsDark ? 'Mudar para tema claro' : 'Mudar para tema escuro' ?>"
+                                aria-pressed="<?= $initialIsDark ? 'true' : 'false' ?>"
+                                title="<?= $initialIsDark ? 'Mudar para tema claro' : 'Mudar para tema escuro' ?>"
+                                class="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[30px] px-2.5 py-1 rounded-full bg-carbon-surface hover:bg-[#252b36] text-pure-white border border-[#2f3744] hover:border-racing-red-text-dark transition-colors cursor-pointer">
+                            <span id="themeIcon" data-theme-icon class="inline-flex items-center text-flag-yellow"><?= Icon::svg($initialIsDark ? 'light_mode' : 'dark_mode', 'w-3.5 h-3.5', 15) ?></span>
+                            <span data-theme-label="short" class="text-[11px] font-label-category uppercase tracking-wider leading-none"><?= $initialIsDark ? 'Claro' : 'Escuro' ?></span>
+                        </button>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
 
         <!-- 2. Main Navigation Bar -->
         <div class="h-20 max-w-[1900px] mx-auto px-margin-mobile md:px-margin flex items-center justify-between gap-space-md">
-            <div class="flex items-center gap-space-lg">
+            <div class="flex items-center gap-space-lg min-w-0 flex-1">
                 <a class="flex items-center gap-space-sm shrink-0" href="/">
                     <div class="flex flex-col">
                         <?php 
@@ -222,7 +246,7 @@ if (empty($trendingTags)) {
                     </div>
                 </a>
 
-                <nav class="hidden xl:flex items-center gap-space-md font-body-sm text-body-sm">
+                <nav aria-label="Categorias principais" class="hidden xl:flex items-center gap-space-md font-body-sm text-body-sm min-w-0 overflow-x-auto no-scrollbar">
                     <a aria-current="page" class="transition-colors whitespace-nowrap text-racing-red-text dark:text-racing-red-text-dark font-semibold" href="/">Home</a>
                     <?php foreach ($menuCategories as $cat): ?>
                         <a class="text-on-surface-variant dark:text-secondary-fixed hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors whitespace-nowrap" href="/categoria/<?= Security::e($cat['slug']) ?>/" aria-label="Categoria <?= Security::e($cat['name']) ?>"><?= Security::e($cat['name']) ?></a>
@@ -231,19 +255,14 @@ if (empty($trendingTags)) {
                 </nav>
             </div>
 
-            <div class="flex items-center gap-space-sm">
+            <div class="flex items-center gap-space-sm shrink-0">
                 <!-- Busca Integrada -->
                 <form action="/busca/" method="GET" class="relative flex items-center">
-                    <input type="text" name="q" placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="hidden md:block w-36 focus:w-52 transition-all duration-200 text-body-sm py-1.5 px-3 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
+                    <input type="text" name="q" placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="hidden md:block w-36 focus:w-52 transition-all duration-200 text-body-sm py-1.5 pl-3 pr-10 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
                     <button type="submit" aria-label="Buscar no portal" class="w-9 h-9 rounded-lg bg-surface-container dark:bg-carbon-surface flex items-center justify-center text-on-surface dark:text-pure-white hover:bg-surface-container-high dark:hover:bg-[#252b35] transition-colors md:absolute md:right-0">
                         <?= Icon::svg('search', 'w-4 h-4', 18) ?>
                     </button>
                 </form>
-
-                <!-- Botão de Alternância de Tema Claro / Escuro -->
-                <button type="button" id="btnThemeToggle" aria-label="Alternar modo claro/escuro" class="w-9 h-9 rounded-lg bg-surface-container dark:bg-carbon-surface dark:text-pure-white flex items-center justify-center text-on-surface hover:bg-surface-container-high dark:hover:bg-[#252b35] transition-colors border border-subtle-border dark:border-[#2a303c]" title="Alternar Modo Claro/Escuro">
-                    <span id="themeIcon"><?= Icon::svg('light_mode', 'w-4 h-4', 18) ?></span>
-                </button>
                 
                 <div class="hidden sm:flex items-center px-space-sm py-1 bg-surface-container dark:bg-carbon-surface rounded-lg text-label-category font-label-category text-carbon-black dark:text-pure-white uppercase tracking-wider gap-1.5 border border-subtle-border dark:border-[#2a303c]">
                     <?= Icon::svg('language', 'text-racing-red-text dark:text-racing-red-text-dark', 14) ?>
@@ -271,8 +290,5 @@ if (empty($trendingTags)) {
         </div>
     </header>
 
-    <main class="w-full pt-40 bg-surface dark:bg-carbon-black min-h-[calc(100vh-280px)] transition-colors duration-200">
+    <main class="w-full pt-44 bg-surface dark:bg-carbon-black min-h-[calc(100vh-280px)] transition-colors duration-200">
         <div class="max-w-[1900px] w-full mx-auto px-margin-mobile md:px-margin space-y-space-xl pb-space-xl">
-
-    <!-- Aplicação JavaScript do Portal (Desacoplado para conformidade estrita com CSP) -->
-    <script src="<?= Security::e(ThemeManager::asset('js/app.js')) ?>" defer></script>

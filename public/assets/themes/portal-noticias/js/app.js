@@ -20,35 +20,100 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 2. Alternador de Tema Claro / Escuro
-    var btnTheme = document.getElementById('btnThemeToggle');
-    var themeIcon = document.getElementById('themeIcon');
-
-    // SVGs canônicos para alternância
-    var SUN_SVG = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zm1.06-10.96c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/></svg>';
-    var MOON_SVG = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12.3 2a10 10 0 0 0-.19 20 10 10 0 0 0 8.35-4.51c.36-.57-.04-1.31-.71-1.31a7.5 7.5 0 0 1-7.14-9.87c.22-.67-.38-1.31-1.06-1.31-.08 0-.17 0-.25.02z"/></svg>';
-
-    function updateThemeButton() {
-        if (!themeIcon) return;
-        var isDark = document.documentElement.classList.contains('dark');
-        themeIcon.innerHTML = isDark ? SUN_SVG : MOON_SVG;
+    // 2. Alternador de Tema Claro / Escuro (suporte a múltiplos botões sincronizados)
+    var root = document.documentElement;
+    var toggleNodeList = document.querySelectorAll('[data-theme-toggle], #btnThemeToggle');
+    var toggleButtons = [];
+    for (var i = 0; i < toggleNodeList.length; i++) {
+        if (toggleButtons.indexOf(toggleNodeList[i]) === -1) {
+            toggleButtons.push(toggleNodeList[i]);
+        }
     }
 
-    if (btnTheme) {
-        updateThemeButton();
-        btnTheme.addEventListener('click', function () {
-            var isDark = document.documentElement.classList.contains('dark');
-            if (isDark) {
-                document.documentElement.classList.remove('dark');
-                document.documentElement.setAttribute('data-theme', 'light');
-                localStorage.setItem('sr_theme', 'light');
-            } else {
-                document.documentElement.classList.add('dark');
-                document.documentElement.setAttribute('data-theme', 'dark');
-                localStorage.setItem('sr_theme', 'dark');
+    var SUN_SVG = '<svg class="inline-block shrink-0 align-middle w-3.5 h-3.5" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14-1.41 1.41" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    var MOON_SVG = '<svg class="inline-block shrink-0 align-middle w-3.5 h-3.5" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8A9 9 0 0 0 12 3z" fill="currentColor"/></svg>';
+
+    function readSavedTheme() {
+        try {
+            return localStorage.getItem('sr_theme');
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function saveTheme(mode) {
+        try {
+            localStorage.setItem('sr_theme', mode);
+        } catch (e) {}
+    }
+
+    function updateThemeButtons() {
+        var isDark = root.classList.contains('dark');
+        var actionLabel = isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro';
+        var shortText = isDark ? 'Claro' : 'Escuro';
+        var longText = isDark ? 'Tema Claro' : 'Tema Escuro';
+        var iconHtml = isDark ? SUN_SVG : MOON_SVG;
+
+        for (var idx = 0; idx < toggleButtons.length; idx++) {
+            var btn = toggleButtons[idx];
+            btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+            btn.setAttribute('aria-label', actionLabel);
+            btn.setAttribute('title', actionLabel);
+
+            var iconEl = btn.querySelector('[data-theme-icon], #themeIcon');
+            if (iconEl) {
+                iconEl.innerHTML = iconHtml;
             }
-            updateThemeButton();
-        });
+
+            var labelEl = btn.querySelector('[data-theme-label]');
+            if (labelEl) {
+                var variant = labelEl.getAttribute('data-theme-label');
+                labelEl.textContent = (variant === 'long') ? longText : shortText;
+            }
+        }
+    }
+
+    function applyTheme(mode, persist) {
+        if (mode === 'light') {
+            root.classList.remove('dark');
+            root.setAttribute('data-theme', 'light');
+        } else {
+            root.classList.add('dark');
+            root.setAttribute('data-theme', 'dark');
+        }
+        if (persist) {
+            saveTheme(mode);
+        }
+        updateThemeButtons();
+    }
+
+    if (toggleButtons.length > 0) {
+        updateThemeButtons();
+        for (var j = 0; j < toggleButtons.length; j++) {
+            toggleButtons[j].addEventListener('click', function () {
+                var nextMode = root.classList.contains('dark') ? 'light' : 'dark';
+                applyTheme(nextMode, true);
+            });
+        }
+    }
+
+    // Reage à mudança do sistema operacional se o modo padrão for 'system' e o usuário não fixou escolha manual
+    var defaultMode = root.getAttribute('data-default-theme') || 'dark';
+    if (defaultMode === 'system' && window.matchMedia) {
+        try {
+            var mq = window.matchMedia('(prefers-color-scheme: dark)');
+            var onSystemChange = function (evt) {
+                var saved = readSavedTheme();
+                if (saved !== 'light' && saved !== 'dark') {
+                    applyTheme(evt.matches ? 'dark' : 'light', false);
+                }
+            };
+            if (mq.addEventListener) {
+                mq.addEventListener('change', onSystemChange);
+            } else if (mq.addListener) {
+                mq.addListener(onSystemChange);
+            }
+        } catch (e) {}
     }
 
     // Ativação não-bloqueante de fontes caso ainda pendente
