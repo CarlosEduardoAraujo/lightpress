@@ -79,7 +79,7 @@ $router->get('/', function () use ($config, $router): void {
         if (!empty($showRecent)) {
             $recentPosts = ObjectCache::remember('corporate_home_recent_posts', 300, function () use ($nowUtc): array {
                 return Database::fetchAll(
-                    "SELECT p.id, p.slug, p.title, p.summary, p.category, p.featured_image, p.published_at, u.name AS author_name
+                    "SELECT p.id, p.slug, p.title, p.summary, p.category, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name
                      FROM posts p
                      LEFT JOIN users u ON u.id = p.user_id
                      WHERE p.status = 'published' AND p.published_at <= ?
@@ -95,6 +95,7 @@ $router->get('/', function () use ($config, $router): void {
         }
 
         $pageTitle = $config['app']['name'] . ' - ' . ThemeManager::option('hero_title', (!empty($config['app']['description']) ? $config['app']['description'] : 'Inovação & Excelência'));
+        $seoContext = ['type' => 'home', 'page' => 1];
         require ThemeManager::getTemplateFile('home.php');
         return;
     }
@@ -105,7 +106,7 @@ $router->get('/', function () use ($config, $router): void {
     // Buscar até 4 artigos em destaque principal com cache seguro em memória (Redis/ObjectCache)
     $featuredPosts = ObjectCache::remember('home_featured_posts', 300, function () use ($nowUtc): array {
         $featured = Database::fetchAll(
-            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, LENGTH(p.content_html) AS content_len, u.name AS author_name
+            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, LENGTH(p.content_html) AS content_len, u.name AS author_name
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.status = 'published' AND p.is_featured = 1 AND p.published_at <= ?
@@ -119,7 +120,7 @@ $router->get('/', function () use ($config, $router): void {
             $needed = 4 - count($featured);
             $excludeSql = !empty($featuredIds) ? "AND p.id NOT IN (" . implode(',', $featuredIds) . ")" : "";
             $extraPosts = Database::fetchAll(
-                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, LENGTH(p.content_html) AS content_len, u.name AS author_name
+                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, LENGTH(p.content_html) AS content_len, u.name AS author_name
                  FROM posts p
                  LEFT JOIN users u ON u.id = p.user_id
                  WHERE p.status = 'published' AND p.published_at <= ? {$excludeSql}
@@ -144,7 +145,7 @@ $router->get('/', function () use ($config, $router): void {
     // Buscar publicações para o feed principal da página 1 (sem MEDIUMTEXT content_html)
     $posts = ObjectCache::remember('home_feed_posts_p1', 300, function () use ($nowUtc, $perPage): array {
         return Database::fetchAll(
-            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name
+            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.status = 'published' AND p.published_at <= ?
@@ -163,6 +164,7 @@ $router->get('/', function () use ($config, $router): void {
     }
 
     $pageTitle = $config['app']['name'] . ' - ' . (!empty($config['app']['description']) ? $config['app']['description'] : 'Portal de Notícias');
+    $seoContext = ['type' => 'home', 'page' => $currentPage];
     require ThemeManager::getTemplateFile('home.php');
 });
 
@@ -184,6 +186,7 @@ $router->get('/page/{page}/', function (array $params) use ($config): void {
     if ($page > $totalPages) {
         http_response_code(404);
         $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -193,7 +196,7 @@ $router->get('/page/{page}/', function (array $params) use ($config): void {
 
     $fetchHomePage = static function () use ($nowUtc, $perPage, $offset): array {
         return Database::fetchAll(
-            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name
+            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.status = 'published' AND p.published_at <= ?
@@ -212,6 +215,7 @@ $router->get('/page/{page}/', function (array $params) use ($config): void {
 
     $featuredPosts = []; // Apenas na primeira página há o mosaico de 4 destaques
     $pageTitle = "Página {$page} - " . $config['app']['name'];
+    $seoContext = ['type' => 'home', 'page' => $currentPage];
     require ThemeManager::getTemplateFile('home.php');
 });
 
@@ -232,7 +236,7 @@ $router->get('/blog/', function () use ($config, $router): void {
 
     $posts = ObjectCache::remember('blog_feed_posts_p1', 300, function () use ($nowUtc, $perPage): array {
         return Database::fetchAll(
-            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name
+            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.status = 'published' AND p.published_at <= ?
@@ -247,6 +251,7 @@ $router->get('/blog/', function () use ($config, $router): void {
     }
 
     $pageTitle = 'Blog & Artigos - ' . $config['app']['name'];
+    $seoContext = ['type' => 'blog', 'page' => $currentPage];
     require ThemeManager::getTemplateFile('blog.php');
 });
 
@@ -268,6 +273,7 @@ $router->get('/blog/page/{page}/', function (array $params) use ($config, $route
     if ($page > $totalPages) {
         http_response_code(404);
         $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -277,7 +283,7 @@ $router->get('/blog/page/{page}/', function (array $params) use ($config, $route
 
     $fetchBlogPage = static function () use ($nowUtc, $perPage, $offset): array {
         return Database::fetchAll(
-            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name
+            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.status = 'published' AND p.published_at <= ?
@@ -295,6 +301,7 @@ $router->get('/blog/page/{page}/', function (array $params) use ($config, $route
     }
 
     $pageTitle = "Blog & Artigos - Página {$page} - " . $config['app']['name'];
+    $seoContext = ['type' => 'blog', 'page' => $currentPage];
     require ThemeManager::getTemplateFile('blog.php');
 });
 
@@ -320,6 +327,7 @@ $router->get('/categoria/{slug}/', function (array $params) use ($config): void 
         if (!headers_sent()) {
             http_response_code(404);
         }
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -335,7 +343,7 @@ $router->get('/categoria/{slug}/', function (array $params) use ($config): void 
 
     $posts = ObjectCache::remember("cat_posts:{$categorySlug}:p1", 300, function () use ($categorySlug, $nowUtc, $perPage): array {
         return Database::fetchAll(
-            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name 
+            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name 
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.category = ? AND p.status = 'published' AND p.published_at <= ?
@@ -377,6 +385,7 @@ $router->get('/categoria/{slug}/page/{page}/', function (array $params) use ($co
         if (!headers_sent()) {
             http_response_code(404);
         }
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -392,6 +401,7 @@ $router->get('/categoria/{slug}/page/{page}/', function (array $params) use ($co
     if ($page > $totalPages) {
         http_response_code(404);
         $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -401,7 +411,7 @@ $router->get('/categoria/{slug}/page/{page}/', function (array $params) use ($co
 
     $fetchCatPage = static function () use ($categorySlug, $nowUtc, $perPage, $offset): array {
         return Database::fetchAll(
-            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name 
+            "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name 
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.category = ? AND p.status = 'published' AND p.published_at <= ?
@@ -491,7 +501,7 @@ $router->get('/busca/', function () use ($config): void {
             if ($totalPosts > 0) {
                 if (!$useLike && !empty($boolQuery)) {
                     $posts = Database::fetchAll(
-                        "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name
+                        "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name
                          FROM posts p
                          LEFT JOIN users u ON u.id = p.user_id
                          WHERE p.status = 'published' AND p.published_at <= ?
@@ -501,7 +511,7 @@ $router->get('/busca/', function () use ($config): void {
                     );
                 } else {
                     $posts = Database::fetchAll(
-                        "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name
+                        "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name
                          FROM posts p
                          LEFT JOIN users u ON u.id = p.user_id
                          WHERE p.status = 'published' AND p.published_at <= ? 
@@ -523,6 +533,7 @@ $router->get('/busca/', function () use ($config): void {
         if (!empty($searchResult['out_of_range'])) {
             http_response_code(404);
             $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+            $seoContext = ['type' => '404'];
             require ThemeManager::getTemplateFile('404.php');
             return;
         }
@@ -534,6 +545,7 @@ $router->get('/busca/', function () use ($config): void {
         if ($page > 1) {
             http_response_code(404);
             $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+            $seoContext = ['type' => '404'];
             require ThemeManager::getTemplateFile('404.php');
             return;
         }
@@ -550,6 +562,7 @@ $router->get('/busca/', function () use ($config): void {
         ImageProcessor::preloadDescriptions($searchImages);
     }
 
+    $seoContext = ['type' => 'search', 'query' => $query, 'page' => $currentPage];
     require ThemeManager::getTemplateFile('search.php');
 });
 
@@ -628,7 +641,7 @@ $router->get('/tag/{tag}/', function (array $params) use ($config): void {
             $posts = [];
         } elseif ($isSqlite) {
             $posts = Database::fetchAll(
-                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name 
+                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name 
                  FROM posts p
                  LEFT JOIN users u ON u.id = p.user_id
                  WHERE p.status = 'published' AND p.published_at <= ? AND {$tagCondition}
@@ -637,7 +650,7 @@ $router->get('/tag/{tag}/', function (array $params) use ($config): void {
             );
         } elseif ($useFulltext) {
             $posts = Database::fetchAll(
-                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name 
+                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name 
                  FROM posts p
                  LEFT JOIN users u ON u.id = p.user_id
                  WHERE p.status = 'published' AND p.published_at <= ? 
@@ -648,7 +661,7 @@ $router->get('/tag/{tag}/', function (array $params) use ($config): void {
             );
         } else {
             $posts = Database::fetchAll(
-                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name 
+                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name 
                  FROM posts p
                  LEFT JOIN users u ON u.id = p.user_id
                  WHERE p.status = 'published' AND p.published_at <= ? AND {$tagCondition}
@@ -673,6 +686,7 @@ $router->get('/tag/{tag}/', function (array $params) use ($config): void {
         ImageProcessor::preloadDescriptions($tagImages);
     }
 
+    $seoContext = ['type' => 'tag', 'tag_slug' => $tagRaw, 'tag_name' => $tagName, 'page' => $currentPage];
     require ThemeManager::getTemplateFile('tag.php');
 });
 
@@ -747,7 +761,7 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
         $offset = ($page - 1) * $perPage;
         if ($isSqlite) {
             $posts = Database::fetchAll(
-                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name 
+                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name 
                  FROM posts p
                  LEFT JOIN users u ON u.id = p.user_id
                  WHERE p.status = 'published' AND p.published_at <= ? AND {$tagCondition}
@@ -756,7 +770,7 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
             );
         } elseif ($useFulltext) {
             $posts = Database::fetchAll(
-                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name 
+                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name 
                  FROM posts p
                  LEFT JOIN users u ON u.id = p.user_id
                  WHERE p.status = 'published' AND p.published_at <= ? 
@@ -767,7 +781,7 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
             );
         } else {
             $posts = Database::fetchAll(
-                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.published_at, u.name AS author_name 
+                "SELECT p.id, p.slug, p.title, p.summary, p.category, p.tags, p.featured_image, p.featured_media_id, p.published_at, u.name AS author_name 
                  FROM posts p
                  LEFT JOIN users u ON u.id = p.user_id
                  WHERE p.status = 'published' AND p.published_at <= ? AND {$tagCondition}
@@ -789,6 +803,7 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
     if ($page > $totalPages) {
         http_response_code(404);
         $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -818,6 +833,7 @@ $authorPageHandler = function (array $params) use ($config): void {
 
     if ($username === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $username)) {
         http_response_code(404);
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -838,6 +854,7 @@ $authorPageHandler = function (array $params) use ($config): void {
         if (!headers_sent()) {
             http_response_code(404);
         }
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -859,6 +876,7 @@ $authorPageHandler = function (array $params) use ($config): void {
             http_response_code(404);
         }
         $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -1006,6 +1024,7 @@ $categoryFeedHandler = function (array $params) use ($config, $renderRssFeed): v
     $slug = Security::getSafeString($params, 'slug');
     if ($slug === '') {
         http_response_code(404);
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -1025,6 +1044,7 @@ $categoryFeedHandler = function (array $params) use ($config, $renderRssFeed): v
         if (!headers_sent()) {
             http_response_code(404);
         }
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -1475,6 +1495,7 @@ $router->get('/{slug}/', function (array $params) use ($config): void {
     $reserved = ['admin', 'api', 'uploads', 'assets', 'storage', 'busca', 'feed', 'sitemap', 'page', 'categoria', 'tag', 'noticia', 'blog', 'autor'];
     if (in_array(strtolower($slug), $reserved, true)) {
         http_response_code(404);
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -1542,11 +1563,13 @@ $router->get('/{slug}/', function (array $params) use ($config): void {
         if ($page) {
             header('X-Accel-Expires: 3600'); // 60 minutos de cache para página institucional
             $pageTitle = (!empty($page['seo_title']) ? $page['seo_title'] : $page['title']) . ' - ' . $config['app']['name'];
+            $seoContext = ['type' => 'page', 'page' => $page];
             require ThemeManager::getTemplateFile('page.php');
             return;
         }
 
         http_response_code(404);
+        $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
         return;
     }
@@ -1554,7 +1577,7 @@ $router->get('/{slug}/', function (array $params) use ($config): void {
     // Buscar até 4 notícias relacionadas da mesma categoria para retenção de audiência (com cache de 30m)
     $relatedPosts = ObjectCache::remember("related:{$post['category']}:{$post['id']}", 1800, function () use ($post, $nowUtc): array {
         return Database::fetchAll(
-            "SELECT id, slug, title, summary, category, featured_image, published_at 
+            "SELECT id, slug, title, summary, category, featured_image, featured_media_id, published_at 
              FROM posts 
              WHERE category = ? AND status = 'published' AND id != ? AND published_at <= ?
              ORDER BY published_at DESC LIMIT 4",
@@ -1614,6 +1637,7 @@ $router->setNotFound(function () use ($config): void {
     if (!headers_sent()) {
         http_response_code(404);
     }
+    $seoContext = ['type' => '404'];
     $template404 = ThemeManager::getTemplateFile('404.php');
     if (file_exists($template404)) {
         require $template404;

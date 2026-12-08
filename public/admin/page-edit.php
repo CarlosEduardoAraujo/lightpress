@@ -15,6 +15,7 @@ use LightPress\Core\Schema;
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\CacheManager;
 use LightPress\Core\ObjectCache;
+use LightPress\Core\Seo;
 
 $currentUser = Security::requireAuth(null, ['admin', 'editor'], $config);
 
@@ -49,6 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $featuredImage = $featuredImageRaw !== '' ? BlockCompiler::sanitizeImageUrl($featuredImageRaw) : null;
         $seoTitle = Security::getSafeString($_POST, 'seo_title');
         $seoDesc = Security::getSafeString($_POST, 'seo_description');
+        $focusKeyword = Security::getSafeString($_POST, 'focus_keyword');
+        $discoverTitle = Security::getSafeString($_POST, 'discover_title');
         
         $statusRaw = Security::getSafeString($_POST, 'status', 'published');
         $status = in_array($statusRaw, ['published', 'draft', 'archived'], true) ? $statusRaw : 'published';
@@ -89,9 +92,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($pageId === 0) {
                         // Criar nova página
                         Database::query(
-                            "INSERT INTO pages (user_id, slug, title, content_html, featured_image, seo_title, seo_description, status) 
-                             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                            [(int)$currentUser['id'], $slug, $title, $contentHtml, $featuredImage ?: null, $seoTitle ?: null, $seoDesc ?: null, $status]
+                            "INSERT INTO pages (user_id, slug, title, content_html, featured_image, seo_title, seo_description, focus_keyword, discover_title, status) 
+                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            [(int)$currentUser['id'], $slug, $title, $contentHtml, $featuredImage ?: null, $seoTitle ?: null, $seoDesc ?: null, $focusKeyword ?: null, $discoverTitle ?: null, $status]
                         );
                         $newId = (int)Database::lastInsertId();
 
@@ -117,9 +120,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         // Atualizar página existente
                         Database::query(
                             "UPDATE pages 
-                             SET slug = ?, title = ?, content_html = ?, featured_image = ?, seo_title = ?, seo_description = ?, status = ? 
+                             SET slug = ?, title = ?, content_html = ?, featured_image = ?, seo_title = ?, seo_description = ?, focus_keyword = ?, discover_title = ?, status = ? 
                              WHERE id = ?",
-                            [$slug, $title, $contentHtml, $featuredImage ?: null, $seoTitle ?: null, $seoDesc ?: null, $status, $pageId]
+                            [$slug, $title, $contentHtml, $featuredImage ?: null, $seoTitle ?: null, $seoDesc ?: null, $focusKeyword ?: null, $discoverTitle ?: null, $status, $pageId]
                         );
 
                         // Invalidação de Cache de Objetos e Purga no Nginx
@@ -487,6 +490,14 @@ require __DIR__ . '/header.php';
                     <div class="card">
                         <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 1rem; color: #334155;">Imagem de Destaque</h3>
                         <input type="hidden" id="featured_image" name="featured_image" value="<?= Security::e($page['featured_image'] ?? '') ?>">
+                        <?php
+                            $initialFeatWidth = 0;
+                            if (!empty($page['featured_image'])) {
+                                $dims = Seo::getImageDimensions((string)$page['featured_image']);
+                                $initialFeatWidth = (int)($dims['width'] ?? 0);
+                            }
+                            $showInitialDiscoverWarn = ($initialFeatWidth > 0 && $initialFeatWidth < 1200);
+                        ?>
                         
                         <div id="featuredPreviewBox" style="<?= empty($page['featured_image']) ? 'display: none;' : '' ?> margin-bottom: 0.75rem;">
                             <div style="position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: #f1f5f9;">
@@ -497,23 +508,70 @@ require __DIR__ . '/header.php';
                             </div>
                         </div>
 
+                        <div id="discoverImageWarning" style="<?= $showInitialDiscoverWarn ? 'display: block;' : 'display: none;' ?> background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; border-radius: var(--radius-sm); padding: 0.55rem 0.75rem; font-size: 0.78rem; line-height: 1.4; margin-bottom: 0.75rem;">
+                            ⚠️ <strong>Atenção (Google Discover):</strong> Esta imagem tem <span id="discoverWarnWidth"><?= $initialFeatWidth ?></span>px de largura (&lt; 1200px) e não terá destaque grande no Discover.
+                        </div>
+
                         <button type="button" class="btn btn-secondary" onclick="openMediaModal('featured')" style="width: 100%;">
                             <span>📷</span> Selecionar da Biblioteca
                         </button>
                     </div>
 
-                    <!-- Bloco de SEO Completo -->
+                    <!-- Bloco de SEO Completo com Primary Focus Keyword -->
                     <div class="card">
                         <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 1rem; color: #334155;">SEO Nativo</h3>
+
+                        <div class="form-group">
+                            <label for="focus_keyword">Palavra-chave Principal (Focus Keyword)</label>
+                            <input type="text" id="focus_keyword" name="focus_keyword" value="<?= Security::e($page['focus_keyword'] ?? '') ?>" placeholder="ex: otimização core web vitals">
+                            <span style="font-size: 0.72rem; color: var(--text-muted);">Termo central para ranqueamento no Google</span>
+                        </div>
                         
                         <div class="form-group">
-                            <label for="seo_title">Título SEO (Tag Title)</label>
-                            <input type="text" id="seo_title" name="seo_title" value="<?= Security::e($page['seo_title'] ?? '') ?>" placeholder="Título nos motores de busca (Google)">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <label for="seo_title" style="margin-bottom: 0;">Título SEO (Tag Title)</label>
+                                <span id="seoTitleCounter" class="tabular-nums" style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">0 / 60</span>
+                            </div>
+                            <input type="text" id="seo_title" name="seo_title" value="<?= Security::e($page['seo_title'] ?? '') ?>" placeholder="Título nos motores de busca (Google)" style="margin-top: 0.35rem;">
+                            <div class="lp-progress"><div class="lp-progress-bar" id="seoTitleBar" style="width: 0%;"></div></div>
                         </div>
 
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="seo_description">Meta Description</label>
-                            <textarea id="seo_description" name="seo_description" rows="3" placeholder="Resumo de até 160 caracteres exibido na página de resultados..."><?= Security::e($page['seo_description'] ?? '') ?></textarea>
+                        <div class="form-group">
+                            <label for="discover_title">Título Discover / Redes Sociais (og:title — opcional)</label>
+                            <input type="text" id="discover_title" name="discover_title" value="<?= Security::e($page['discover_title'] ?? '') ?>" placeholder="Opcional: título de maior CTR para Discover e social (usa H1/SEO se vazio)">
+                            <span style="font-size: 0.72rem; color: var(--text-muted);">Permite otimizar o <code>&lt;title&gt;</code> para Search e o <code>og:title</code> para Discover simultaneamente.</span>
+                        </div>
+
+                        <div class="form-group">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <label for="seo_description" style="margin-bottom: 0;">Meta Description</label>
+                                <span id="seoDescCounter" class="tabular-nums" style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">0 / 160</span>
+                            </div>
+                            <textarea id="seo_description" name="seo_description" rows="3" placeholder="Resumo de até 160 caracteres exibido na página de resultados..." style="margin-top: 0.35rem;"><?= Security::e($page['seo_description'] ?? '') ?></textarea>
+                            <div class="lp-progress"><div class="lp-progress-bar" id="seoDescBar" style="width: 0%;"></div></div>
+                        </div>
+
+                        <!-- Prévia ao Vivo no Google (SERP Preview) -->
+                        <div style="background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.9rem 1rem; margin-top: 0.5rem;">
+                            <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 0.45rem;">
+                                Prévia no Google (SERP)
+                            </div>
+                            <?php
+                                $serpOrigin = rtrim((string)($config['app']['canonical_origin'] ?? ''), '/');
+                                if ($serpOrigin === '' && !empty($_SERVER['HTTP_HOST'])) {
+                                    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                                    $serpOrigin = $scheme . '://' . $_SERVER['HTTP_HOST'];
+                                }
+                            ?>
+                            <div id="serpUrl" style="font-size: 0.76rem; color: var(--success-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <?= Security::e($serpOrigin) ?>/<span id="serpSlug"><?= Security::e($page['slug'] ?? 'url-da-pagina') ?></span>/
+                            </div>
+                            <div id="serpTitle" style="font-size: 1rem; font-weight: 700; color: #1a0dab; line-height: 1.3; margin: 0.15rem 0 0.25rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                <?= Security::e(!empty($page['seo_title']) ? $page['seo_title'] : ($page['title'] ?? 'Título da sua página aparecerá aqui')) ?>
+                            </div>
+                            <div id="serpDesc" style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                <?= Security::e(!empty($page['seo_description']) ? $page['seo_description'] : 'A descrição da página exibida nos resultados de busca aparecerá aqui.') ?>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1736,10 +1794,11 @@ require __DIR__ . '/header.php';
             await saveMediaMetaInModal(selectedMediaItem);
 
             if (currentModalTarget === 'featured') {
-                var url = selectedMediaItem.full_url;
+                var url = selectedMediaItem.full_hd_url || selectedMediaItem.full_url;
                 document.getElementById('featured_image').value = url;
                 document.getElementById('featuredPreviewImg').src = url;
                 document.getElementById('featuredPreviewBox').style.display = 'block';
+                updateDiscoverWidthWarning(parseInt(selectedMediaItem.width || 0, 10));
             } else if (currentModalTarget === 'content') {
                 var safeUrl = escapeHtml(selectedMediaItem.full_url);
                 var altInput = document.getElementById('modalAltTextInput');
@@ -1764,11 +1823,96 @@ require __DIR__ . '/header.php';
             closeMediaModal();
         }
 
+        function updateDiscoverWidthWarning(width) {
+            var box = document.getElementById('discoverImageWarning');
+            var span = document.getElementById('discoverWarnWidth');
+            if (!box || !span) return;
+            if (width > 0 && width < 1200) {
+                span.textContent = String(width);
+                box.style.display = 'block';
+            } else {
+                box.style.display = 'none';
+            }
+        }
+
         function removeFeaturedImage() {
             document.getElementById('featured_image').value = '';
             document.getElementById('featuredPreviewImg').src = '';
             document.getElementById('featuredPreviewBox').style.display = 'none';
+            updateDiscoverWidthWarning(0);
         }
+
+        // SERP Preview & Contadores de SEO ao Vivo
+        (function () {
+            var titleEl = document.getElementById('title');
+            var slugEl = document.getElementById('slug');
+            var seoTitleEl = document.getElementById('seo_title');
+            var seoDescEl = document.getElementById('seo_description');
+
+            var titleCounter = document.getElementById('seoTitleCounter');
+            var titleBar = document.getElementById('seoTitleBar');
+            var descCounter = document.getElementById('seoDescCounter');
+            var descBar = document.getElementById('seoDescBar');
+
+            var serpTitle = document.getElementById('serpTitle');
+            var serpSlug = document.getElementById('serpSlug');
+            var serpDesc = document.getElementById('serpDesc');
+
+            function updateSeoWidgets() {
+                var effectiveTitle = (seoTitleEl && seoTitleEl.value.trim()) ? seoTitleEl.value.trim() : (titleEl ? titleEl.value.trim() : '');
+                var effectiveDesc = (seoDescEl && seoDescEl.value.trim()) ? seoDescEl.value.trim() : '';
+                var effectiveSlug = (slugEl && slugEl.value.trim()) ? slugEl.value.trim() : 'url-da-pagina';
+
+                var tLen = effectiveTitle.length;
+                if (titleCounter && titleBar) {
+                    titleCounter.textContent = tLen + ' / 60';
+                    var tPct = Math.min(100, Math.round((tLen / 60) * 100));
+                    titleBar.style.width = tPct + '%';
+                    if (tLen === 0) {
+                        titleBar.style.background = 'var(--border-strong)';
+                        titleCounter.style.color = 'var(--text-muted)';
+                    } else if (tLen >= 35 && tLen <= 60) {
+                        titleBar.style.background = 'var(--success)';
+                        titleCounter.style.color = 'var(--success-text)';
+                    } else if (tLen <= 70) {
+                        titleBar.style.background = 'var(--warning)';
+                        titleCounter.style.color = 'var(--warning-text)';
+                    } else {
+                        titleBar.style.background = 'var(--danger)';
+                        titleCounter.style.color = 'var(--danger-text)';
+                    }
+                }
+
+                var dLen = effectiveDesc.length;
+                if (descCounter && descBar) {
+                    descCounter.textContent = dLen + ' / 160';
+                    var dPct = Math.min(100, Math.round((dLen / 160) * 100));
+                    descBar.style.width = dPct + '%';
+                    if (dLen === 0) {
+                        descBar.style.background = 'var(--border-strong)';
+                        descCounter.style.color = 'var(--text-muted)';
+                    } else if (dLen >= 100 && dLen <= 160) {
+                        descBar.style.background = 'var(--success)';
+                        descCounter.style.color = 'var(--success-text)';
+                    } else if (dLen <= 175) {
+                        descBar.style.background = 'var(--warning)';
+                        descCounter.style.color = 'var(--warning-text)';
+                    } else {
+                        descBar.style.background = 'var(--danger)';
+                        descCounter.style.color = 'var(--danger-text)';
+                    }
+                }
+
+                if (serpTitle) serpTitle.textContent = effectiveTitle || 'Título da sua página aparecerá aqui';
+                if (serpSlug) serpSlug.textContent = effectiveSlug;
+                if (serpDesc) serpDesc.textContent = effectiveDesc || 'A descrição da página exibida nos resultados de busca aparecerá aqui.';
+            }
+
+            [titleEl, slugEl, seoTitleEl, seoDescEl].forEach(function (el) {
+                if (el) el.addEventListener('input', updateSeoWidgets);
+            });
+            updateSeoWidgets();
+        })();
 
         // Auto-Save Local de Segurança (localStorage)
         (function () {

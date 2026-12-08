@@ -37,27 +37,48 @@ class Seo
     {
         $siteName = $appConfig['app']['name'] ?? 'SpeedPress';
         $canonicalOrigin = rtrim($appConfig['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
+        $contextType = (string)($context['type'] ?? '');
+
+        // Páginas não indexáveis (busca interna e erro 404): apenas noindex, sem canonical
+        if ($post === null && in_array($contextType, ['search', '404'], true)) {
+            return '<meta name="robots" content="noindex, follow">';
+        }
+
+        $faviconRaw = (string)($appConfig['app']['favicon'] ?? '');
+        $webpFavicon = !empty($faviconRaw) ? ImageProcessor::toWebpUrl($faviconRaw) : '/favicon.webp';
+        if (!str_ends_with(strtolower($webpFavicon), '.webp')) {
+            $webpFavicon = preg_replace('~\.[a-z0-9]+$~i', '.webp', $webpFavicon) ?? $webpFavicon;
+        }
+        $defaultFaviconImage = str_starts_with($webpFavicon, 'http')
+            ? $webpFavicon
+            : "{$canonicalOrigin}" . (str_starts_with($webpFavicon, '/') ? $webpFavicon : "/{$webpFavicon}");
+
+        $emitCanonicalAndRobots = false;
+        $robotsContent = 'index, max-snippet:-1, max-image-preview:large, max-video-preview:-1, follow';
+        $imageAlt = '';
 
         if ($post !== null) {
             $title = !empty($post['discover_title']) ? (string)$post['discover_title'] : (string)$post['title'];
-            $description = !empty($post['seo_description']) ? $post['seo_description'] : ($post['summary'] ?? '');
-            $url = "{$canonicalOrigin}/" . Security::e($post['slug'] ?? '') . '/';
-            $rawImage = !empty($post['featured_image']) ? (str_starts_with($post['featured_image'], 'http') ? $post['featured_image'] : "{$canonicalOrigin}{$post['featured_image']}") : '';
+            $description = !empty($post['seo_description']) ? (string)$post['seo_description'] : (string)($post['summary'] ?? '');
+            $url = "{$canonicalOrigin}/" . rawurlencode((string)($post['slug'] ?? '')) . '/';
+            $rawImage = !empty($post['featured_image']) ? (str_starts_with((string)$post['featured_image'], 'http') ? (string)$post['featured_image'] : "{$canonicalOrigin}/" . ltrim((string)$post['featured_image'], '/')) : '';
             // Forçar WebP para Open Graph e Twitter Cards (redes sociais como X/Twitter ainda não aceitam AVIF)
             $image = !empty($rawImage) ? ImageProcessor::toWebpUrl($rawImage) : '';
-            $secureImageUrl = !empty($image) ? preg_replace('~^http://~i', 'https://', $image) : '';
-            $avifImage = !empty($rawImage) 
-                ? (ImageProcessor::hasAvifVariant($rawImage, $post['featured_media_id'] ?? null) ? ImageProcessor::toAvifUrl($rawImage) : ImageProcessor::toWebpUrl($rawImage)) 
+            $secureImageUrl = !empty($image) ? (preg_replace('~^http://~i', 'https://', $image) ?? '') : '';
+            $avifImage = !empty($rawImage)
+                ? (ImageProcessor::hasAvifVariant($rawImage, $post['featured_media_id'] ?? null) ? ImageProcessor::toAvifUrl($rawImage) : ImageProcessor::toWebpUrl($rawImage))
                 : '';
             $type = 'article';
             $keywords = !empty($post['focus_keyword']) ? trim((string)$post['focus_keyword']) : (!empty($post['tags']) ? trim((string)$post['tags']) : '');
             $imgDimensions = !empty($image) ? self::getImageDimensions($image) : null;
-        } elseif (($context['type'] ?? '') === 'author' && !empty($context['author']) && is_array($context['author'])) {
+            $imageAlt = $title;
+            $emitCanonicalAndRobots = true;
+        } elseif ($contextType === 'author' && !empty($context['author']) && is_array($context['author'])) {
             $author = $context['author'];
             $authorUsername = (string)($author['username'] ?? '');
             $authorName = (string)($author['name'] ?? $authorUsername);
             $pageNum = max(1, (int)($context['page'] ?? 1));
-            $title = $authorName . (!empty($author['job_title']) ? ' - ' . $author['job_title'] : '') . " | {$siteName}";
+            $title = $authorName . (!empty($author['job_title']) ? ' - ' . $author['job_title'] : '') . ($pageNum > 1 ? " - Página {$pageNum}" : '') . " | {$siteName}";
             $description = !empty($author['bio'])
                 ? (string)$author['bio']
                 : "Perfil editorial, biografia e artigos publicados por {$authorName} no {$siteName}.";
@@ -67,46 +88,130 @@ class Seo
                 $webpAvatar = ImageProcessor::toWebpUrl($rawAvatar);
                 $image = str_starts_with($webpAvatar, 'http') ? $webpAvatar : "{$canonicalOrigin}/" . ltrim($webpAvatar, '/');
             } else {
-                $faviconRaw = $appConfig['app']['favicon'] ?? '';
-                $webpFavicon = !empty($faviconRaw) ? ImageProcessor::toWebpUrl($faviconRaw) : '/favicon.webp';
-                $image = str_starts_with($webpFavicon, 'http') ? $webpFavicon : "{$canonicalOrigin}{$webpFavicon}";
+                $image = $defaultFaviconImage;
             }
             $type = 'profile';
-            $secureImageUrl = !empty($image) ? preg_replace('~^http://~i', 'https://', $image) : '';
+            $secureImageUrl = !empty($image) ? (preg_replace('~^http://~i', 'https://', $image) ?? '') : '';
             $avifImage = '';
             $keywords = '';
             $imgDimensions = null;
-        } else {
-            $title = $siteName . ' - ' . (!empty($appConfig['app']['description']) ? $appConfig['app']['description'] : 'Portal de Notícias');
-            $description = !empty($appConfig['app']['description']) ? $appConfig['app']['description'] : 'Notícias, coberturas em tempo real e análises aprofundadas com máxima velocidade.';
-            $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
-            $url = "{$canonicalOrigin}" . (str_starts_with($requestUri, '/') ? $requestUri : "/{$requestUri}");
-
-            // Para Home, Categorias, Tags e demais páginas não-artigo:
-            // og:image e twitter:image devem ser o mesmo do favicon e SEMPRE .webp
-            $faviconRaw = $appConfig['app']['favicon'] ?? '';
-            if (!empty($faviconRaw)) {
-                $webpFavicon = ImageProcessor::toWebpUrl($faviconRaw);
+            $imageAlt = $authorName;
+            $robotsContent = 'index, max-snippet:-1, max-image-preview:large, follow';
+            $emitCanonicalAndRobots = true;
+        } elseif ($contextType === 'page' && !empty($context['page']) && is_array($context['page'])) {
+            $pg = $context['page'];
+            $pgSlug = trim((string)($pg['slug'] ?? ''), '/');
+            $pgSeoTitle = trim((string)($pg['seo_title'] ?? ''));
+            $pgDiscoverTitle = trim((string)($pg['discover_title'] ?? ''));
+            $pgTitle = trim((string)($pg['title'] ?? $siteName));
+            $title = $pgDiscoverTitle !== '' ? $pgDiscoverTitle : ($pgSeoTitle !== '' ? $pgSeoTitle : $pgTitle);
+            $description = !empty($pg['seo_description'])
+                ? (string)$pg['seo_description']
+                : (string)($appConfig['app']['description'] ?? '');
+            $url = $pgSlug !== '' ? "{$canonicalOrigin}/" . rawurlencode($pgSlug) . '/' : "{$canonicalOrigin}/";
+            $rawImage = !empty($pg['featured_image'])
+                ? (str_starts_with((string)$pg['featured_image'], 'http') ? (string)$pg['featured_image'] : "{$canonicalOrigin}/" . ltrim((string)$pg['featured_image'], '/'))
+                : '';
+            if ($rawImage !== '') {
+                $image = ImageProcessor::toWebpUrl($rawImage);
+                $secureImageUrl = preg_replace('~^http://~i', 'https://', $image) ?? '';
+                $avifImage = ImageProcessor::hasAvifVariant($rawImage, null) ? ImageProcessor::toAvifUrl($rawImage) : $image;
+                $imgDimensions = self::getImageDimensions($image);
             } else {
-                $webpFavicon = '/favicon.webp';
+                $image = $defaultFaviconImage;
+                $secureImageUrl = '';
+                $avifImage = '';
+                $imgDimensions = null;
             }
-            if (!str_ends_with(strtolower($webpFavicon), '.webp')) {
-                $webpFavicon = preg_replace('~\.[a-z0-9]+$~i', '.webp', $webpFavicon) ?? $webpFavicon;
-            }
-            $image = str_starts_with($webpFavicon, 'http') ? $webpFavicon : "{$canonicalOrigin}{$webpFavicon}";
+            $type = 'website';
+            $keywords = !empty($pg['focus_keyword']) ? trim((string)$pg['focus_keyword']) : '';
+            $imageAlt = $title;
+            $emitCanonicalAndRobots = true;
+        } elseif ($contextType === 'category' && !empty($context['category']) && is_array($context['category'])) {
+            $cat = $context['category'];
+            $catSlug = (string)($cat['slug'] ?? '');
+            $catName = (string)($cat['name'] ?? $catSlug);
+            $pageNum = max(1, (int)($context['page'] ?? 1));
+            $title = $catName . ($pageNum > 1 ? " - Página {$pageNum}" : '') . " | {$siteName}";
+            $description = !empty($cat['description'])
+                ? (string)$cat['description']
+                : "Notícias, análises e publicações sobre {$catName} no {$siteName}.";
+            $url = "{$canonicalOrigin}/categoria/" . rawurlencode($catSlug) . '/' . ($pageNum > 1 ? "page/{$pageNum}/" : '');
+            $image = $defaultFaviconImage;
             $type = 'website';
             $secureImageUrl = '';
             $avifImage = '';
             $keywords = '';
             $imgDimensions = null;
+            $imageAlt = $catName;
+            $emitCanonicalAndRobots = true;
+        } elseif ($contextType === 'tag' && !empty($context['tag_slug'])) {
+            $tagSlug = (string)$context['tag_slug'];
+            $tagName = (string)($context['tag_name'] ?? $tagSlug);
+            $pageNum = max(1, (int)($context['page'] ?? 1));
+            $title = "#{$tagName}" . ($pageNum > 1 ? " - Página {$pageNum}" : '') . " | {$siteName}";
+            $description = "Artigos, novidades e análises completas sobre #{$tagName} no {$siteName}.";
+            $url = "{$canonicalOrigin}/tag/" . rawurlencode($tagSlug) . '/' . ($pageNum > 1 ? "page/{$pageNum}/" : '');
+            $image = $defaultFaviconImage;
+            $type = 'website';
+            $secureImageUrl = '';
+            $avifImage = '';
+            $keywords = '';
+            $imgDimensions = null;
+            $imageAlt = "#{$tagName}";
+            $emitCanonicalAndRobots = true;
+        } elseif ($contextType === 'blog') {
+            $pageNum = max(1, (int)($context['page'] ?? 1));
+            $title = 'Blog & Artigos' . ($pageNum > 1 ? " - Página {$pageNum}" : '') . " | {$siteName}";
+            $description = !empty($appConfig['app']['description'])
+                ? (string)$appConfig['app']['description']
+                : "Artigos técnicos, guias e novidades do {$siteName}.";
+            $url = "{$canonicalOrigin}/blog/" . ($pageNum > 1 ? "page/{$pageNum}/" : '');
+            $image = $defaultFaviconImage;
+            $type = 'website';
+            $secureImageUrl = '';
+            $avifImage = '';
+            $keywords = '';
+            $imgDimensions = null;
+            $imageAlt = $title;
+            $emitCanonicalAndRobots = true;
+        } elseif ($contextType === 'home') {
+            $pageNum = max(1, (int)($context['page'] ?? 1));
+            $siteDesc = !empty($appConfig['app']['description']) ? (string)$appConfig['app']['description'] : 'Portal de Notícias';
+            $title = $siteName . ' - ' . $siteDesc . ($pageNum > 1 ? " - Página {$pageNum}" : '');
+            $description = !empty($appConfig['app']['description'])
+                ? (string)$appConfig['app']['description']
+                : 'Notícias, coberturas em tempo real e análises aprofundadas com máxima velocidade.';
+            $url = "{$canonicalOrigin}/" . ($pageNum > 1 ? "page/{$pageNum}/" : '');
+            $image = $defaultFaviconImage;
+            $type = 'website';
+            $secureImageUrl = '';
+            $avifImage = '';
+            $keywords = '';
+            $imgDimensions = null;
+            $imageAlt = $siteName;
+            $emitCanonicalAndRobots = true;
+        } else {
+            $title = $siteName . ' - ' . (!empty($appConfig['app']['description']) ? (string)$appConfig['app']['description'] : 'Portal de Notícias');
+            $description = !empty($appConfig['app']['description']) ? (string)$appConfig['app']['description'] : 'Notícias, coberturas em tempo real e análises aprofundadas com máxima velocidade.';
+            $requestPath = parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
+            $url = "{$canonicalOrigin}" . (str_starts_with($requestPath, '/') ? $requestPath : "/{$requestPath}");
+            $image = $defaultFaviconImage;
+            $type = 'website';
+            $secureImageUrl = '';
+            $avifImage = '';
+            $keywords = '';
+            $imgDimensions = null;
+            $imageAlt = $siteName;
         }
 
         $html = [];
 
-        // Metadados específicos de Notícias / Artigos
-        if ($post !== null) {
-            $html[] = "<meta name='robots' content='index, max-snippet:-1, max-image-preview:large, max-video-preview:-1, follow' />";
-            $html[] = '<meta name="google" content="nositelinkssearchbox" >';
+        if ($emitCanonicalAndRobots) {
+            $html[] = "<meta name='robots' content='{$robotsContent}' />";
+            if ($post !== null) {
+                $html[] = '<meta name="google" content="nositelinkssearchbox" >';
+            }
             if ($imgDimensions !== null) {
                 $html[] = '<meta property="og:image:height" content="' . $imgDimensions['height'] . '" />';
                 $html[] = '<meta property="og:image:width" content="' . $imgDimensions['width'] . '" />';
@@ -118,15 +223,10 @@ class Seo
             if (!empty($keywords)) {
                 $html[] = '<meta name="keywords" content="' . Security::e($keywords) . '">';
             }
-        } elseif (($context['type'] ?? '') === 'author') {
-            $html[] = "<meta name='robots' content='index, max-snippet:-1, max-image-preview:large, follow' />";
-            $html[] = '<link rel="canonical" href="' . Security::e($url) . '" />';
-            if (!empty($description)) {
-                $html[] = '<meta name="description" content="' . Security::e($description) . '">';
-            }
         }
 
         // Open Graph
+        $html[] = '<meta property="og:locale" content="pt_BR">';
         $html[] = '<meta property="og:site_name" content="' . Security::e($siteName) . '">';
         $html[] = '<meta property="og:title" content="' . Security::e($title) . '">';
         $html[] = '<meta property="og:description" content="' . Security::e($description) . '">';
@@ -134,14 +234,17 @@ class Seo
         $html[] = '<meta property="og:type" content="' . Security::e($type) . '">';
         if (!empty($image)) {
             $html[] = '<meta property="og:image" content="' . Security::e($image) . '">';
-            if ($post !== null && !empty($secureImageUrl)) {
+            if (!empty($imageAlt)) {
+                $html[] = '<meta property="og:image:alt" content="' . Security::e($imageAlt) . '">';
+            }
+            if (!empty($secureImageUrl) && ($post !== null || $contextType === 'page')) {
                 $html[] = '<meta property="og:secure_url" content="' . Security::e($secureImageUrl) . '" />';
             }
         }
 
         // Twitter Cards
         $html[] = '<meta name="twitter:card" content="summary_large_image">';
-        if ($post !== null) {
+        if ($post !== null || $contextType === 'page') {
             $html[] = '<meta name="twitter:url" content="' . Security::e($url) . '" />';
         }
         $html[] = '<meta name="twitter:title" content="' . Security::e($title) . '">';
@@ -150,7 +253,7 @@ class Seo
             $html[] = '<meta name="twitter:image" content="' . Security::e($image) . '">';
         }
 
-        if ($post !== null && !empty($avifImage)) {
+        if (!empty($avifImage) && ($post !== null || $contextType === 'page')) {
             $html[] = '<meta name="thumbnail" content="' . Security::e($avifImage) . '">';
         }
 
@@ -287,30 +390,46 @@ class Seo
             $categorySlug = trim((string)($post['category'] ?? 'geral'));
             $categoryLabel = self::resolveCategoryName($categorySlug);
 
-            // 3. BreadcrumbList para Artigo
+            // 3. BreadcrumbList para Artigo (4 níveis em temas corporate; 3 níveis em temas news)
+            $isCorporateTheme = false;
+            try {
+                $isCorporateTheme = (ThemeManager::getActiveThemeType() === 'corporate');
+            } catch (\Throwable) {
+                $isCorporateTheme = false;
+            }
+            $breadcrumbItems = [
+                [
+                    '@type' => 'ListItem',
+                    'position' => 1,
+                    'name' => 'Home',
+                    'item' => "{$canonicalOrigin}/",
+                ],
+            ];
+            $nextPos = 2;
+            if ($isCorporateTheme) {
+                $breadcrumbItems[] = [
+                    '@type' => 'ListItem',
+                    'position' => $nextPos++,
+                    'name' => 'Blog',
+                    'item' => "{$canonicalOrigin}/blog/",
+                ];
+            }
+            $breadcrumbItems[] = [
+                '@type' => 'ListItem',
+                'position' => $nextPos++,
+                'name' => $categoryLabel,
+                'item' => "{$canonicalOrigin}/categoria/" . rawurlencode($categorySlug) . '/',
+            ];
+            $breadcrumbItems[] = [
+                '@type' => 'ListItem',
+                'position' => $nextPos,
+                'name' => (string)$post['title'],
+                'item' => $postUrl,
+            ];
             $graph[] = [
                 '@type' => 'BreadcrumbList',
                 '@id' => "{$postUrl}#breadcrumb",
-                'itemListElement' => [
-                    [
-                        '@type' => 'ListItem',
-                        'position' => 1,
-                        'name' => 'Home',
-                        'item' => "{$canonicalOrigin}/",
-                    ],
-                    [
-                        '@type' => 'ListItem',
-                        'position' => 2,
-                        'name' => $categoryLabel,
-                        'item' => "{$canonicalOrigin}/categoria/" . rawurlencode($categorySlug) . '/',
-                    ],
-                    [
-                        '@type' => 'ListItem',
-                        'position' => 3,
-                        'name' => (string)$post['title'],
-                        'item' => $postUrl,
-                    ],
-                ],
+                'itemListElement' => $breadcrumbItems,
             ];
 
             // 4. Autor E-E-A-T
@@ -517,6 +636,38 @@ class Seo
                     ['@type' => 'ListItem', 'position' => 2, 'name' => "#{$tagName}", 'item' => $tagUrl],
                 ],
             ];
+        } elseif (($context['type'] ?? '') === 'blog') {
+            $blogUrl = "{$canonicalOrigin}/blog/";
+            $graph[] = [
+                '@type' => 'BreadcrumbList',
+                '@id' => "{$blogUrl}#breadcrumb",
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => "{$canonicalOrigin}/"],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blog', 'item' => $blogUrl],
+                ],
+            ];
+        } elseif (($context['type'] ?? '') === 'page' && !empty($context['page']) && is_array($context['page'])) {
+            $pg = $context['page'];
+            $pgSlug = trim((string)($pg['slug'] ?? ''), '/');
+            $pgTitle = (string)($pg['title'] ?? $siteName);
+            $pgUrl = $pgSlug !== '' ? "{$canonicalOrigin}/" . rawurlencode($pgSlug) . '/' : "{$canonicalOrigin}/";
+            $graph[] = [
+                '@type' => 'WebPage',
+                '@id' => "{$pgUrl}#webpage",
+                'url' => $pgUrl,
+                'name' => !empty($pg['seo_title']) ? (string)$pg['seo_title'] : $pgTitle,
+                'isPartOf' => ['@id' => $websiteId],
+            ];
+            if (empty($context['custom_breadcrumb'])) {
+                $graph[] = [
+                    '@type' => 'BreadcrumbList',
+                    '@id' => "{$pgUrl}#breadcrumb",
+                    'itemListElement' => [
+                        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => "{$canonicalOrigin}/"],
+                        ['@type' => 'ListItem', 'position' => 2, 'name' => $pgTitle, 'item' => $pgUrl],
+                    ],
+                ];
+            }
         }
 
         $schema = [
@@ -563,7 +714,7 @@ class Seo
     /**
      * Resolve o nome legível de uma categoria a partir do slug (com cache em memória e fallback).
      */
-    private static function resolveCategoryName(string $slug): string
+    public static function resolveCategoryName(string $slug): string
     {
         static $catMap = null;
         if ($catMap === null) {

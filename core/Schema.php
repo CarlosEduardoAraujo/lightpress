@@ -29,6 +29,8 @@ class Schema
                 featured_image TEXT NULL,
                 seo_title TEXT NULL,
                 seo_description TEXT NULL,
+                focus_keyword TEXT NULL,
+                discover_title TEXT NULL,
                 status TEXT NOT NULL DEFAULT 'published',
                 views INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT (DATETIME('now')),
@@ -45,6 +47,8 @@ class Schema
                 `featured_image` VARCHAR(500) NULL,
                 `seo_title` VARCHAR(255) NULL,
                 `seo_description` VARCHAR(500) NULL,
+                `focus_keyword` VARCHAR(255) NULL,
+                `discover_title` VARCHAR(255) NULL,
                 `status` ENUM('published', 'draft', 'archived') NOT NULL DEFAULT 'published',
                 `views` BIGINT UNSIGNED NOT NULL DEFAULT 0,
                 `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -54,6 +58,7 @@ class Schema
         }
 
         self::ensureViewDedupeSchema($conn, $drv);
+        self::ensurePagesSeoSchema($conn, $drv);
 
         // Se a tabela estiver vazia, cria as páginas institucionais padrão
         $stmt = $conn->query("SELECT COUNT(*) FROM pages");
@@ -444,6 +449,8 @@ class Schema
                 featured_image TEXT NULL,
                 seo_title TEXT NULL,
                 seo_description TEXT NULL,
+                focus_keyword TEXT NULL,
+                discover_title TEXT NULL,
                 status TEXT NOT NULL DEFAULT 'published',
                 views INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT (DATETIME('now')),
@@ -766,6 +773,44 @@ class Schema
             }
         } catch (\Throwable $e) {
             error_log('[Schema] ensureDiscoverSeoSchema error: ' . $e->getMessage());
+        }
+        self::ensurePagesSeoSchema($pdo, $driver);
+    }
+
+    /**
+     * Garante de forma idempotente as colunas de SEO/Discover (`focus_keyword`, `discover_title`)
+     * na tabela `pages` em MySQL/MariaDB e SQLite.
+     */
+    public static function ensurePagesSeoSchema(PDO $pdo, string $driver = 'mysql'): void
+    {
+        static $checkedPages = false;
+        if ($checkedPages && PHP_SAPI !== 'cli') {
+            return;
+        }
+        $checkedPages = true;
+
+        try {
+            if ($driver === 'sqlite') {
+                $pageCols = array_column($pdo->query("PRAGMA table_info(pages)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+                foreach (['focus_keyword', 'discover_title'] as $col) {
+                    if (!in_array($col, $pageCols, true)) {
+                        $pdo->exec("ALTER TABLE pages ADD COLUMN {$col} TEXT NULL;");
+                    }
+                }
+            } else {
+                $pageSpecs = [
+                    'focus_keyword' => 'VARCHAR(255) NULL AFTER seo_description',
+                    'discover_title' => 'VARCHAR(255) NULL AFTER focus_keyword',
+                ];
+                foreach ($pageSpecs as $col => $def) {
+                    $exists = $pdo->query("SHOW COLUMNS FROM pages LIKE '{$col}'")->fetch();
+                    if (!$exists) {
+                        $pdo->exec("ALTER TABLE pages ADD COLUMN `{$col}` {$def}");
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('[Schema] ensurePagesSeoSchema error: ' . $e->getMessage());
         }
     }
 }

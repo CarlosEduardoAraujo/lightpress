@@ -227,6 +227,67 @@ assertDiscoverTest("Página de autor emite ProfilePage + Person no @graph",
     in_array('ProfilePage', $authorTypes, true) && in_array('Person', $authorTypes, true)
 );
 
+// Colunas de SEO/Discover em pages + renderMetaTags/renderJsonLd multi-rota
+$pageCols = array_column($pdo->query("PRAGMA table_info(pages)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+assertDiscoverTest("Schema pages possui focus_keyword e discover_title",
+    in_array('focus_keyword', $pageCols, true) && in_array('discover_title', $pageCols, true)
+);
+
+$homeMeta = Seo::renderMetaTags(null, $appConfig, ['type' => 'home', 'page' => 1]);
+$homeP2Meta = Seo::renderMetaTags(null, $appConfig, ['type' => 'home', 'page' => 2]);
+assertDiscoverTest("Home emite canonical limpa e max-image-preview:large",
+    str_contains($homeMeta, '<link rel="canonical" href="https://www.speedracing.com.br/" />')
+    && str_contains($homeMeta, 'max-image-preview:large')
+    && str_contains($homeP2Meta, '<link rel="canonical" href="https://www.speedracing.com.br/page/2/" />')
+);
+
+$blogMeta = Seo::renderMetaTags(null, $appConfig, ['type' => 'blog', 'page' => 2]);
+assertDiscoverTest("Blog paginado emite canonical /blog/page/2/",
+    str_contains($blogMeta, '<link rel="canonical" href="https://www.speedracing.com.br/blog/page/2/" />')
+);
+
+$catMeta = Seo::renderMetaTags(null, $appConfig, ['type' => 'category', 'category' => ['slug' => 'formula-1', 'name' => 'Fórmula 1', 'description' => 'Cobertura F1'], 'page' => 1]);
+$tagMeta = Seo::renderMetaTags(null, $appConfig, ['type' => 'tag', 'tag_slug' => 'interlagos', 'tag_name' => 'Interlagos', 'page' => 1]);
+assertDiscoverTest("Categoria e Tag emitem canonical, description e max-image-preview:large",
+    str_contains($catMeta, '<link rel="canonical" href="https://www.speedracing.com.br/categoria/formula-1/" />')
+    && str_contains($catMeta, 'content="Cobertura F1"')
+    && str_contains($tagMeta, '<link rel="canonical" href="https://www.speedracing.com.br/tag/interlagos/" />')
+);
+
+$pageRow = [
+    'slug' => 'consultoria-seo',
+    'title' => 'Consultoria SEO',
+    'seo_title' => 'Consultoria SEO Técnica',
+    'discover_title' => 'Consultoria SEO para Máxima Performance',
+    'seo_description' => 'Descrição da página de consultoria SEO.',
+    'focus_keyword' => 'consultoria seo',
+    'featured_image' => '/uploads/2026/03/consultoria.jpg',
+];
+$pageMeta = Seo::renderMetaTags(null, $appConfig, ['type' => 'page', 'page' => $pageRow]);
+assertDiscoverTest("Página emite canonical, og:title (discover_title), keywords e og:image WebP",
+    str_contains($pageMeta, '<link rel="canonical" href="https://www.speedracing.com.br/consultoria-seo/" />')
+    && str_contains($pageMeta, '<meta property="og:title" content="Consultoria SEO para Máxima Performance">')
+    && str_contains($pageMeta, '<meta name="keywords" content="consultoria seo">')
+    && str_contains($pageMeta, 'https://www.speedracing.com.br/uploads/2026/03/consultoria.webp')
+);
+
+$pageJsonLd = Seo::renderJsonLd(null, $appConfig, ['type' => 'page', 'page' => $pageRow]);
+$pageCustomJsonLd = Seo::renderJsonLd(null, $appConfig, ['type' => 'page', 'page' => $pageRow, 'custom_breadcrumb' => true]);
+assertDiscoverTest("JSON-LD de página emite WebPage + BreadcrumbList (e respeita custom_breadcrumb)",
+    str_contains($pageJsonLd, '"@type": "WebPage"')
+    && str_contains($pageJsonLd, '"@type": "BreadcrumbList"')
+    && str_contains($pageCustomJsonLd, '"@type": "WebPage"')
+    && !str_contains($pageCustomJsonLd, '"@type": "BreadcrumbList"')
+);
+
+$searchMeta = Seo::renderMetaTags(null, $appConfig, ['type' => 'search', 'query' => 'teste']);
+$notFoundMeta = Seo::renderMetaTags(null, $appConfig, ['type' => '404']);
+assertDiscoverTest("Busca e 404 emitem noindex, follow sem canonical",
+    str_contains($searchMeta, 'content="noindex, follow"') && !str_contains($searchMeta, 'rel="canonical"')
+    && str_contains($notFoundMeta, 'content="noindex, follow"') && !str_contains($notFoundMeta, 'rel="canonical"')
+);
+assertDiscoverTest("Seo::resolveCategoryName é público e resolve fallback", Seo::resolveCategoryName('formula-1') !== '');
+
 // -------------------------------------------------------------
 // 5. MarkdownExporter: ## Em Resumo e <details>
 // -------------------------------------------------------------
