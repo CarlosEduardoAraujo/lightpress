@@ -1532,6 +1532,24 @@ require __DIR__ . '/header.php';
             ensureCursorAfterTable(editorCanvas);
         }
 
+        function isInternalUrl(href) {
+            if (!href || typeof href !== 'string') return false;
+            var trimmed = href.trim();
+            if (!trimmed) return false;
+            if (trimmed.startsWith('#') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+                return true;
+            }
+            try {
+                var parsed = new URL(trimmed, window.location.origin);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.origin === window.location.origin;
+                }
+            } catch (e) {
+                return false;
+            }
+            return false;
+        }
+
         function cleanWordOrDocsHtml(html) {
             if (!html || typeof html !== 'string') return '';
 
@@ -1808,10 +1826,24 @@ require __DIR__ . '/header.php';
                         }
                     }
 
-                    // Limpar e blindar links
+                    // Limpar e blindar links: internos abrem na mesma guia; externos abrem em nova guia com proteção
                     if (tag === 'A') {
-                        node.setAttribute('target', '_blank');
-                        node.setAttribute('rel', 'noopener noreferrer');
+                        var hrefVal = (node.getAttribute('href') || '').trim();
+                        if (isInternalUrl(hrefVal)) {
+                            node.removeAttribute('target');
+                            var relTokens = (node.getAttribute('rel') || '')
+                                .toLowerCase()
+                                .split(/\s+/)
+                                .filter(function(t) { return t && t !== 'noopener' && t !== 'noreferrer'; });
+                            if (relTokens.length > 0) {
+                                node.setAttribute('rel', relTokens.join(' '));
+                            } else {
+                                node.removeAttribute('rel');
+                            }
+                        } else {
+                            node.setAttribute('target', '_blank');
+                            node.setAttribute('rel', 'noopener noreferrer');
+                        }
                     }
                 }
 
@@ -2801,7 +2833,7 @@ require __DIR__ . '/header.php';
                 card.style.background = 'var(--surface)';
 
                 var headerHtml = '<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.4rem;">' +
-                    '<h4 style="margin:0; font-size:0.95rem; font-weight:700;"><a href="' + escapeHtml(item.url) + '" target="_blank" style="color:var(--text); text-decoration:none;">' + escapeHtml(item.title) + ' ↗</a></h4>' +
+                    '<h4 style="margin:0; font-size:0.95rem; font-weight:700;"><a href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer" style="color:var(--text); text-decoration:none;">' + escapeHtml(item.title) + ' ↗</a></h4>' +
                     '</div>';
 
                 var reasonHtml = '<div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.75rem;">' +
@@ -2838,7 +2870,7 @@ require __DIR__ . '/header.php';
                 var src = rawHtmlArea.value;
                 var re = new RegExp(escapeRegex(anchor), 'i');
                 if (re.test(src)) {
-                    rawHtmlArea.value = src.replace(re, '<a href="' + safeUrl + '">' + anchor + '</a>');
+                    rawHtmlArea.value = src.replace(re, '<a href="' + escapeHtml(safeUrl) + '">' + anchor + '</a>');
                     var btn = document.getElementById('btn-anchor-' + idx);
                     if (btn) { btn.disabled = true; btn.innerText = '✓ Inserido no Código'; }
                 } else {
@@ -2975,7 +3007,7 @@ require __DIR__ . '/header.php';
                     if (before) frag.appendChild(document.createTextNode(before));
 
                     var a = document.createElement('a');
-                    a.href = href;
+                    a.setAttribute('href', href);
                     a.textContent = matched;
                     frag.appendChild(a);
 

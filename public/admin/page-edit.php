@@ -956,6 +956,43 @@ require __DIR__ . '/header.php';
             ensureCursorAfterTable(editorCanvas);
         }
 
+        function isInternalUrl(href) {
+            if (!href || typeof href !== 'string') return false;
+            var trimmed = href.trim();
+            if (!trimmed) return false;
+            if (trimmed.startsWith('#') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+                return true;
+            }
+            try {
+                var parsed = new URL(trimmed, window.location.origin);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.origin === window.location.origin;
+                }
+            } catch (e) {
+                return false;
+            }
+            return false;
+        }
+
+        function normalizeLinkNode(node) {
+            var hrefVal = (node.getAttribute('href') || '').trim();
+            if (isInternalUrl(hrefVal)) {
+                node.removeAttribute('target');
+                var relTokens = (node.getAttribute('rel') || '')
+                    .toLowerCase()
+                    .split(/\s+/)
+                    .filter(function(t) { return t && t !== 'noopener' && t !== 'noreferrer'; });
+                if (relTokens.length > 0) {
+                    node.setAttribute('rel', relTokens.join(' '));
+                } else {
+                    node.removeAttribute('rel');
+                }
+            } else {
+                node.setAttribute('target', '_blank');
+                node.setAttribute('rel', 'noopener noreferrer');
+            }
+        }
+
         function cleanWordOrDocsHtml(html) {
             if (!html || typeof html !== 'string') return '';
 
@@ -1175,10 +1212,9 @@ require __DIR__ . '/header.php';
                         }
                     }
 
-                    // Limpar e blindar links
+                    // Limpar e blindar links: internos abrem na mesma guia; externos abrem em nova guia com proteção
                     if (tag === 'A') {
-                        node.setAttribute('target', '_blank');
-                        node.setAttribute('rel', 'noopener noreferrer');
+                        normalizeLinkNode(node);
                     }
                 }
 
@@ -1344,6 +1380,12 @@ require __DIR__ . '/header.php';
 
         function handleFormSubmit() {
             var html = isSourceMode ? rawHtmlArea.value : editorCanvas.innerHTML;
+            if (!isSourceMode && html && html.trim() !== '') {
+                var temp = document.createElement('div');
+                temp.innerHTML = html;
+                temp.querySelectorAll('a').forEach(normalizeLinkNode);
+                html = temp.innerHTML;
+            }
             document.getElementById('contentHtmlInput').value = html;
             return true;
         }

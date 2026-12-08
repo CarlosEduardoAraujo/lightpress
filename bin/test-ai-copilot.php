@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 $config = require __DIR__ . '/../core/bootstrap.php';
 
+use LightPress\Core\BlockCompiler;
 use LightPress\Core\Database;
 use LightPress\Core\PluginManager;
 use LightPress\Core\Schema;
@@ -236,6 +237,49 @@ assertTest("Busca em media encontra foto pelo alt_text ('Interlagos')", count($s
 // Limpeza de fixtures de teste
 Database::query("DELETE FROM media WHERE id = ?", [$testMediaId]);
 Database::query("DELETE FROM posts WHERE slug LIKE 'test-ai-%'");
+
+// -------------------------------------------------------------
+// 7. Testes de Abertura na Mesma Guia para Links Internos
+// -------------------------------------------------------------
+echo "\n[7] Testes de Links Internos na Mesma Guia vs. Externos em Nova Guia\n";
+
+$internalLinkHtml = BlockCompiler::sanitizeHtml('<p>Confira <a href="/noticia-interna/">esta matéria</a> e <a href="#secao-2">a seção</a>.</p>');
+assertTest(
+    "BlockCompiler preserva link interno relativo sem target=_blank",
+    str_contains($internalLinkHtml, 'href="/noticia-interna/"') && !str_contains($internalLinkHtml, 'target="_blank"')
+);
+assertTest(
+    "BlockCompiler não injeta rel=noreferrer em links internos na mesma guia",
+    !str_contains($internalLinkHtml, 'noreferrer')
+);
+
+$externalBlankHtml = BlockCompiler::sanitizeHtml('<p><a href="https://externo.example.com" target="_blank">Fonte externa</a></p>');
+assertTest(
+    "BlockCompiler mantém target=_blank e injeta noopener noreferrer em links externos",
+    str_contains($externalBlankHtml, 'target="_blank"')
+    && str_contains($externalBlankHtml, 'noopener')
+    && str_contains($externalBlankHtml, 'noreferrer')
+);
+
+$editorSrc = (string)file_get_contents(dirname(__DIR__) . '/public/admin/editor.php');
+assertTest(
+    "editor.php possui função isInternalUrl e remove target de links internos em cleanWordOrDocsHtml",
+    str_contains($editorSrc, 'function isInternalUrl(href)')
+    && str_contains($editorSrc, 'if (isInternalUrl(hrefVal))')
+    && str_contains($editorSrc, "node.removeAttribute('target')")
+);
+assertTest(
+    "editor.php usa setAttribute('href', href) ao inserir link inline da IA",
+    str_contains($editorSrc, "a.setAttribute('href', href);")
+);
+
+$pageEditSrc = (string)file_get_contents(dirname(__DIR__) . '/public/admin/page-edit.php');
+assertTest(
+    "page-edit.php replica isInternalUrl e normalizeLinkNode para links internos na mesma guia",
+    str_contains($pageEditSrc, 'function isInternalUrl(href)')
+    && str_contains($pageEditSrc, 'function normalizeLinkNode(node)')
+    && str_contains($pageEditSrc, "node.removeAttribute('target')")
+);
 
 // -------------------------------------------------------------
 // Resumo dos Testes

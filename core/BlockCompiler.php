@@ -337,6 +337,9 @@ class BlockCompiler
                 $rel = $child->getAttribute('rel');
                 $relParts = array_filter(explode(' ', strtolower($rel)));
 
+                $isInternalHref = (str_starts_with($href, '/') && !str_starts_with($href, '//'))
+                    || str_starts_with($href, '#');
+
                 if ($target === '_blank') {
                     // Garante estritamente noopener e noreferrer contra reverse-tabnabbing (SEC-08)
                     if (!in_array('noopener', $relParts, true)) {
@@ -346,7 +349,7 @@ class BlockCompiler
                         $relParts[] = 'noreferrer';
                     }
                     $child->setAttribute('rel', implode(' ', $relParts));
-                } elseif (empty($rel)) {
+                } elseif (empty($rel) && !$isInternalHref) {
                     $child->setAttribute('rel', 'noopener noreferrer');
                 }
             } elseif ($tagName === 'img') {
