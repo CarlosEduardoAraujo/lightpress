@@ -7,6 +7,31 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### SEO Técnico, Discover, E-E-A-T, Páginas e Core Web Vitals em Todos os Temas — 2026-12-08
+
+#### Adicionado
+- **Paridade Completa de SEO/Discover em Páginas Institucionais (`core/Schema.php`, `public/admin/page-edit.php`, `core/Seo.php`):**
+  - Adicionadas as colunas `focus_keyword` e `discover_title` à tabela `pages` (`Schema::ensurePagesTable()`, `Schema::installSqlite()` e auto-migração idempotente `Schema::ensurePagesSeoSchema()`).
+  - Painel **SEO Nativo** de `public/admin/page-edit.php` ampliado com `focus_keyword`, `discover_title`, contadores de caracteres com barras de progresso, **Prévia no Google (SERP)** em tempo real e alerta de largura mínima para Google Discover (`< 1200px`) no seletor de Imagem de Destaque (priorizando `full_hd_url || full_url`).
+- **Contextos Públicos Completos em `core/Seo.php` e `public/index.php`:**
+  - `Seo::renderMetaTags()` estendido com cobertura nativa para `home`, `blog`, `category`, `tag`, `page` (`focus_keyword`, `discover_title`, `seo_title`, `seo_description`, `featured_image` em `.webp` com dimensões), além de `og:locale` (`pt_BR`), `og:image:alt` e emissão exclusiva de `<meta name="robots" content="noindex, follow">` (sem `canonical`) para `search` e `404`.
+  - `Seo::renderJsonLd()` ampliado para emitir `BreadcrumbList` em `/blog/`, `WebPage` + `BreadcrumbList` em páginas institucionais (suprimindo o breadcrumb padrão quando `$context['custom_breadcrumb']` está ativo) e `BreadcrumbList` em **4 níveis** (`Home -> Blog -> Categoria -> Título`) para temas `corporate` (mantendo 3 níveis em temas `news`).
+  - `Seo::resolveCategoryName()` promovido para `public static` para reuso nos temas.
+  - `public/index.php` passou a preencher `$seoContext` em todas as rotas públicas (`/`, `/page/{page}/`, `/blog/`, `/blog/page/{page}/`, `/busca/`, `/tag/{tag}/`, `/{slug}/` para páginas e todas as saídas `404.php`), incluindo `p.featured_media_id` nos `SELECT` de listagem.
+- **Opção `show_recent_posts` e Seção de Insights na Home (`themes/suainternet/theme.json`, `themes/suainternet/home.php`):**
+  - Nova opção configurável `show_recent_posts` no customizador do tema `suainternet` renderizando a seção de artigos recentes (`$recentPosts`, 3 cards responsivos com `srcset`/`sizes`, `<time datetime>` ISO-8601 e link para `/blog/`).
+- **Author Box E-E-A-T no Tema `themes/empresa` (`themes/empresa/post.php`):**
+  - Adicionado bloco completo de autor no rodapé dos artigos com foto, nome, cargo (`author_job_title`), biografia (`author_box_bio`), link para `/autor/{username}/` e redes sociais via `Seo::collectSocialUrls()` (`rel="noopener noreferrer me"`).
+- **Testes Automatizados (`bin/test-discover-seo.php`):**
+  - Suíte ampliada para **27/27** asserções cobrindo as colunas de SEO em `pages`, meta tags de `home`/`blog`/`category`/`tag`/`page`/`search`/`404`, JSON-LD de `page` (`WebPage` + `BreadcrumbList` + `custom_breadcrumb`) e `Seo::resolveCategoryName()`.
+
+#### Alterado
+- **Core Web Vitals, Breadcrumbs e HTML Semântico em Todos os Temas (`themes/suainternet/`, `themes/empresa/`, `themes/portal-noticias/`, `templates/`):**
+  - **Cabeçalhos (`header.php`):** removido `<meta name="description">` manual duplicado em todos os 4 temas (delegando integralmente a `Seo::renderMetaTags()`) e adicionado suporte a `$extraHeadHtml` nos temas que não o possuíam (`empresa`, `portal-noticias`, `templates/`). No `themes/suainternet/header.php`, adicionados preload condicional da imagem do Hero na Home, ícones críticos inline via `Icon::svg()` e carregamento não-bloqueante de `Material Symbols Outlined` (`media="print"` + `data-async-style`, ativado sem `onload` inline por `assets/js/suainternet.js` / `public/assets/themes/suainternet/js/suainternet.js` em conformidade com CSP estrita).
+  - **Imagens Responsivas e CLS (`home.php`, `post.php`, `blog.php`, `category.php`, `tag.php`, `author.php`, `search.php`):** conversão do Hero da Home e destaque do Blog do `suainternet` para `ImageProcessor::renderPicture()` com dimensões explícitas, adoção de `ImageProcessor::getResponsiveCardData()` (`srcset`/`sizes`, `width`/`height`) nos cards de `portal-noticias` e `templates/` (substituindo `.avif` direto sem `picture`), e adição de `width`/`height` + `aspect-video` nos cards dos temas corporativos.
+  - **Páginas Customizadas (`themes/suainternet/pages/page-*.php`):** migração e adição de JSON-LD Schema.org (`Service`, `WebApplication`, `ContactPage`, `LocalBusiness`, `BreadcrumbList`) para o `<head>` via `$extraHeadHtml` com `$seoContext['custom_breadcrumb'] = true`, além da conversão de imagens estáticas para `ImageProcessor::renderPicture()`.
+  - **Alinhamento Semântico, Datas ISO-8601 e Fallbacks:** padronização de breadcrumb de 4 níveis (`Home / Blog / Categoria / Título`) em `suainternet/post.php` e `empresa/post.php` e 3 níveis em `portal-noticias/post.php` e `templates/post.php`; datas `<time datetime>` em ISO-8601; hierarquia `h1 -> h2 -> h3`; `Seo::resolveCategoryName()`; `rawurlencode()` em paginação; e fallback seguro de `$seoContext` em `search.php` e `404.php`.
+
 ### Plugin Google Indexing API (OAuth2 Service Account) — 2026-12-08
 
 #### Adicionado
