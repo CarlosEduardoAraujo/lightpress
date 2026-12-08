@@ -7,6 +7,19 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Links Internos na Mesma Guia nos Editores e Sanitizador — 2026-12-08
+
+#### Alterado
+- **Abertura na Mesma Guia para Links Internos (`public/admin/editor.php`, `public/admin/page-edit.php`):**
+  - Adicionada a função `isInternalUrl(href)` em ambos os editores para identificar links internos (caminhos relativos `/...` excluindo `//...`, âncoras `#...` e URLs absolutas com a mesma `origin` de `window.location.origin`).
+  - `cleanWordOrDocsHtml()` em `public/admin/editor.php` (acionado ao colar e ao salvar/publicar via `handleFormSubmit()`) passou a remover `target` e os tokens `noopener`/`noreferrer` de `rel` em links internos — incluindo os inseridos pelo box **✨ Linkagem Interna (IA)** (*Inserir Link no Texto* e *Inserir como 'Leia Também'*) e links internos já presentes em matérias re-salvas — mantendo `target="_blank" rel="noopener noreferrer"` exclusivamente para links externos.
+  - Em `public/admin/editor.php`, `replaceFirstTextOccurrence()` passou a usar `a.setAttribute('href', href)` para preservar a URL relativa literal, `applyInlineLink()` passou a escapar a URL via `escapeHtml()` no modo HTML, e o link de pré-visualização (`↗`) dentro do modal de sugestões permanece com `target="_blank" rel="noopener noreferrer"`.
+  - Replicado o mesmo comportamento no editor de páginas institucionais (`public/admin/page-edit.php`) via `normalizeLinkNode()` em `cleanWordOrDocsHtml()` e em `handleFormSubmit()` (no modo visual).
+- **Preservação de Links Internos Limpos no Sanitizador (`core/BlockCompiler.php`):**
+  - `BlockCompiler::cleanDomNode()` passou a injetar `rel="noopener noreferrer"` por padrão apenas em links com `target="_blank"` (regra SEC-08) ou links externos, deixando links internos relativos (`/...` sem `//` e `#...`) sem `target="_blank"` limpos e preservando o cabeçalho `Referer` na navegação interna.
+- **Testes Automatizados (`bin/test-ai-copilot.php`):**
+  - Adicionada a seção `[7]` cobrindo a preservação de links internos sem `target="_blank"`/`noreferrer` em `BlockCompiler::sanitizeHtml()`, a blindagem mantida em links externos com `target="_blank"` e a presença das rotinas de normalização em `editor.php` e `page-edit.php` (**30/30** aprovados; `bin/test.php` **346/346** aprovados).
+
 ### SEO Técnico, Discover, E-E-A-T, Páginas e Core Web Vitals em Todos os Temas — 2026-12-08
 
 #### Adicionado
