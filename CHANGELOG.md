@@ -32,6 +32,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   - **Páginas Customizadas (`themes/suainternet/pages/page-*.php`):** migração e adição de JSON-LD Schema.org (`Service`, `WebApplication`, `ContactPage`, `LocalBusiness`, `BreadcrumbList`) para o `<head>` via `$extraHeadHtml` com `$seoContext['custom_breadcrumb'] = true`, além da conversão de imagens estáticas para `ImageProcessor::renderPicture()`.
   - **Alinhamento Semântico, Datas ISO-8601 e Fallbacks:** padronização de breadcrumb de 4 níveis (`Home / Blog / Categoria / Título`) em `suainternet/post.php` e `empresa/post.php` e 3 níveis em `portal-noticias/post.php` e `templates/post.php`; datas `<time datetime>` em ISO-8601; hierarquia `h1 -> h2 -> h3`; `Seo::resolveCategoryName()`; `rawurlencode()` em paginação; e fallback seguro de `$seoContext` em `search.php` e `404.php`.
 
+#### Corrigido
+- **Contraste WCAG AA em Links e Tipografia de Artigos (`src/input.css`, `themes/portal-noticias/assets/css/style.css`, `public/assets/themes/portal-noticias/css/style.css`, `public/assets/style.css`):**
+  - Atualizado `.article-body a` para `#B30400` (`:hover` `#8C0300`) no modo claro (`6.83:1` sobre `#f6faff`) e adicionado `html.dark .article-body a` com `#FF5C5C` (`6.10:1` sobre `#111418`, `5.82:1` sobre `#151920`, `5.53:1` sobre `#1A1E24`), além de ajustar `.article-body caption` (`#475569`), `.article-body-post > p:first-of-type::first-letter` e `summary.lp-faq-q::after` (`#B30400` / `#FF5C5C`) com rebuild completo do bundle Tailwind (`npm run build:css`).
+
 ### Plugin Google Indexing API (OAuth2 Service Account) — 2026-12-08
 
 #### Adicionado

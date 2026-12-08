@@ -57,14 +57,17 @@ html.dark .article-body {
     margin-bottom: 1.5rem;
 }
 .article-body a {
-    color: #E10600;
+    color: #B30400;
     text-decoration: underline;
     text-underline-offset: 3px;
     font-weight: 600;
     transition: color 0.15s ease;
 }
 .article-body a:hover {
-    color: #af101a;
+    color: #8C0300;
+}
+html.dark .article-body a {
+    color: #FF5C5C;
 }
 html.dark .article-body a:hover {
     color: #ffb4a8;
@@ -198,7 +201,7 @@ html.dark .article-body tr:hover {
     caption-side: bottom;
     padding: 0.5rem;
     font-size: 0.825rem;
-    color: #64748b;
+    color: #475569;
     font-style: italic;
     text-align: left;
 }
@@ -215,8 +218,11 @@ html.dark .article-body caption {
     float: left;
     margin-right: 0.75rem;
     line-height: 0.85;
-    color: #E10600;
+    color: #B30400;
     font-weight: 700;
+}
+html.dark .article-body-post > p:first-of-type::first-letter {
+    color: #FF5C5C;
 }
 .article-body-post h2 {
     font-family: 'Space Grotesk', sans-serif;
@@ -409,8 +415,11 @@ summary.lp-faq-q::after {
     content: '+';
     font-size: 1.25rem;
     font-weight: 700;
-    color: #E10600;
+    color: #B30400;
     flex-shrink: 0;
+}
+html.dark summary.lp-faq-q::after {
+    color: #FF5C5C;
 }
 details.lp-faq-item[open] > summary.lp-faq-q::after {
     content: '−';
