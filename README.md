@@ -367,6 +367,7 @@ lightpress/
 │   ├── ai-copilot/            # Plugin oficial de IA para linkagem interna e visão computacional
 │   ├── api-publisher/         # Plugin oficial de ingestão REST API com Senhas de Aplicação
 │   ├── contatos-newsletter/   # Plugin reutilizável para captura de contatos e newsletter (tabelas contatos/newsletter)
+│   ├── google-indexing/       # Plugin oficial para a Google Web Search Indexing API v3 (OAuth2 Service Account)
 │   ├── indexnow/              # Plugin oficial de indexação instantânea via protocolo IndexNow (Bing, Yandex, DuckDuckGo)
 │   ├── redis-cache-pro/       # Plugin empresarial de cache persistente em memória RAM com PhpRedis
 │   └── webhook-sender/        # Plugin nativo para envio de webhooks em publicações
@@ -396,6 +397,7 @@ lightpress/
 │   ├── retry-cache-purge.php  # Retentativa de purgas persistidas
 │   ├── purge-cache.php        # Utilitário CLI para purga seletiva/total (Cloudflare e Nginx)
 │   ├── audit-cache.php        # Auditoria em runtime de OPcache, Redis Cache Pro e sonda HTTP FastCGI
+│   ├── test-google-indexing.php # Suíte unitária do plugin Google Indexing API (OAuth2 RS256, /batch e cota)
 │   ├── test-suainternet.php   # Suíte automatizada do tema suainternet e do plugin contatos-newsletter
 │   └── cleanup.php            # Expiração de tokens, deduplicação e staging
 └── public/                    # Web Root (Nginx / Servidor Web)
@@ -1080,6 +1082,23 @@ Módulo leve de indexação instantânea para buscadores compatíveis com o prot
 * **Status Fora do Redis e Painel Administrativo (`/admin/plugin-settings.php?plugin=indexnow`):**
   - O último resultado de envio é gravado de forma atômica em `storage/logs/indexnow-status.json` (`LOCK_EX`), evitando invalidar o cache `all_settings` no Redis a cada publicação.
   - A tela administrativa permite habilitar/desabilitar notificações, visualizar a chave e o `keyLocation`, regenerar a chave (com purga automática do cache da chave antiga e da nova no `CacheManager`) e disparar teste manual validado para o mesmo domínio.
+
+#### 8.13.7. Sétimo Plugin Oficial: Google Indexing API (`plugins/google-indexing/`)
+
+Módulo nativo em PHP 8.4 puro (zero dependências externas) para integração com a **Google Web Search Indexing API v3**, atuando de forma complementar ao `indexnow` e aos sitemaps XML do LightPress:
+
+* **Autenticação OAuth 2.0 via Service Account JWT RS256 (`src/GoogleAuthClient.php`):**
+  - Valida estritamente o JSON da Service Account (limite de `64 KB`, `type === 'service_account'`, `client_email` válido, chave privada RSA verificada via OpenSSL e whitelist de `token_uri` limitada aos endpoints oficiais do Google contra SSRF).
+  - A credencial é armazenada em `settings` sob `google_indexing_sa_json`, registrada em `Settings::SENSITIVE_KEYS` (`core/Settings.php`) com cifragem transparente em repouso (libsodium / AES-256-GCM), nunca sendo reexibida no navegador. Suporta também override via constantes em `config.local.php` (`GOOGLE_INDEXING_SERVICE_ACCOUNT_JSON` e `GOOGLE_INDEXING_KEY_FILE`).
+  - Assina o JWT RS256 nativamente via `openssl_sign(..., OPENSSL_ALGO_SHA256)`, troca por `access_token` via `SafeHttpClient::request(..., SafeHttpClient::PROFILE_STRICT_PUBLIC)` e mantém o token em cache (memória + `ObjectCache` cifrado com margem de segurança de `120s`).
+* **Enfileiramento Pós-Commit, Envio em Lote (`/batch`) e Controle de Cota (`src/GoogleIndexingService.php`):**
+  - Escuta `post_published`, `post_unpublished` e `post_deleted` (prioridade 20), diferenciando `URL_UPDATED` (primeira publicação e, opcionalmente, edições posteriores) de `URL_DELETED` (alteração de slug, despublicação e exclusão de matérias publicadas), ignorando rascunhos, agendamentos (`scheduled`) e hosts locais/privados (`localhost`, `.local`, RFC1918).
+  - Despacha a fila deduplicada no `register_shutdown_function` (`session_write_close()` + `fastcgi_finish_request()`): utiliza `/v3/urlNotifications:publish` para 1 URL e `/batch` (`multipart/mixed` em blocos de até 100 URLs com parser individual por `Content-ID`) para 2+ URLs, com retry automático único em `HTTP 401`, interrupção em `HTTP 429` e guardrail configurável de limite diário local (padrão `200/dia` UTC).
+  - Inclui consulta de metadados sob demanda (`GET /v3/urlNotifications/metadata`) e diagnósticos claros para erros comuns (`HTTP 403` de permissão de Proprietário no Search Console e `HTTP 429` de cota).
+* **Histórico Persistente e Painel Administrativo (`src/GoogleIndexingRepository.php`, `settings.php`):**
+  - Tabela dedicada `plugin_google_indexing_logs` (dual MySQL/SQLite, criada de forma idempotente na ativação) com contador de cota diária UTC, listagem recente e poda automática (retenção de 30 dias / limite de 1.000 registros).
+  - Painel em `/admin/plugin-settings.php?plugin=google-indexing` com cards de status e consumo diário, upload ou colagem segura do JSON da Service Account, botão copiar `client_email`, teste de conexão OAuth2 sem consumo de cota de URLs, guia rápido retrátil, toggles de automação, console manual individual/lote (até 100 URLs), consulta de metadados e histórico recente com botão de limpeza.
+  - Coberto pela suíte `bin/test-google-indexing.php` (45 asserções) e analisado em PHPStan nível 8.
 
 ---
 

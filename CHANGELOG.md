@@ -7,6 +7,22 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Plugin Google Indexing API (OAuth2 Service Account) — 2026-12-08
+
+#### Adicionado
+- **Plugin Google Indexing API (`plugins/google-indexing/`):**
+  - `plugins/google-indexing/plugin.json` e `plugins/google-indexing/google-indexing.php`: manifesto oficial (`admin_settings: true`, `requires_db: true`), hook de ativação com criação idempotente da tabela `plugin_google_indexing_logs` e valores padrão, e listeners pós-commit de `post_published`, `post_unpublished` e `post_deleted` (prioridade 20).
+  - `plugins/google-indexing/src/GoogleAuthClient.php`: autenticação OAuth 2.0 Service Account 100% PHP nativo (JWT RS256 via `openssl_sign`), validação estrita do JSON (limite de 64 KB, `type === 'service_account'`, validação RSA via OpenSSL e whitelist de `token_uri` contra SSRF), suporte a constantes em `config.local.php` (`GOOGLE_INDEXING_SERVICE_ACCOUNT_JSON` / `GOOGLE_INDEXING_KEY_FILE`), cache de `access_token` em memória e `ObjectCache` cifrado, e `testConnection()` sem consumo da cota diária de URLs.
+  - `plugins/google-indexing/src/GoogleIndexingRepository.php`: persistência dual MySQL/SQLite na tabela `plugin_google_indexing_logs` com contagem de cota diária UTC (`countConsumedToday()`), estatísticas do dia (`getTodayStats()`), listagem recente (`getRecentLogs()`), poda automática (30 dias / até 1.000 registros) e limpeza manual (`clearLogs()`).
+  - `plugins/google-indexing/src/GoogleIndexingService.php`: fila deduplicada em memória com envio não-bloqueante no `shutdown` (`session_write_close()` + `fastcgi_finish_request()`), distinção entre `URL_UPDATED` e `URL_DELETED` (incluindo alteração de slug, despublicação e exclusão), bloqueio automático de hosts locais/privados, envio unitário (`/v3/urlNotifications:publish`), envio em lote `/batch` (`multipart/mixed` em chunks de até 100 URLs com parser individual por `Content-ID`), retry único em `HTTP 401`, guarda de limite diário local (padrão `200/dia`) + parada em `HTTP 429`, e consulta de metadados (`GET /v3/urlNotifications/metadata`).
+  - `plugins/google-indexing/settings.php`: tela administrativa em `/admin/plugin-settings.php?plugin=google-indexing` com cards de status/cota diária, upload ou colagem segura do JSON (sem jamais exibir a `private_key`), cópia rápida do `client_email`, teste OAuth2, guia passo a passo retrátil, regras de automação granulares, console manual (individual ou lote até 100 URLs), consulta de metadados e tabela de histórico recente.
+- **Testes, Análise Estática e CI (`bin/test-google-indexing.php`, `phpstan.neon`, `.github/workflows/ci.yml`):**
+  - Adicionada a suíte unitária `bin/test-google-indexing.php` (45 asserções cobrindo validação de credenciais/SSRF, cifragem em repouso, verificação criptográfica real de JWT RS256, cache OAuth2, hooks de ciclo de vida, envio unitário com retry 401, lote `/batch` multipart, limite diário, consulta de metadados e poda de histórico), registrada no CI e incluída na análise PHPStan nível 8 (`0 errors`).
+
+#### Alterado
+- **Cifragem em Repouso de Credenciais (`core/Settings.php`):**
+  - Adicionada `'google_indexing_sa_json'` à constante `Settings::SENSITIVE_KEYS` para garantir cifragem transparente em repouso (libsodium / AES-256-GCM) da chave privada da Google Service Account.
+
 ### Ajustes de Posicionamento de FAQ, Classes e `dateModified` — 2026-12-04
 
 #### Corrigido
