@@ -5,17 +5,25 @@
     'use strict';
 
     // 0. Ativação não-bloqueante de folhas de estilo assíncronas (CSP estrita sem onload inline)
-    document.querySelectorAll('link[data-async-style][media="print"]').forEach(function (link) {
-        function activate() {
-            if (link.media !== 'all') {
-                link.media = 'all';
+    function activateAsyncStyles() {
+        document.querySelectorAll('link[data-async-style][media="print"]').forEach(function (link) {
+            function activate() {
+                if (link.media !== 'all') {
+                    link.media = 'all';
+                }
             }
-        }
-        link.addEventListener('load', activate);
-        if (link.sheet) {
-            activate();
-        }
-    });
+            if (!link.getAttribute('data-async-bound')) {
+                link.setAttribute('data-async-bound', '1');
+                link.addEventListener('load', activate);
+            }
+            if (link.sheet || document.readyState === 'complete') {
+                activate();
+            }
+        });
+    }
+    activateAsyncStyles();
+    document.addEventListener('DOMContentLoaded', activateAsyncStyles);
+    window.addEventListener('load', activateAsyncStyles);
 
     // 1. Efeito de scroll no cabeçalho
     var header = document.getElementById('main-header');

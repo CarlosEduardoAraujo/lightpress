@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use LightPress\Core\BlockCompiler;
+use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
 use LightPress\Core\Seo;
@@ -61,7 +62,7 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
                     <?php if ($heroPrimaryText !== ''): ?>
                         <a href="<?= Security::e($heroPrimaryLink) ?>" class="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-xl text-base font-bold transition-all shadow-lg shadow-red-600/30">
                             <?= Security::e($heroPrimaryText) ?>
-                            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                            <?= Icon::svg('arrow_forward', 'w-5 h-5', 20) ?>
                         </a>
                     <?php endif; ?>
                     <?php if ($heroSecondaryText !== ''): ?>
@@ -107,14 +108,14 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
                         ) ?>
                         <div class="relative z-20 flex flex-col items-center">
                             <div class="p-8 rounded-full bg-background/80 border border-primary/40 shadow-[0_0_50px_rgba(255,0,0,0.2)]">
-                                <span class="material-symbols-outlined text-8xl text-primary animate-pulse">neurology</span>
+                                <?= Icon::svg('neurology', 'w-20 h-20 text-primary animate-pulse', 80) ?>
                             </div>
                         </div>
 
                         <div class="absolute bottom-8 right-8 bg-black/60 backdrop-blur-xl border border-white/10 p-5 rounded-2xl hidden md:block">
                             <div class="flex items-center gap-4">
                                 <div class="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center text-primary">
-                                    <span class="material-symbols-outlined text-2xl">taunt</span>
+                                    <?= Icon::svg('taunt', 'w-6 h-6', 24) ?>
                                 </div>
                                 <div>
                                     <p class="text-[10px] font-medium text-muted uppercase tracking-widest">Otimização</p>
@@ -157,10 +158,10 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
                     <div class="flex flex-wrap items-center gap-4 pt-2">
                         <a href="/otimizacao-core-web-vitals/" class="flex items-center gap-2.5 bg-emerald-600 hover:bg-emerald-500 text-white px-8 py-4 rounded-xl text-base font-bold transition-all shadow-lg shadow-emerald-600/30 transform hover:scale-[1.02]">
                             <span>Conhecer Otimização Core Web Vitals</span>
-                            <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
+                            <?= Icon::svg('arrow_forward', 'w-5 h-5', 20) ?>
                         </a>
                         <a href="/otimizacao-core-web-vitals/#diagnostico" class="text-sm font-semibold text-slate-300 hover:text-white px-4 py-2 transition-colors flex items-center gap-1.5">
-                            <span class="material-symbols-outlined text-base text-emerald-400">speed</span>
+                            <?= Icon::svg('speed', 'w-4 h-4 text-emerald-400', 16) ?>
                             Solicitar Diagnóstico Rápido
                         </a>
                     </div>
@@ -234,7 +235,7 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
             </div>
             <a href="/blog/" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/15 bg-white/5 hover:bg-primary hover:border-primary text-white text-sm font-bold transition-all shrink-0 w-fit">
                 <span>Ver todos os artigos</span>
-                <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                <?= Icon::svg('arrow_forward', 'w-4 h-4', 16) ?>
             </a>
         </div>
 
@@ -253,7 +254,7 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
                             <img src="<?= Security::e($rpImg['src']) ?>"<?= !empty($rpImg['srcset']) ? ' srcset="' . Security::e($rpImg['srcset']) . '" sizes="' . Security::e($rpImg['sizes']) . '"' : '' ?> alt="<?= Security::e($rpImg['alt']) ?>" title="<?= Security::e($rpImg['title']) ?>" width="640" height="360" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
                         <?php else: ?>
                             <div class="w-full h-full bg-gradient-to-br from-primary/15 to-black flex items-center justify-center">
-                                <span class="material-symbols-outlined text-4xl text-primary/40" aria-hidden="true">article</span>
+                                <?= Icon::svg('article', 'w-10 h-10 text-primary/40', 40) ?>
                             </div>
                         <?php endif; ?>
                     </a>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\Hook;
+use LightPress\Core\Icon;
 use LightPress\Core\Security;
 use LightPress\Core\ThemeManager;
 
@@ -24,7 +25,7 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
             <div class="flex flex-col gap-6">
                 <div class="flex items-center gap-3">
                     <div class="flex h-8 w-8 items-center justify-center rounded bg-primary text-white">
-                        <span class="material-symbols-outlined text-xl">bolt</span>
+                        <?= Icon::svg('bolt', 'w-5 h-5', 20) ?>
                     </div>
                     <h2 class="text-lg font-bold"><?= Security::e($brandName) ?></h2>
                 </div>
@@ -33,13 +34,13 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
                 </p>
                 <div class="flex gap-4">
                     <a href="<?= Security::e($youtubeUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Canal no YouTube" class="h-10 w-10 rounded-lg border border-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all">
-                        <span class="material-symbols-outlined text-xl" aria-hidden="true">live_tv</span>
+                        <?= Icon::svg('live_tv', 'w-5 h-5', 20) ?>
                     </a>
                     <a href="mailto:<?= Security::e($contactEmail) ?>" aria-label="Enviar e-mail" class="h-10 w-10 rounded-lg border border-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all">
-                        <span class="material-symbols-outlined text-xl" aria-hidden="true">alternate_email</span>
+                        <?= Icon::svg('alternate_email', 'w-5 h-5', 20) ?>
                     </a>
                     <a href="<?= Security::e($techLabUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Comunidade Sua Tech Lab" class="h-10 w-10 rounded-lg border border-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all">
-                        <span class="material-symbols-outlined text-xl" aria-hidden="true">phone_in_talk</span>
+                        <?= Icon::svg('phone_in_talk', 'w-5 h-5', 20) ?>
                     </a>
                 </div>
             </div>
@@ -94,8 +95,8 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
                     </div>
                     <div class="flex w-full items-stretch rounded-lg h-12 overflow-hidden border border-white/10 bg-surface/50">
                         <input type="email" name="email" required placeholder="Seu e-mail" aria-label="Endereço de e-mail para newsletter" class="bg-transparent border-none focus:ring-0 text-white px-4 text-sm w-full placeholder:text-gray-500">
-                        <button type="submit" aria-label="Inscrever-se na newsletter" class="bg-primary hover:bg-red-700 transition-colors px-4 flex items-center justify-center">
-                            <span class="material-symbols-outlined text-white text-xl" aria-hidden="true">send</span>
+                        <button type="submit" aria-label="Inscrever-se na newsletter" class="bg-primary hover:bg-red-700 transition-colors px-4 flex items-center justify-center text-white">
+                            <?= Icon::svg('send', 'w-5 h-5 text-white', 20) ?>
                         </button>
                     </div>
                     <p class="js-newsletter-msg text-xs hidden"></p>

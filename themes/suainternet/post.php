@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\Database;
+use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\ObjectCache;
 use LightPress\Core\PostService;
@@ -98,7 +99,7 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
         <div class="flex items-center gap-4 mb-8 border-b border-white/10 pb-6">
             <div class="w-10 h-10 rounded-full bg-primary/20 border border-white/10 flex items-center justify-center text-primary font-bold overflow-hidden shrink-0">
                 <?php if ($authorAvatar !== ''): ?>
-                    <img src="<?= Security::e($authorAvatar) ?>" alt="<?= Security::e($authorName) ?>" class="w-full h-full object-cover" loading="eager">
+                    <img src="<?= Security::e($authorAvatar) ?>" alt="<?= Security::e($authorName) ?>" width="40" height="40" class="w-full h-full object-cover" loading="eager">
                 <?php else: ?>
                     <span><?= Security::e($authorInitial) ?></span>
                 <?php endif; ?>
@@ -110,7 +111,9 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                     <?php else: ?>
                         <span>Por <?= Security::e($authorName) ?></span>
                     <?php endif; ?>
-                    <span class="material-symbols-outlined text-emerald-400 text-base" title="Autor Verificado">verified</span>
+                    <span title="Autor Verificado" class="inline-flex items-center text-emerald-400">
+                        <?= Icon::svg('verified', 'w-4 h-4 text-emerald-400', 16) ?>
+                    </span>
                 </p>
                 <p class="text-white/60 text-xs">
                     <time datetime="<?= date('c', $pubTs ?: time()) ?>">Publicado em <?= date('d/m/Y', $pubTs ?: time()) ?></time>
@@ -247,13 +250,13 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                 <h2 class="text-white font-bold text-lg mb-4">Compartilhar</h2>
                 <div class="flex flex-wrap gap-4">
                     <a class="size-10 rounded-full bg-[#25D366] flex items-center justify-center text-white hover:opacity-80 transition-opacity" href="<?= Security::e($shareWhatsappUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no WhatsApp">
-                        <span class="material-symbols-outlined text-lg">forum</span>
+                        <?= Icon::svg('chat', 'w-5 h-5', 20) ?>
                     </a>
                     <a class="size-10 rounded-full bg-[#229ED9] flex items-center justify-center text-white hover:opacity-80 transition-opacity" href="<?= Security::e($shareTelegramUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no Telegram">
-                        <span class="material-symbols-outlined text-lg">send</span>
+                        <?= Icon::svg('send', 'w-5 h-5', 20) ?>
                     </a>
                     <a class="size-10 rounded-full bg-[#EA4335] flex items-center justify-center text-white hover:opacity-80 transition-opacity" href="<?= Security::e($shareEmailUrl) ?>" aria-label="Compartilhar por e-mail">
-                        <span class="material-symbols-outlined text-lg">mail</span>
+                        <?= Icon::svg('mail', 'w-5 h-5', 20) ?>
                     </a>
                     <button class="js-copy-share size-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:opacity-80 transition-opacity"
                             type="button"
@@ -263,7 +266,7 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                             data-default-label="Copiar link"
                             data-success-label="Link copiado"
                             aria-label="Copiar link">
-                        <span class="material-symbols-outlined text-lg">link</span>
+                        <?= Icon::svg('link', 'w-5 h-5', 20) ?>
                     </button>
                 </div>
             </div>

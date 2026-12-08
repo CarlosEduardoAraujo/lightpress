@@ -62,8 +62,27 @@ html, body {
 .si-prose h2 { font-size: 1.75rem; font-weight: 800; color: #ffffff; margin: 2.25rem 0 0.85rem; line-height: 1.25; }
 .si-prose h3 { font-size: 1.35rem; font-weight: 700; color: #ffffff; margin: 1.75rem 0 0.75rem; line-height: 1.35; }
 .si-prose h4 { font-size: 1.15rem; font-weight: 700; color: #f8fafc; margin: 1.5rem 0 0.5rem; }
-.si-prose a { color: #ff4d4d; text-decoration: underline; text-underline-offset: 3px; }
-.si-prose a:hover { color: #ff0000; }
+.si-prose a { color: #ff5c5c; text-decoration: underline; text-underline-offset: 3px; }
+.si-prose a:hover { color: #ff8585; }
+
+/* Melhorias de Contraste WCAG AA (Modo Escuro) */
+.text-primary {
+    --tw-text-opacity: 1;
+    color: rgb(255 92 92 / var(--tw-text-opacity, 1)) !important;
+}
+.hover\:text-primary:hover,
+.group:hover .group-hover\:text-primary {
+    --tw-text-opacity: 1;
+    color: rgb(255 92 92 / var(--tw-text-opacity, 1)) !important;
+}
+.bg-primary {
+    --tw-bg-opacity: 1;
+    background-color: rgb(196 0 0 / var(--tw-bg-opacity, 1)) !important;
+}
+.hover\:bg-primary:hover {
+    --tw-bg-opacity: 1;
+    background-color: rgb(196 0 0 / var(--tw-bg-opacity, 1)) !important;
+}
 .si-prose ul, .si-prose ol { margin: 1.25rem 0 1.5rem 1.5rem; }
 .si-prose ul { list-style-type: disc; }
 .si-prose ol { list-style-type: decimal; }

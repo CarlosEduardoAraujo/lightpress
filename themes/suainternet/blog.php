@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use LightPress\Core\Database;
+use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\ObjectCache;
 use LightPress\Core\Security;
@@ -58,7 +59,7 @@ if (!empty($posts)) {
                             ) ?>
                         <?php else: ?>
                             <div class="absolute inset-0 bg-gradient-to-br from-primary/20 to-black flex items-center justify-center">
-                                <span class="material-symbols-outlined text-6xl text-primary/40">article</span>
+                                <?= Icon::svg('article', 'w-14 h-14 text-primary/40', 56) ?>
                             </div>
                         <?php endif; ?>
                         <div class="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-90"></div>
@@ -92,7 +93,7 @@ if (!empty($posts)) {
                                     <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> width="640" height="360" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
                                 <?php else: ?>
                                     <div class="w-full h-full bg-gradient-to-br from-primary/15 to-black flex items-center justify-center">
-                                        <span class="material-symbols-outlined text-5xl text-primary/40">article</span>
+                                        <?= Icon::svg('article', 'w-12 h-12 text-primary/40', 48) ?>
                                     </div>
                                 <?php endif; ?>
                             </a>
@@ -110,7 +111,7 @@ if (!empty($posts)) {
                                     Por <?= Security::e((string)($p['author_name'] ?? 'Equipe')) ?> &bull; <time datetime="<?= date('c', $pPubTs) ?>"><?= date('d/m/Y', $pPubTs) ?></time>
                                 </div>
                                 <a href="/<?= Security::e((string)$p['slug']) ?>/" class="text-white font-bold text-sm flex items-center gap-2 group-hover:text-primary transition-all">
-                                    Ler Mais <span class="material-symbols-outlined text-sm">arrow_forward</span>
+                                    Ler Mais <?= Icon::svg('arrow_forward', 'w-4 h-4', 16) ?>
                                 </a>
                             </div>
                         </article>
@@ -155,7 +156,9 @@ if (!empty($posts)) {
 
             <div class="bg-primary/10 border border-primary/20 p-10 rounded-3xl text-center shadow-2xl relative overflow-hidden group">
                 <div class="absolute top-0 right-0 w-24 h-24 bg-primary/20 rounded-full blur-3xl -mr-12 -mt-12"></div>
-                <span class="material-symbols-outlined text-primary text-5xl mb-6 inline-block">mail</span>
+                <div class="mb-6 flex justify-center">
+                    <?= Icon::svg('mail', 'w-12 h-12 text-primary', 48) ?>
+                </div>
                 <h3 class="text-2xl font-bold mb-3">Fique por dentro!</h3>
                 <p class="text-muted text-sm mb-8 leading-relaxed">Receba as novidades da <?= Security::e($brandName) ?> diretamente no seu e-mail semanalmente.</p>
                 <form data-newsletter-form data-origin="blog_sidebar" class="flex flex-col gap-3">

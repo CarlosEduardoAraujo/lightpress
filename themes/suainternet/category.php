@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use LightPress\Core\Icon;
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
 
@@ -44,7 +45,7 @@ if (!empty($posts)) {
                             <img src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?> width="640" height="360" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="<?= Security::e($cardImg['alt']) ?>" title="<?= Security::e($cardImg['title']) ?>" <?= $loadingAttr ?>>
                         <?php else: ?>
                             <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/15 to-black">
-                                <span class="material-symbols-outlined text-4xl text-primary/40">article</span>
+                                <?= Icon::svg('article', 'w-10 h-10 text-primary/40', 40) ?>
                             </div>
                         <?php endif; ?>
                     </a>
