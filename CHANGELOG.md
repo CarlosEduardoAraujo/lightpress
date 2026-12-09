@@ -7,6 +7,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Crédito `Powered by Light Press - SuaInternet.COM` no Rodapé do `portal-noticias` — 2026-12-09
+
+#### Adicionado
+- **Crédito de Plataforma com Link Externo no Rodapé (`themes/portal-noticias/footer.php`):**
+  - Adicionado o texto `Powered by Light Press - SuaInternet.COM` logo abaixo do aviso de copyright na barra inferior do rodapé (`flex-col gap-1 text-center sm:text-left`), com link para `https://suainternet.com` abrindo em nova janela/aba (`target="_blank" rel="noopener noreferrer"`) e realce em hover (`hover:text-pure-white hover:underline transition-colors`).
+
 ### Alternador de Tema Claro / Escuro Visível e Configurável no `portal-noticias` — 2026-12-08
 
 #### Adicionado
