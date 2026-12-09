@@ -327,3 +327,11 @@ details.lp-faq-item {
 summary.lp-faq-q { font-weight: 700; color: #ffffff; cursor: pointer; }
 .lp-faq-a { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.12); color: rgba(255,255,255,0.82); }
 .lp-faq-a p:last-child { margin-bottom: 0; }
+
+/* Utilitários complementares de borda em hover para cards da página LightPress */
+.hover\:border-amber-500\/30:hover {
+    border-color: rgba(245, 158, 11, 0.3) !important;
+}
+.hover\:border-cyan-500\/30:hover {
+    border-color: rgba(6, 182, 212, 0.3) !important;
+}

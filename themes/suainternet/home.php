@@ -218,6 +218,83 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
         </div>
     </section>
 
+    <section class="max-w-7xl mx-auto px-6 py-12 lg:py-20" aria-labelledby="home-lightpress-heading">
+        <div class="glass-card rounded-[2.5rem] p-8 sm:p-12 lg:p-16 border border-white/10 relative overflow-hidden group hover:border-primary/40 transition-all duration-500 shadow-2xl">
+            <div class="absolute -top-24 -left-24 w-80 h-80 bg-primary/15 rounded-full blur-[100px] pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-80 h-80 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none"></div>
+
+            <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                <div class="lg:col-span-7 flex flex-col gap-6">
+                    <div class="inline-flex items-center gap-2 rounded-full bg-primary/10 border border-primary/30 px-4 py-1.5 w-fit">
+                        <span class="relative flex h-2 w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                        </span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-primary">Tecnologia Própria • Open Source + Enterprise</span>
+                    </div>
+
+                    <h2 id="home-lightpress-heading" class="text-3xl sm:text-4xl lg:text-5xl font-black leading-tight tracking-tight text-white">
+                        Conheça o <span class="text-primary">LightPress CMS</span>: velocidade extrema além do WordPress.
+                    </h2>
+
+                    <p class="text-muted text-base sm:text-lg leading-relaxed max-w-xl">
+                        Criamos um CMS minimalista em PHP 8.5 puro para portais com mais de 50.000 artigos e sites corporativos que exigem resposta sub-milissegundo, conversão nativa WebP/AVIF, IA editorial e segurança máxima — sem depender de dezenas de plugins lentos.
+                    </p>
+
+                    <div class="flex flex-wrap items-center gap-4 pt-2">
+                        <a href="/lightpress/" class="flex items-center gap-2.5 bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-xl text-base font-bold transition-all shadow-lg shadow-red-600/30 transform hover:scale-[1.02]">
+                            <span>Explorar o LightPress CMS</span>
+                            <?= Icon::svg('arrow_forward', 'w-5 h-5', 20) ?>
+                        </a>
+                        <a href="/lightpress/#implantacao" class="text-sm font-semibold text-slate-300 hover:text-white px-4 py-2 transition-colors flex items-center gap-1.5">
+                            <?= Icon::svg('bolt', 'w-4 h-4 text-primary', 16) ?>
+                            Migrar meu Portal WordPress
+                        </a>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5">
+                    <div class="bg-black/60 rounded-3xl p-6 sm:p-8 border border-white/10 backdrop-blur-xl relative shadow-2xl space-y-4">
+                        <div class="flex items-center justify-between pb-4 border-b border-white/10">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-red-500"></span>
+                                <span class="w-3 h-3 rounded-full bg-yellow-500"></span>
+                                <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                                <span class="text-xs font-mono text-muted ml-1">LightPress Engine v1.0</span>
+                            </div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20">PHP 8.5</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 text-center">
+                            <div class="p-4 rounded-2xl bg-white/5 border border-white/5">
+                                <span class="text-2xl font-black text-emerald-400 block font-mono">0.74 ms</span>
+                                <span class="text-[10px] text-muted uppercase font-bold tracking-wider">TTFB Cache HIT</span>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-white/5 border border-white/5">
+                                <span class="text-2xl font-black text-white block font-mono">100/100</span>
+                                <span class="text-[10px] text-muted uppercase font-bold tracking-wider">4 Pilares Google</span>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-white/5 border border-white/5">
+                                <span class="text-2xl font-black text-white block font-mono">48.8k+</span>
+                                <span class="text-[10px] text-muted uppercase font-bold tracking-wider">Artigos no Ar</span>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-white/5 border border-white/5">
+                                <span class="text-2xl font-black text-primary block font-mono">0 EAV</span>
+                                <span class="text-[10px] text-muted uppercase font-bold tracking-wider">Zero wp_postmeta</span>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-white/5 text-center">
+                            <p class="text-xs text-muted">
+                                <strong class="text-white">Migrador WordPress nativo</strong> com redirecionamentos 301 automáticos.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <?php if (!empty($recentPosts) && is_array($recentPosts)):
         $homeRecentPosts = array_slice($recentPosts, 0, 3);
         ImageProcessor::preloadDescriptions(array_filter(array_column($homeRecentPosts, 'featured_image')));

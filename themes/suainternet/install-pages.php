@@ -125,6 +125,12 @@ $pagesToSeed = [
         'seo_title' => 'Rastreador GPS ao Vivo - SuaInternet.COM',
         'seo_description' => 'Acompanhamento de localização em tempo real via link compartilhado.',
     ],
+    [
+        'slug' => 'lightpress',
+        'title' => 'LightPress CMS — Sistema de Gestão de Conteúdo de Ultra Performance',
+        'seo_title' => 'LightPress CMS - Alternativa Ultra Rápida ao WordPress em PHP 8.5',
+        'seo_description' => 'Conheça o LightPress: CMS open source em PHP 8.5 puro com TTFB de 0.74ms, PageSpeed 100/100, SEO nativo, IA editorial e migração segura do WordPress.',
+    ],
 ];
 
 $driver = Database::getDriver();

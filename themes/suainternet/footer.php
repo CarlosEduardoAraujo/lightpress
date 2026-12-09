@@ -49,6 +49,10 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
                 <h3 class="text-white font-bold text-sm uppercase tracking-widest border-l-2 border-primary pl-3 mb-6">Links Rápidos</h3>
                 <nav class="flex flex-col gap-3">
                     <a href="/" class="text-muted hover:text-primary transition-colors text-sm">Home</a>
+                    <a href="/lightpress/" class="text-muted hover:text-primary transition-colors text-sm inline-flex items-center gap-1.5">
+                        LightPress
+                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white leading-none">CMS</span>
+                    </a>
                     <a href="/jornadas/" class="text-muted hover:text-primary transition-colors text-sm inline-flex items-center gap-1.5">
                         Jornadas
                         <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-red-600 text-white leading-none">Novo</span>

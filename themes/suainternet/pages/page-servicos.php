@@ -7,6 +7,13 @@ require dirname(__DIR__) . '/header.php';
 
 $services = [
     [
+        'icon' => 'bolt',
+        'title' => 'Implantação & Migração LightPress CMS',
+        'description' => 'Substitua instalações lentas do WordPress pelo nosso CMS open source em PHP 8.5 puro: TTFB de 0.74ms, PageSpeed 100/100, IA editorial e migração completa com redirects 301.',
+        'tag' => 'CMS & Scale',
+        'link' => '/lightpress/',
+    ],
+    [
         'icon' => 'speed',
         'title' => 'Otimização Core Web Vitals',
         'description' => 'Aceleração de carregamento, eliminação de gargalos no mobile, redução de custos em anúncios e garantia de nota verde no Google sem quebrar seu design.',

@@ -21,6 +21,10 @@ $headerCtaLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('header
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $links = [
     'Home' => ['url' => '/'],
+    'LightPress' => [
+        'url' => '/lightpress/',
+        'badge' => 'CMS',
+    ],
     'Jornadas' => [
         'url' => '/jornadas/',
         'badge' => 'Novo',
@@ -155,7 +159,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                 <span class="text-xl font-bold tracking-tight"><span class="text-primary"><?= Security::e($brandName) ?></span></span>
             </a>
 
-            <nav class="hidden md:flex items-center gap-8" aria-label="Navegação Principal">
+            <nav class="hidden md:flex items-center gap-6" aria-label="Navegação Principal">
                 <?php foreach ($links as $name => $data):
                     $url = $data['url'];
                     $hasSubmenu = isset($data['submenu']);

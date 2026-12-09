@@ -3,10 +3,24 @@ declare(strict_types=1);
 
 use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
+use LightPress\Core\ThemeManager;
 
 require dirname(__DIR__) . '/header.php';
 
 $cases = [
+    [
+        'title' => 'LightPress CMS (Motor Open Source de Ultra Performance para Portais & Empresas)',
+        'category' => 'PHP 8.5, Engenharia de Sistemas & SEO',
+        'image' => '',
+        'theme_asset' => 'img/lightpress-case.svg',
+        'description' => 'Arquitetura e desenvolvimento de um CMS open source minimalista em PHP 8.4/8.5 puro concebido para superar os gargalos de CPU e banco de dados (wp_postmeta) do WordPress em acervos de 50.000+ publicações. Entrega TTFB local de 0,74 ms via Nginx FastCGI Cache, 100/100 nos 4 pilares do PageSpeed Insights, pipeline nativo WebP/AVIF, Redis Cache Pro (0,57 ms RTT) e 7 plugins oficiais sem bloatware.',
+        'link' => '/lightpress/',
+        'external' => false,
+        'stats' => [
+            ['label' => 'TTFB Cache HIT', 'value' => '0.74 ms'],
+            ['label' => 'Artigos em Prod', 'value' => '48.800+'],
+        ],
+    ],
     [
         'title' => 'Sua Tech Lab - Chat (Plataforma Self-Hosted de Voz, Streaming 60 FPS & Chat E2EE)',
         'category' => 'WebRTC, IA & Tempo Real',
@@ -88,18 +102,28 @@ $cases = [
             <div class="flex flex-col <?= $rowClass ?> items-stretch gap-10 glass-card rounded-3xl overflow-hidden p-8 transition-all duration-500 group">
                 <div class="w-full lg:w-3/5 relative aspect-video rounded-2xl overflow-hidden shadow-2xl">
                     <div class="absolute inset-0 bg-gradient-to-tr from-primary/30 to-transparent z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <?= ImageProcessor::renderPicture(
-                        (string)$item['image'],
-                        (string)$item['title'],
-                        [
-                            'class' => 'w-full h-full object-cover transition-transform duration-700 group-hover:scale-105',
-                            'loading' => $index === 0 ? 'eager' : 'lazy',
-                            'fetchpriority' => $index === 0 ? 'high' : null,
-                            'width' => 960,
-                            'height' => 540,
-                            'picture_class' => 'block w-full h-full',
-                        ]
-                    ) ?>
+                    <?php if (!empty($item['theme_asset'])): ?>
+                        <img src="<?= Security::e(ThemeManager::asset((string)$item['theme_asset'])) ?>"
+                             alt="<?= Security::e((string)$item['title']) ?>"
+                             width="960"
+                             height="540"
+                             loading="<?= $index === 0 ? 'eager' : 'lazy' ?>"
+                             <?= $index === 0 ? 'fetchpriority="high"' : '' ?>
+                             class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
+                    <?php else: ?>
+                        <?= ImageProcessor::renderPicture(
+                            (string)$item['image'],
+                            (string)$item['title'],
+                            [
+                                'class' => 'w-full h-full object-cover transition-transform duration-700 group-hover:scale-105',
+                                'loading' => $index === 0 ? 'eager' : 'lazy',
+                                'fetchpriority' => $index === 0 ? 'high' : null,
+                                'width' => 960,
+                                'height' => 540,
+                                'picture_class' => 'block w-full h-full',
+                            ]
+                        ) ?>
+                    <?php endif; ?>
                 </div>
 
                 <div class="flex w-full lg:w-2/5 flex-col justify-center gap-6">

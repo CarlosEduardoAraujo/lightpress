@@ -66,6 +66,8 @@ try {
     assertSiTest("Asset CSS main.min.css sincronizado", file_exists($publicAssetsBase . '/css/main.min.css'));
     assertSiTest("Asset CSS custom.css sincronizado", file_exists($publicAssetsBase . '/css/custom.css'));
     assertSiTest("Asset JS suainternet.js sincronizado", file_exists($publicAssetsBase . '/js/suainternet.js'));
+    assertSiTest("Asset JS tools-lightpress.js sincronizado", file_exists($publicAssetsBase . '/js/tools-lightpress.js'));
+    assertSiTest("Asset IMG lightpress-case.svg sincronizado", file_exists($publicAssetsBase . '/img/lightpress-case.svg'));
     assertSiTest("Asset JS vendor/ort/ort.webgpu.min.js sincronizado", file_exists($publicAssetsBase . '/js/vendor/ort/ort.webgpu.min.js'));
     assertSiTest("Asset JS vendor/jsquash-avif/avif_enc.wasm sincronizado", file_exists($publicAssetsBase . '/js/vendor/jsquash-avif/avif_enc.wasm'));
     assertSiTest("Asset model realesr-general-x4v3.onnx sincronizado", file_exists($publicAssetsBase . '/models/realesr-general-x4v3.onnx'));
@@ -90,7 +92,7 @@ try {
         'page-otimizacao-core-web-vitals.php', 'page-criacao-de-sites-para-advogados.php',
         'page-criacao-de-sites-para-medicos.php', 'page-modernizacao-de-legado-com-ia.php',
         'page-nossa-jornada-full-throttle-esports.php', 'page-bot-monitoramento.php',
-        'page-sua-tech-lab-chat.php', 'page-tracker.php',
+        'page-sua-tech-lab-chat.php', 'page-tracker.php', 'page-lightpress.php',
     ];
     foreach ($subpageFiles as $sub) {
         assertSiTest("Subpágina customizada 'pages/{$sub}' presente", file_exists($themeDir . '/pages/' . $sub));
@@ -193,6 +195,28 @@ try {
         'page' => ['id' => 3, 'slug' => 'ferramentas', 'title' => 'Ferramentas', 'content_html' => '', 'seo_description' => 'Ferramentas'],
     ]);
     assertSiTest("page-ferramentas.php exibe card do Upscaler IA", str_contains($pageFerramentasHtml, '/upscaler-imagem/') && str_contains($pageFerramentasHtml, 'Upscaler de Imagens'));
+
+    $pageLightpressHtml = $renderTemplate($themeDir . '/page.php', [
+        'config' => $config,
+        'pageTitle' => 'LightPress CMS',
+        'page' => ['id' => 5, 'slug' => 'lightpress', 'title' => 'LightPress CMS', 'content_html' => '', 'seo_description' => 'LightPress CMS'],
+    ]);
+    assertSiTest("page.php despacha slug 'lightpress' com tools-lightpress.js e Schema SoftwareApplication", str_contains($pageLightpressHtml, 'tools-lightpress.js') && str_contains($pageLightpressHtml, 'SoftwareApplication') && str_contains($pageLightpressHtml, 'data-contact-form'));
+    assertSiTest("home.php, header e footer incluem entrada para /lightpress/", str_contains($homeHtml, '/lightpress/') && str_contains($homeHtml, 'home-lightpress-heading'));
+
+    $pageServicosHtml = $renderTemplate($themeDir . '/page.php', [
+        'config' => $config,
+        'pageTitle' => 'Serviços',
+        'page' => ['id' => 6, 'slug' => 'servicos', 'title' => 'Serviços', 'content_html' => '', 'seo_description' => 'Serviços'],
+    ]);
+    assertSiTest("page-servicos.php inclui card para /lightpress/", str_contains($pageServicosHtml, '/lightpress/'));
+
+    $pagePortfolioHtml = $renderTemplate($themeDir . '/page.php', [
+        'config' => $config,
+        'pageTitle' => 'Portfólio',
+        'page' => ['id' => 7, 'slug' => 'portfolio', 'title' => 'Portfólio', 'content_html' => '', 'seo_description' => 'Portfólio'],
+    ]);
+    assertSiTest("page-portfolio.php inclui case LightPress CMS", str_contains($pagePortfolioHtml, '/lightpress/') && str_contains($pagePortfolioHtml, 'lightpress-case.svg'));
 
     $pageGenericHtml = $renderTemplate($themeDir . '/page.php', [
         'config' => $config,

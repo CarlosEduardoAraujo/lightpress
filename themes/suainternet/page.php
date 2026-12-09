@@ -23,6 +23,7 @@ $customPages = [
     'bot-monitoramento' => 'pages/page-bot-monitoramento.php',
     'sua-tech-lab-chat' => 'pages/page-sua-tech-lab-chat.php',
     'tracker' => 'pages/page-tracker.php',
+    'lightpress' => 'pages/page-lightpress.php',
 ];
 
 $slug = strtolower(trim((string)($page['slug'] ?? '')));
