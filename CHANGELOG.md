@@ -7,6 +7,28 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Landing Page de Produto `/lightpress/` e Pontos de Entrada no Tema `suainternet` — 2026-12-09
+
+#### Adicionado
+- **Página Comercial e Técnica do Produto `/lightpress/` (`themes/suainternet/pages/page-lightpress.php`):**
+  - Nova landing page B2B no padrão Dark Mode do tema `suainternet` com abordagem híbrida (*Open Source + Enterprise*), apresentando métricas reais homologadas (`0,74 ms` TTFB em FastCGI Cache HIT, `100/100` nos 4 pilares do Google PageSpeed Insights e `48.800+` artigos em produção), link para o repositório GitHub oficial e chamadas para migração/implantação pela SuaInternet.COM.
+  - Injeção estruturada de JSON-LD Schema.org `@graph` no `<head>` via `$extraHeadHtml` contendo `SoftwareApplication` (`LightPress CMS`), `Service` (Migração WordPress e Implantação Enterprise), `BreadcrumbList` (`Home -> LightPress CMS`) e `FAQPage`.
+  - Seções completas cobrindo: comparativo arquitetural contra modelos EAV (`wp_postmeta`), 6 pilares de engenharia (PHP 8.4/8.5 puro auditado em PHPStan Nível 8, editor visual `< 50 KiB`, pipeline WebP/AVIF anti-poliglota, cache FastCGI + Cloudflare API v4, SEO Discover/News/AI-Ready e segurança OWASP), 7 plugins oficiais + motor híbrido de temas (`news` e `corporate`), fluxo de migração em 4 etapas (`bin/migrate-wp.php`), 3 modelos de adoção, FAQ interativo (`<details>`) e formulário `#implantacao` integrado ao plugin `contatos-newsletter` (`POST /api/leads/contact`).
+- **Módulo Interativo CSP-Safe e Arte Vetorial do Case (`themes/suainternet/assets/js/tools-lightpress.js`, `themes/suainternet/assets/img/lightpress-case.svg` e cópias sincronizadas em `public/assets/themes/suainternet/`):**
+  - `tools-lightpress.js`: alternador em tempo real do painel de benchmark (`LightPress CMS` vs. `CMS Legado + Plugins`) e calculadora/simulador de escala de acervo (`5.000` a `200.000` publicações) sem scripts ou handlers inline (`script-src 'self'`).
+  - `lightpress-case.svg`: painel vetorial `960x540` de alta definição para exibição do case no portfólio sem dependência de arquivos locais em `/uploads/`.
+- **Vitrine na Home, Card de Serviço e Case no Portfólio (`themes/suainternet/home.php`, `pages/page-servicos.php`, `pages/page-portfolio.php`):**
+  - Nova seção vitrine de tecnologia própria na `home.php` com resumo de telemetria (`0.74 ms`, `100/100`, `48.8k+`, `0 EAV`) e CTAs para `/lightpress/` e `/lightpress/#implantacao`.
+  - Novo card **Implantação & Migração LightPress CMS** (`tag: 'CMS & Scale'`) em `page-servicos.php`.
+  - Novo case em destaque **LightPress CMS** no topo de `page-portfolio.php` com suporte a `theme_asset` via `ThemeManager::asset()`.
+
+#### Alterado
+- **Roteamento, Semeadura, Navegação e Testes do Tema (`themes/suainternet/page.php`, `install-pages.php`, `header.php`, `footer.php`, `assets/css/custom.css`, `bin/test-suainternet.php`):**
+  - Registrado o slug `'lightpress' => 'pages/page-lightpress.php'` em `page.php` e incluída sua definição idempotente em `install-pages.php` (totalizando 18 subpáginas do tema).
+  - Adicionado o link **LightPress** com badge **CMS** na barra de navegação superior e menu mobile (`header.php`, com espaçamento desktop ajustado para `gap-6`) e na coluna *Links Rápidos* do rodapé (`footer.php`).
+  - Adicionados utilitários `.hover\:border-amber-500\/30:hover` e `.hover\:border-cyan-500\/30:hover` em `custom.css` (e espelho público).
+  - Suíte `bin/test-suainternet.php` ampliada para **76/76** asserções aprovadas cobrindo sincronização dos novos assets, auditoria CSP estrita de `page-lightpress.php`, renderização de JSON-LD `SoftwareApplication` e presença dos links de entrada em `header.php`, `footer.php`, `home.php`, `page-servicos.php` e `page-portfolio.php`.
+
 ### Crédito `Powered by Light Press - SuaInternet.COM` no Rodapé do `portal-noticias` — 2026-12-09
 
 #### Adicionado
