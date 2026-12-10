@@ -7,6 +7,28 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Confiabilidade, Cobertura em Todos os Temas e Diagnóstico do Contador de Visitas — 2026-12-10
+
+#### Adicionado
+- **Utilitário de Diagnóstico CLI (`bin/diagnose-views.php`):**
+  - Novo script somente-leitura (`if (PHP_SAPI !== 'cli')` bloqueado via HTTP) para auditar parâmetros ativos (`canonical_origin`, `trust_cloudflare_headers`, `trusted_proxies`, `view_throttle_seconds` e validade de `hmac_secret`), integridade entre `posts` publicados e `post_stats` (publicações sem linha ou zeradas) e distribuição de `ip_hash` em `view_dedupe`.
+- **Log Dedicado de Contagem no Nginx (`nginx/speedracing-tunnel.conf`):**
+  - Adicionado `map $sr_request_path $sr_log_views` para gravar exclusivamente requisições de `/api/view/*` em `/var/log/nginx/speedracing_views.log` (nos blocos `location ^~ /api/view/` e `location ~ \.php$`), preservando `access_log off;` no restante do virtual host.
+- **Observabilidade no Micro-Endpoint (`public/api/view.php`):**
+  - Configurado `error_log` para `storage/logs/error.log` (alinhado ao `core/bootstrap.php`) com registro diagnóstico compacto para execuções não-CLI em casos de rejeição `403` (`[ViewCounter 403]` com `sec_fetch`, `has_origin` e `has_referer`), `404` (`[ViewCounter 404]`) e deduplicação (`[ViewCounter Dedupe]`, utilizando apenas prefixo de 8 caracteres do `ipHash`, sem IP em texto claro).
+
+#### Alterado
+- **Validação de Origem Resiliente a WebViews (`core/Security.php`):**
+  - `Security::validatePublicOrigin()` passou a aceitar requisições com `Sec-Fetch-Site: same-origin` mesmo quando `Origin` e `Referer` são omitidos por WebViews móveis ou perfis de privacidade no `sendBeacon`, mantendo rejeição `403` sempre que `Origin`/`Referer` presentes divergirem da origem canônica, quando `Origin` for `'null'`, quando `Sec-Fetch-Site` diferir de `'same-origin'` ou quando não houver evidência válida de origem.
+- **Incremento Atômico com `UPSERT` (`public/api/view.php`):**
+  - Substituído `UPDATE post_stats SET views = views + 1 WHERE post_id = ?` por `UPSERT` atômico (`INSERT INTO post_stats (post_id, views) VALUES (?, 1) ON DUPLICATE KEY UPDATE views = views + 1` no MySQL e `ON CONFLICT(post_id) DO UPDATE SET views = views + 1` no SQLite), evitando descarte silencioso caso um artigo não possua linha prévia em `post_stats`.
+- **Disparo Resiliente e Cobertura Integral em Todos os Temas (`themes/portal-noticias/`, `themes/empresa/`, `themes/suainternet/`, `templates/`):**
+  - `themes/portal-noticias/assets/js/app.js`, `public/assets/themes/portal-noticias/js/app.js` e `public/assets/js/app.js`: adicionada função `onAppReady` para disparar imediatamente quando `document.readyState !== 'loading'` (reduzindo perda em saídas rápidas antes de `DOMContentLoaded`), checagem do retorno booleano de `navigator.sendBeacon(endpoint)` com fallback para `fetch(endpoint, { method: 'POST', keepalive: true, credentials: 'same-origin' })`, e refinamento da regex `isAutomated` com `\b` ao redor da palavra `bot`.
+  - `themes/portal-noticias/page.php` e `templates/page.php`: adicionada guarda `empty($isPreview)` na emissão de `data-view-endpoint`.
+  - `themes/suainternet/header.php`: adicionada emissão automática de `data-view-endpoint="/api/view/page/{id}"` no `<main>` para as 18 subpáginas customizadas de `themes/suainternet/pages/` quando `empty($isPreview)` e `$page['id']` disponível.
+- **Testes Automatizados (`bin/test-perf03-view-fastpath.php`):**
+  - Ampliada a suíte PERF-03 para **29/29** asserções aprovadas, incluindo cobertura para `Sec-Fetch-Site: cross-site` (`403`), `Sec-Fetch-Site: same-origin` com `Origin` externo (`403`), `Sec-Fetch-Site: same-origin` sem `Origin`/`Referer` (`204`) e `UPSERT` em `post_stats` sem linha prévia (`204`, `views = 1`); validadas também `bin/test-suainternet.php` (**76/76**) e `bin/test.php` (**346/346**).
+
 ### Landing Page de Produto `/lightpress/` e Pontos de Entrada no Tema `suainternet` — 2026-12-09
 
 #### Adicionado
