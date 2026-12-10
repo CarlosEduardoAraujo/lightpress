@@ -152,6 +152,50 @@ assertTest("CSP em nginx/lightpress.conf autoriza frame-src para YouTube",
     str_contains($nginxConf, "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com;")
 );
 
+// Normalização de hierarquia de cabeçalhos (Acessibilidade / heading-order) e preservação de FAQ
+$h3OnlyHtml = '<h3>Contexto</h3><p>Texto 1</p><h3>Impacto</h3><p>Texto 2</p>';
+$h3Normalized = BlockCompiler::sanitizeHtml($h3OnlyHtml);
+assertTest("sanitizeHtml promove irmãos iniciais <h3> para <h2> quando não há <h2> prévio",
+    str_contains($h3Normalized, '<h2>Contexto</h2>') &&
+    str_contains($h3Normalized, '<h2>Impacto</h2>') &&
+    !str_contains($h3Normalized, '<h3>')
+);
+
+$h3BeforeFaqHtml = '<h3>Seção A</h3><p>Texto</p><h3>Seção B</h3><h2>Perguntas Frequentes</h2><details class="lp-faq-item"><summary class="lp-faq-q">Pergunta?</summary><div class="lp-faq-a"><p>Resposta.</p></div></details>';
+$h3BeforeFaqNormalized = BlockCompiler::sanitizeHtml($h3BeforeFaqHtml);
+$extractedFaqs = BlockCompiler::extractFaqsFromHtml($h3BeforeFaqNormalized);
+assertTest("sanitizeHtml promove <h3> antes de FAQ para <h2> sem alterar bloco FAQ",
+    str_contains($h3BeforeFaqNormalized, '<h2>Seção A</h2>') &&
+    str_contains($h3BeforeFaqNormalized, '<h2>Seção B</h2>') &&
+    str_contains($h3BeforeFaqNormalized, '<h2>Perguntas Frequentes</h2>') &&
+    count($extractedFaqs) === 1 &&
+    $extractedFaqs[0]['question'] === 'Pergunta?'
+);
+
+$validWithFaqHtml = '<h2>Principal</h2><h3>Subtópico</h3><h2>Perguntas Frequentes</h2><details class="lp-faq-item"><summary class="lp-faq-q">Funciona?</summary><div class="lp-faq-a"><p>Sim.</p></div></details>';
+$validWithFaqSanitized = BlockCompiler::sanitizeHtml($validWithFaqHtml);
+assertTest("sanitizeHtml preserva hierarquia válida h2 -> h3 -> h2(FAQ) intacta",
+    str_contains($validWithFaqSanitized, '<h2>Principal</h2>') &&
+    str_contains($validWithFaqSanitized, '<h3>Subtópico</h3>') &&
+    str_contains($validWithFaqSanitized, '<h2>Perguntas Frequentes</h2>')
+);
+
+$skipH4Html = '<h2>Seção</h2><h4>Salto direto</h4><h3>Subseção</h3>';
+$skipH4Normalized = BlockCompiler::sanitizeHtml($skipH4Html);
+assertTest("sanitizeHtml corrige salto local h2 -> h4 para h2 -> h3",
+    str_contains($skipH4Normalized, '<h2>Seção</h2><h3>Salto direto</h3><h3>Subseção</h3>')
+);
+
+$compiledH3First = BlockCompiler::compile([
+    ['type' => 'heading', 'level' => 3, 'content' => 'Primeiro Tópico'],
+    ['type' => 'heading', 'level' => 3, 'content' => 'Segundo Tópico'],
+]);
+assertTest("compile normaliza blocos heading iniciando em level 3 para <h2>",
+    str_contains($compiledH3First, '<h2>Primeiro Tópico</h2>') &&
+    str_contains($compiledH3First, '<h2>Segundo Tópico</h2>') &&
+    !str_contains($compiledH3First, '<h3>')
+);
+
 // -------------------------------------------------------------
 // 3. Testes da Matriz de Controle de Acesso (RBAC - Authorization)
 // -------------------------------------------------------------

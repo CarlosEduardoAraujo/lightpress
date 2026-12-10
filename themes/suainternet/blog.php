@@ -101,9 +101,9 @@ if (!empty($posts)) {
                                 <?php if ($pCatSlug !== ''): ?>
                                     <a href="/categoria/<?= Security::e(rawurlencode($pCatSlug)) ?>/" class="text-primary text-[10px] font-bold uppercase tracking-widest inline-block"><?= Security::e(Seo::resolveCategoryName($pCatSlug)) ?></a>
                                 <?php endif; ?>
-                                <h3 class="text-2xl font-bold leading-tight group-hover:text-primary transition-colors">
+                                <h2 class="text-2xl font-bold leading-tight group-hover:text-primary transition-colors">
                                     <a href="/<?= Security::e((string)$p['slug']) ?>/"><?= Security::e((string)$p['title']) ?></a>
-                                </h3>
+                                </h2>
                                 <div class="text-muted text-sm line-clamp-3 leading-relaxed">
                                     <?= Security::e(mb_strimwidth((string)($p['summary'] ?? ''), 0, 150, '...')) ?>
                                 </div>

@@ -40,9 +40,9 @@ $whatsapp = BlockCompiler::sanitizeUrl((string)ThemeManager::option('contact_wha
 
             <aside style="display: flex; flex-direction: column; gap: 2rem;">
                 <div class="corp-card" style="background: linear-gradient(135deg, var(--corp-surface), var(--corp-bg));">
-                    <h3 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 0.5rem; color: var(--corp-text);">
+                    <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 0.5rem; color: var(--corp-text);">
                         Atendimento Comercial
-                    </h3>
+                    </h2>
                     <p style="font-size: 0.9rem; color: var(--corp-text-muted); margin-bottom: 1.25rem;">
                         Entre em contato direto com nossos especialistas para esclarecer dúvidas ou solicitar atendimento.
                     </p>

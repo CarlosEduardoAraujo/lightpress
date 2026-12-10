@@ -133,11 +133,11 @@ $searchQuery = Security::e($query ?? '');
                                         <span>•</span>
                                         <span class="capitalize"><?= Security::e($getSubtopic($item['tags'] ?? null, $item['category'])) ?></span>
                                     </div>
-                                    <h3 class="font-headline-md text-headline-sm md:text-headline-md text-carbon-black dark:text-pure-white group-hover:text-racing-red-text dark:group-hover:text-racing-red-text-dark transition-colors font-bold leading-snug">
+                                    <h2 class="font-headline-md text-headline-sm md:text-headline-md text-carbon-black dark:text-pure-white group-hover:text-racing-red-text dark:group-hover:text-racing-red-text-dark transition-colors font-bold leading-snug">
                                         <a href="/<?= Security::e($item['slug']) ?>/">
                                             <?= Security::e($item['title']) ?>
                                         </a>
-                                    </h3>
+                                    </h2>
                                     <?php if (!empty($item['summary'])): ?>
                                         <p class="font-body-md text-body-sm md:text-body-md text-secondary dark:text-[#a0a5b1] line-clamp-2">
                                             <?= Security::e($item['summary']) ?>
@@ -216,7 +216,7 @@ $searchQuery = Security::e($query ?? '');
                     <?= Icon::svg('photo_camera', 'text-pure-white', 30) ?>
                 </div>
                 <div>
-                    <h4 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">@speedracing.com.br</h4>
+                    <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">@speedracing.com.br</h2>
                     <p class="font-body-sm text-body-sm text-secondary dark:text-[#a0a5b1]">Bastidores, telemetria em tempo real e fotografias exclusivas direto do paddock.</p>
                 </div>
                 <a class="w-full py-2.5 rounded-lg bg-carbon-black hover:bg-racing-red text-pure-white font-label-category text-label-category uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-xs border border-transparent dark:border-[#2a303c] dark:bg-[#252b36] dark:hover:bg-racing-red" href="https://www.instagram.com/speedracing.com.br/" rel="noopener noreferrer" target="_blank">

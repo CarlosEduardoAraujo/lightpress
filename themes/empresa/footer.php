@@ -36,9 +36,9 @@ $copyright = (string)ThemeManager::option('footer_copyright_company', $siteName 
                 </div>
 
                 <div>
-                    <h4 style="font-size: 0.95rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; color: var(--corp-text);">
+                    <h2 style="font-size: 0.95rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; color: var(--corp-text);">
                         Navegação
-                    </h4>
+                    </h2>
                     <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.9rem;">
                         <li><a href="/" class="corp-nav-link">Página Inicial</a></li>
                         <li><a href="/blog/" class="corp-nav-link">Blog & Artigos</a></li>
@@ -47,9 +47,9 @@ $copyright = (string)ThemeManager::option('footer_copyright_company', $siteName 
                 </div>
 
                 <div>
-                    <h4 style="font-size: 0.95rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; color: var(--corp-text);">
+                    <h2 style="font-size: 0.95rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; color: var(--corp-text);">
                         Institucional
-                    </h4>
+                    </h2>
                     <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.9rem;">
                         <li><a href="/termos-de-uso/" class="corp-nav-link">Termos de Uso</a></li>
                         <li><a href="/politica-de-privacidade/" class="corp-nav-link">Política de Privacidade</a></li>

@@ -283,22 +283,22 @@ require dirname(__DIR__) . '/header.php';
                     <div class="grid sm:grid-cols-2 gap-4 pt-2">
                         <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
                             <span class="material-symbols-outlined text-emerald-400 text-xl">play_circle</span>
-                            <h4 class="font-bold text-sm text-white">Início & Movimento</h4>
+                            <h3 class="font-bold text-sm text-white">Início & Movimento</h3>
                             <p class="text-xs text-muted">Avisos imediatos quando o deslocamento começa na estrada.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
                             <span class="material-symbols-outlined text-amber-400 text-xl">timer</span>
-                            <h4 class="font-bold text-sm text-white">Parada Prolongada</h4>
+                            <h3 class="font-bold text-sm text-white">Parada Prolongada</h3>
                             <p class="text-xs text-muted">Alerta sonoro se o veículo permanecer parado por mais de 5 ou 15 min.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
                             <span class="material-symbols-outlined text-orange-400 text-xl">battery_alert</span>
-                            <h4 class="font-bold text-sm text-white">Bateria & Conexão</h4>
+                            <h3 class="font-bold text-sm text-white">Bateria & Conexão</h3>
                             <p class="text-xs text-muted">Aviso de bateria crítica no aparelho ou ausência de sinal de internet.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
                             <span class="material-symbols-outlined text-primary text-xl">sports_score</span>
-                            <h4 class="font-bold text-sm text-white">Destino Alcançado</h4>
+                            <h3 class="font-bold text-sm text-white">Destino Alcançado</h3>
                             <p class="text-xs text-muted">Detecção por geofencing com aviso festivo de chegada com segurança.</p>
                         </div>
                     </div>
@@ -600,7 +600,7 @@ require dirname(__DIR__) . '/header.php';
                             <span class="material-symbols-outlined text-lg">key</span>
                         </div>
                         <div>
-                            <h4 class="text-white font-bold text-base">Tokens Criptográficos Aleatórios</h4>
+                            <h3 class="text-white font-bold text-base">Tokens Criptográficos Aleatórios</h3>
                             <p class="text-muted text-xs sm:text-sm">Nenhum ID sequencial exposto. Os links usam chaves de alta entropia impossíveis de adivinhar por força bruta.</p>
                         </div>
                     </div>
@@ -610,7 +610,7 @@ require dirname(__DIR__) . '/header.php';
                             <span class="material-symbols-outlined text-lg">timer_off</span>
                         </div>
                         <div>
-                            <h4 class="text-white font-bold text-base">Expiração Automática & Descarte</h4>
+                            <h3 class="text-white font-bold text-base">Expiração Automática & Descarte</h3>
                             <p class="text-muted text-xs sm:text-sm">Jornadas possuem ciclo de vida rígido: Início, Duração e Fim. O usuário pode revogar o link a qualquer segundo.</p>
                         </div>
                     </div>
@@ -620,7 +620,7 @@ require dirname(__DIR__) . '/header.php';
                             <span class="material-symbols-outlined text-lg">lock</span>
                         </div>
                         <div>
-                            <h4 class="text-white font-bold text-base">HTTPS Rigoroso & WebSockets Seguros</h4>
+                            <h3 class="text-white font-bold text-base">HTTPS Rigoroso & WebSockets Seguros</h3>
                             <p class="text-muted text-xs sm:text-sm">Comunicação criptografada de ponta a ponta entre o app Android, o servidor e os navegadores web.</p>
                         </div>
                     </div>

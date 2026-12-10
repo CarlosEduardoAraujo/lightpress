@@ -316,7 +316,7 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
                 <?= Icon::svg('photo_camera', 'text-pure-white', 30) ?>
             </div>
             <div>
-                <h4 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">Comunidade Oficial</h4>
+                <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">Comunidade Oficial</h2>
                 <p class="font-body-sm text-body-sm text-secondary dark:text-[#a0a5b1]">Bastidores, telemetria em tempo real e fotografias exclusivas direto do paddock.</p>
             </div>
             <a class="w-full py-2.5 rounded-lg bg-carbon-black hover:bg-racing-red text-pure-white font-label-category text-label-category uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-xs border border-transparent dark:border-[#2a303c] dark:bg-[#252b36] dark:hover:bg-racing-red" href="<?= Security::e($instagramUrl) ?>" rel="noopener noreferrer" target="_blank">

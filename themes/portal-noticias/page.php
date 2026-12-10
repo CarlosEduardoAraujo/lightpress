@@ -107,7 +107,7 @@ $formatPtDate = function(?string $dateStr) use ($ptMonths, $config): string {
                     <?= Icon::svg('photo_camera', 'text-pure-white', 30) ?>
                 </div>
                 <div>
-                    <h4 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">@speedracing.com.br</h4>
+                    <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">@speedracing.com.br</h2>
                     <p class="font-body-sm text-body-sm text-secondary dark:text-[#a0a5b1]">Bastidores, telemetria em tempo real e fotografias exclusivas direto do paddock.</p>
                 </div>
                 <a class="w-full py-2.5 rounded-lg bg-carbon-black hover:bg-racing-red text-pure-white font-label-category text-label-category uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-xs border border-transparent dark:border-[#2a303c] dark:bg-[#252b36] dark:hover:bg-racing-red" href="https://www.instagram.com/speedracing.com.br/" rel="noopener noreferrer" target="_blank">
@@ -123,9 +123,9 @@ $formatPtDate = function(?string $dateStr) use ($ptMonths, $config): string {
                     <?= Icon::svg('chat', 'text-flag-green', 24) ?>
                     <span class="font-label-category text-label-category uppercase tracking-wider text-pure-white font-bold">Canal Oficial</span>
                 </div>
-                <h4 class="font-headline-sm text-headline-sm text-pure-white leading-tight font-bold">
+                <h2 class="font-headline-sm text-headline-sm text-pure-white leading-tight font-bold">
                     Receba notícias e resultados direto no WhatsApp
-                </h4>
+                </h2>
                 <p class="font-body-sm text-body-sm text-surface-container">
                     Siga o canal oficial do SpeedRacing para acompanhar bastidores, classificações e matérias em tempo real.
                 </p>

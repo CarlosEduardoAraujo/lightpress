@@ -42,6 +42,24 @@ class BlockCompiler
             return '';
         }
 
+        $headingIndices = [];
+        $headingLevels = [];
+        foreach ($blocks as $idx => $block) {
+            if (is_array($block) && ($block['type'] ?? '') === 'heading') {
+                $rawLevel = (int)($block['level'] ?? 2);
+                $headingIndices[] = $idx;
+                $headingLevels[] = ($rawLevel === 3) ? 3 : 2;
+            }
+        }
+        if (!empty($headingLevels)) {
+            $normalizedLevels = self::computeNormalizedHeadingLevels($headingLevels);
+            foreach ($headingIndices as $pos => $blockIdx) {
+                if (is_array($blocks[$blockIdx])) {
+                    $blocks[$blockIdx]['level'] = $normalizedLevels[$pos];
+                }
+            }
+        }
+
         $html = [];
         $isFirstImage = true;
 
@@ -128,6 +146,7 @@ class BlockCompiler
 
         self::cleanDomNode($root, $allowedTags, $dangerousTags, $allowedAttributes);
         self::pruneEmptyDomNodes($root);
+        self::normalizeHeadingHierarchyDom($root);
 
         $cleanHtml = '';
         foreach ($root->childNodes as $child) {
@@ -538,6 +557,113 @@ class BlockCompiler
         $text = $element->textContent;
         $normalized = str_replace(["\xc2\xa0", "\u{00A0}", "\u{200B}", '&nbsp;', "\t", "\n", "\r"], ' ', $text);
         return trim($normalized) === '';
+    }
+
+    /**
+     * Garante hierarquia sequencial descendente de cabeçalhos (h2 -> h3 -> h4)
+     * dentro do corpo do artigo/página, evitando saltos de acessibilidade (ex: h1 -> h3).
+     */
+    private static function normalizeHeadingHierarchyDom(\DOMElement $root): void
+    {
+        $doc = $root->ownerDocument;
+        if (!$doc instanceof \DOMDocument) {
+            return;
+        }
+
+        $xpath = new \DOMXPath($doc);
+        $nodes = $xpath->query('.//h2 | .//h3 | .//h4', $root);
+        if (!$nodes instanceof \DOMNodeList || $nodes->length === 0) {
+            return;
+        }
+
+        /** @var \DOMElement[] $elements */
+        $elements = [];
+        /** @var int[] $levels */
+        $levels = [];
+        foreach ($nodes as $node) {
+            if (!$node instanceof \DOMElement) {
+                continue;
+            }
+            $tag = strtolower($node->nodeName);
+            $lvl = match ($tag) {
+                'h2' => 2,
+                'h3' => 3,
+                'h4' => 4,
+                default => 2,
+            };
+            $elements[] = $node;
+            $levels[] = $lvl;
+        }
+
+        if (empty($levels)) {
+            return;
+        }
+
+        $normalized = self::computeNormalizedHeadingLevels($levels);
+        foreach ($elements as $idx => $el) {
+            $targetLevel = $normalized[$idx];
+            if ($targetLevel === $levels[$idx]) {
+                continue;
+            }
+            $newEl = $doc->createElement('h' . $targetLevel);
+            if ($el->hasAttributes()) {
+                foreach ($el->attributes as $attr) {
+                    $newEl->setAttribute($attr->nodeName, $attr->nodeValue ?? '');
+                }
+            }
+            while ($el->firstChild) {
+                $newEl->appendChild($el->firstChild);
+            }
+            $el->parentNode?->replaceChild($newEl, $el);
+        }
+    }
+
+    /**
+     * Calcula níveis de cabeçalho normalizados (entre 2 e 4) preservando irmãos
+     * anteriores ao primeiro <h2> e eliminando saltos locais maiores que +1.
+     *
+     * @param int[] $levels
+     * @return int[]
+     */
+    private static function computeNormalizedHeadingLevels(array $levels): array
+    {
+        $count = count($levels);
+        if ($count === 0) {
+            return [];
+        }
+
+        $firstH2Index = $count;
+        for ($i = 0; $i < $count; $i++) {
+            if ($levels[$i] <= 2) {
+                $firstH2Index = $i;
+                break;
+            }
+        }
+
+        // Promove em bloco quaisquer cabeçalhos iniciais anteriores ao primeiro <h2>
+        // (ex: [h3, h3, h3] ou [h3, h3, h2(FAQ)] -> [h2, h2, h2])
+        if ($firstH2Index > 0) {
+            $prefixMin = min(array_slice($levels, 0, $firstH2Index));
+            if ($prefixMin > 2) {
+                $shift = $prefixMin - 2;
+                for ($i = 0; $i < $firstH2Index; $i++) {
+                    $levels[$i] = max(2, $levels[$i] - $shift);
+                }
+            }
+        }
+
+        // Impede saltos locais descendentes maiores que +1 (ex: h2 -> h4 vira h2 -> h3)
+        $lastLevel = 1;
+        for ($i = 0; $i < $count; $i++) {
+            $lvl = max(2, min(4, $levels[$i]));
+            if ($lvl > $lastLevel + 1) {
+                $lvl = $lastLevel + 1;
+            }
+            $levels[$i] = $lvl;
+            $lastLevel = $lvl;
+        }
+
+        return $levels;
     }
 
     /**

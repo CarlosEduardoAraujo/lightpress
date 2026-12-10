@@ -74,7 +74,7 @@ require dirname(__DIR__) . '/header.php';
                         <span class="material-symbols-outlined text-3xl">location_on</span>
                     </div>
                     <div>
-                        <h4 class="font-bold text-white text-lg">Nosso Escritório</h4>
+                        <h2 class="font-bold text-white text-lg">Nosso Escritório</h2>
                         <p class="text-muted"><?= Security::e($contactCity) ?></p>
                     </div>
                 </div>
@@ -84,7 +84,7 @@ require dirname(__DIR__) . '/header.php';
                         <span class="material-symbols-outlined text-3xl">mail</span>
                     </div>
                     <div>
-                        <h4 class="font-bold text-white text-lg">Email</h4>
+                        <h2 class="font-bold text-white text-lg">Email</h2>
                         <p class="text-muted"><?= Security::e($contactEmail) ?></p>
                     </div>
                 </div>
@@ -94,7 +94,7 @@ require dirname(__DIR__) . '/header.php';
                         <span class="material-symbols-outlined text-3xl">maps_ugc</span>
                     </div>
                     <div>
-                        <h4 class="font-bold text-white text-lg">Telefone</h4>
+                        <h2 class="font-bold text-white text-lg">Telefone</h2>
                         <p class="text-muted"><?= Security::e($contactPhone) ?></p>
                     </div>
                 </div>
@@ -103,7 +103,7 @@ require dirname(__DIR__) . '/header.php';
 
         <div class="glass-card rounded-[2.5rem] p-10 lg:p-14 border border-white/5 relative overflow-hidden shadow-2xl">
             <div class="absolute top-0 left-0 w-full h-2 bg-primary"></div>
-            <h3 class="text-3xl font-bold mb-8">Solicitar Orçamento</h3>
+            <h2 class="text-3xl font-bold mb-8">Solicitar Orçamento</h2>
 
             <form class="space-y-6" data-contact-form method="POST" action="/api/leads/contact">
                 <div class="js-contact-feedback si-form-feedback" role="status"></div>
