@@ -7,6 +7,22 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Hierarquia Semântica de Cabeçalhos (`heading-order`) e Acessibilidade 100/100 no Core e Todos os Temas — 2026-12-10
+
+#### Adicionado
+- **Normalização Automática de Hierarquia de Cabeçalhos (`core/BlockCompiler.php`):**
+  - Implementados `BlockCompiler::normalizeHeadingHierarchyDom(\DOMElement $root)` e `BlockCompiler::computeNormalizedHeadingLevels(array $levels)` para garantir ordem sequencial descendente (`h2 -> h3 -> h4`, sob o `<h1>` da página) em novos artigos/páginas e edições salvas via `sanitizeHtml()` e compiladas via `compile()`.
+  - **Preservação de Irmãos e Blocos FAQ:** Cabeçalhos iniciais anteriores ao primeiro `<h2>` são promovidos em bloco pelo menor nível do prefixo (ex.: `[h3, h3, h3]` ou `[h3, h3, h2(FAQ)]` → `[h2, h2, h2]`), mantendo blocos de FAQ (`<details class="lp-faq-item">`, `<summary class="lp-faq-q">`, `<div class="lp-faq-a">` e `<h2>Perguntas Frequentes</h2>`) e hierarquias válidas (`h2 -> h3 -> h2`) intactos, além de corrigir saltos locais descendentes maiores que `+1` (`h2 -> h4` → `h2 -> h3`).
+  - Matérias já existentes no banco de dados não são alteradas retroativamente, sendo normalizadas apenas publicações novas ou matérias editadas e regravadas.
+- **Testes Unitários de Hierarquia e FAQ (`bin/test.php`):**
+  - Adicionados 5 novos casos na suíte principal cobrindo promoção de irmãos `<h3> -> <h2>`, preservação de blocos FAQ (`BlockCompiler::extractFaqsFromHtml()`), manutenção de `h2 -> h3 -> h2(FAQ)`, correção de salto local `h2 -> h4` e normalização em `BlockCompiler::compile()` (`351/351` asserções aprovadas).
+
+#### Corrigido
+- **Eliminação de Saltos de Cabeçalho (`heading-order`) em Todos os Temas e Templates Base:**
+  - `themes/portal-noticias/` e `templates/`: ajustados de `<h4>` para `<h2>` os títulos de cards da barra lateral em `page.php`, `category.php`, `tag.php` e `home.php`, e ajustados para `<h2>` os títulos dos resultados e da sidebar em `search.php` (evitando salto `h1 -> h3` / `h1 -> h4`), preservando integralmente as classes Tailwind e a aparência visual.
+  - `themes/empresa/`: ajustados de `<h4>` para `<h2>` os títulos das colunas do rodapé (`footer.php`) e de `<h3>` para `<h2>` o título do card lateral (`page.php`).
+  - `themes/suainternet/`: ajustados os títulos de cards de artigos em `blog.php` (`<h3>` → `<h2>` para evitar salto `h1 -> h3` a partir da página 2), os títulos de canais e formulário em `pages/page-contato.php` (`<h4>`/`<h3>` → `<h2>`) e os subtítulos de cartões sob `<h2>` em `pages/page-jornadas.php` (`<h4>` → `<h3>`).
+
 ### Confiabilidade, Cobertura em Todos os Temas e Diagnóstico do Contador de Visitas — 2026-12-10
 
 #### Adicionado
