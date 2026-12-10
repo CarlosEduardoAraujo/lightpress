@@ -136,6 +136,9 @@ try {
     $pdo->exec("INSERT INTO posts (id, user_id, slug, title, status, published_at) VALUES (2, 1, 'post-rascunho', 'Artigo 2', 'draft', NULL);");
     $pdo->exec("INSERT INTO post_stats (post_id, views) VALUES (2, 0);");
 
+    // Post 3: Publicado sem linha prévia em post_stats (teste de UPSERT)
+    $pdo->exec("INSERT INTO posts (id, user_id, slug, title, status, published_at) VALUES (3, 1, 'post-sem-stats', 'Artigo 3', 'published', '{$pastUtc}');");
+
     // Página 10: Publicada
     $pdo->exec("INSERT INTO pages (id, slug, title, status, views) VALUES (10, 'sobre', 'Sobre Nós', 'published', 0);");
 
@@ -412,6 +415,68 @@ PHP;
     assertCheck(
         "Requisição com HTTP_ORIGIN externo é rejeitada com HTTP 403",
         ($resOriginCross['result']['http_code'] ?? 0) === 403
+    );
+
+    // Sec-Fetch-Site: cross-site
+    $resSecCross = $runSubprocess([
+        'REQUEST_METHOD' => 'POST',
+        'REQUEST_URI' => '/api/view/1',
+        'HTTP_ORIGIN' => 'http://localhost:8080',
+        'HTTP_SEC_FETCH_SITE' => 'cross-site',
+        'REMOTE_ADDR' => '10.0.0.10',
+    ]);
+
+    assertCheck(
+        "Requisição com Sec-Fetch-Site: cross-site é rejeitada com HTTP 403",
+        ($resSecCross['result']['http_code'] ?? 0) === 403
+    );
+
+    // Sec-Fetch-Site: same-origin com Origin externo
+    $resSecSameExtOrigin = $runSubprocess([
+        'REQUEST_METHOD' => 'POST',
+        'REQUEST_URI' => '/api/view/1',
+        'HTTP_ORIGIN' => 'https://site-atacante.com',
+        'HTTP_SEC_FETCH_SITE' => 'same-origin',
+        'REMOTE_ADDR' => '10.0.0.11',
+    ]);
+
+    assertCheck(
+        "Sec-Fetch-Site: same-origin com Origin externo é rejeitada com HTTP 403",
+        ($resSecSameExtOrigin['result']['http_code'] ?? 0) === 403
+    );
+
+    // Sec-Fetch-Site: same-origin sem Origin/Referer (WebViews / privacidade) -> 204
+    $resSecSameOnly = $runSubprocess([
+        'REQUEST_METHOD' => 'POST',
+        'REQUEST_URI' => '/api/view/1',
+        'HTTP_SEC_FETCH_SITE' => 'same-origin',
+        'REMOTE_ADDR' => '10.0.0.12',
+    ]);
+
+    assertCheck(
+        "Sec-Fetch-Site: same-origin sem Origin/Referer é aceita com HTTP 204",
+        ($resSecSameOnly['result']['http_code'] ?? 0) === 204
+    );
+
+    // Post publicado sem linha prévia em post_stats -> UPSERT cria linha com views = 1
+    $resUpsert = $runSubprocess([
+        'REQUEST_METHOD' => 'POST',
+        'REQUEST_URI' => '/api/view/3',
+        'HTTP_ORIGIN' => 'http://localhost:8080',
+        'HTTP_SEC_FETCH_SITE' => 'same-origin',
+        'REMOTE_ADDR' => '10.0.0.13',
+    ]);
+
+    assertCheck(
+        "POST /api/view/3 sem linha prévia em post_stats retorna HTTP 204",
+        ($resUpsert['result']['http_code'] ?? 0) === 204
+    );
+
+    $viewsPost3 = $fetchViews('post_stats', 3, 'views', 'post_id');
+    assertCheck(
+        "UPSERT em post_stats cria registro e contabiliza views = 1",
+        $viewsPost3 === 1,
+        "viewsPost3: {$viewsPost3}"
     );
 
     // -------------------------------------------------------------

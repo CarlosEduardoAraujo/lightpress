@@ -2,21 +2,36 @@
  * LightPress / SpeedRacing - Client Core Application
  * Desacoplado de inline-scripts para conformidade rigorosa com CSP (sem 'unsafe-inline').
  */
-document.addEventListener('DOMContentLoaded', function () {
+function onAppReady(fn) {
+    if (document.readyState !== 'loading') {
+        fn();
+    } else {
+        document.addEventListener('DOMContentLoaded', fn);
+    }
+}
+
+onAppReady(function () {
     // 1. Contador de visualizações assíncrono (Beacon com fallback Fetch; ignora bots e automação)
+    var ua = navigator.userAgent || '';
     var isAutomated = Boolean(navigator.webdriver)
-        || /bot|googlebot|adsbot-google|mediapartners-google|apis-google|google-inspectiontool|storebot-google|googleother|bingbot|applebot|yandex|baiduspider|duckduckbot|slurp|crawler|spider|lighthouse|headlesschrome/i.test(navigator.userAgent || '');
+        || /\b(?:bot|crawler|spider|slurp|lighthouse|headlesschrome)\b|(?:googlebot|adsbot-google|mediapartners-google|apis-google|google-inspectiontool|storebot-google|googleother|bingbot|applebot|yandex|baiduspider|duckduckbot)/i.test(ua);
     var viewElement = !isAutomated ? document.querySelector('[data-view-endpoint]') : null;
     if (viewElement) {
         var endpoint = viewElement.getAttribute('data-view-endpoint');
         if (endpoint) {
+            var sent = false;
             try {
                 if (navigator.sendBeacon) {
-                    navigator.sendBeacon(endpoint);
-                } else if (window.fetch) {
-                    fetch(endpoint, { method: 'POST', keepalive: true }).catch(function () {});
+                    sent = navigator.sendBeacon(endpoint);
                 }
-            } catch (e) {}
+            } catch (e) {
+                sent = false;
+            }
+            if (!sent && window.fetch) {
+                try {
+                    fetch(endpoint, { method: 'POST', keepalive: true, credentials: 'same-origin' }).catch(function () {});
+                } catch (e) {}
+            }
         }
     }
 

@@ -117,7 +117,8 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     </noscript>
     <?php
     $customPageSlug = is_array($page ?? null) ? basename((string)($page['slug'] ?? '')) : '';
-    if ($customPageSlug !== '' && is_file(__DIR__ . '/pages/page-' . $customPageSlug . '.php')):
+    $isCustomSuainternetPage = ($customPageSlug !== '' && is_file(__DIR__ . '/pages/page-' . $customPageSlug . '.php'));
+    if ($isCustomSuainternetPage):
     ?>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
     <?php endif; ?>
@@ -272,4 +273,4 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
         <?php endif; ?>
     </div>
 
-    <main class="flex-grow flex flex-col min-h-screen">
+    <main class="flex-grow flex flex-col min-h-screen"<?= ($isCustomSuainternetPage && empty($isPreview) && !empty($page['id']) && empty($post['id'])) ? ' data-view-endpoint="/api/view/page/' . (int)$page['id'] . '"' : '' ?>>

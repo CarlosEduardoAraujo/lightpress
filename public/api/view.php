@@ -53,11 +53,20 @@ if ($alreadyBootstrapped) {
     $config = require $configFile;
     $GLOBALS['config'] = $config;
 
-    // Configuração defensiva de exibição e log de erros
+    // Configuração defensiva de exibição e log de erros (alinhada ao bootstrap.php)
     if (empty($config['app']['debug'])) {
         ini_set('display_errors', '0');
     }
     ini_set('log_errors', '1');
+    $logDir = ($config['paths']['storage'] ?? (dirname(__DIR__, 2) . '/storage')) . '/logs';
+    if (!is_dir($logDir)) {
+        @mkdir($logDir, 0775, true);
+    }
+    if (!empty($config['app']['error_log']) && is_string($config['app']['error_log'])) {
+        ini_set('error_log', $config['app']['error_log']);
+    } else {
+        ini_set('error_log', $logDir . '/error.log');
+    }
 
     // Guarda fail-fast de hmac_secret em ambiente de produção (idêntica ao bootstrap.php)
     if (PHP_SAPI !== 'cli' && ($config['app']['env'] ?? '') === 'production') {
@@ -77,6 +86,19 @@ if ($alreadyBootstrapped) {
 // 1. Validação de Origem (Prevenção contra requisições cross-site)
 $canonicalOrigin = $config['app']['canonical_origin'] ?? 'http://localhost:8080';
 if (!Security::validatePublicOrigin($canonicalOrigin)) {
+    if (PHP_SAPI !== 'cli') {
+        $secFetch = substr((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'none'), 0, 32);
+        $hasOrigin = isset($_SERVER['HTTP_ORIGIN']) && $_SERVER['HTTP_ORIGIN'] !== '' ? '1' : '0';
+        $hasReferer = isset($_SERVER['HTTP_REFERER']) && $_SERVER['HTTP_REFERER'] !== '' ? '1' : '0';
+        $reqUri = substr((string)($_SERVER['REQUEST_URI'] ?? ''), 0, 120);
+        error_log(sprintf(
+            '[ViewCounter 403] uri=%s sec_fetch=%s has_origin=%s has_referer=%s',
+            $reqUri,
+            $secFetch,
+            $hasOrigin,
+            $hasReferer
+        ));
+    }
     http_response_code(403);
     echo json_encode(['error' => 'Forbidden']);
     exit;
@@ -149,6 +171,14 @@ try {
 
         if ($dedupe && $dedupe['expires_at'] > $nowUtc) {
             // Já visualizado recentemente dentro da janela -> Não incrementa
+            if (PHP_SAPI !== 'cli') {
+                error_log(sprintf(
+                    '[ViewCounter Dedupe] type=%s id=%d hash=%s',
+                    $type,
+                    $targetId,
+                    substr($ipHash, 0, 8)
+                ));
+            }
             return true;
         }
 
@@ -169,23 +199,35 @@ try {
             );
         }
 
-        // Incremento atômico direto na tabela correta
+        // Incremento atômico direto na tabela correta (UPSERT em post_stats evita falha silenciosa se linha não existir)
         if ($type === 'page') {
             Database::query(
                 "UPDATE pages SET views = views + 1 WHERE id = ?",
                 [$targetId]
             );
         } else {
-            Database::query(
-                "UPDATE post_stats SET views = views + 1 WHERE post_id = ?",
-                [$targetId]
-            );
+            if (Database::getDriver() === 'sqlite') {
+                Database::query(
+                    "INSERT INTO post_stats (post_id, views) VALUES (?, 1)
+                     ON CONFLICT(post_id) DO UPDATE SET views = views + 1",
+                    [$targetId]
+                );
+            } else {
+                Database::query(
+                    "INSERT INTO post_stats (post_id, views) VALUES (?, 1)
+                     ON DUPLICATE KEY UPDATE views = views + 1",
+                    [$targetId]
+                );
+            }
         }
 
         return true;
     });
 
     if (!$recorded) {
+        if (PHP_SAPI !== 'cli') {
+            error_log(sprintf('[ViewCounter 404] type=%s id=%d', $type, $targetId));
+        }
         http_response_code(404);
         echo json_encode(['error' => 'Target not found or not published']);
         exit;

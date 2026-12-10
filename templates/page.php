@@ -56,7 +56,7 @@ $formatPtDate = function(?string $dateStr) use ($ptMonths, $config): string {
         
         <!-- Left Column (Page Core - 8 Cols) -->
         <!-- Endpoint canônico de visualização: var endpoint = '/api/view/page/' + pageId; -->
-        <article class="lg:col-span-8 flex flex-col gap-space-md bg-pure-white dark:bg-carbon-surface p-space-md sm:p-space-xl rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c]" data-view-endpoint="/api/view/page/<?= (int)$page['id'] ?>">
+        <article class="lg:col-span-8 flex flex-col gap-space-md bg-pure-white dark:bg-carbon-surface p-space-md sm:p-space-xl rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c]" <?= empty($isPreview) ? 'data-view-endpoint="/api/view/page/' . (int)$page['id'] . '"' : '' ?>>
             
             <!-- Header Section -->
             <header class="flex flex-col gap-space-xs pb-space-sm border-b border-subtle-border dark:border-[#2a303c]">

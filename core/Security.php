@@ -642,16 +642,19 @@ class Security
     {
         // 1. Fetch Metadata (Browsers Modernos)
         $secFetchSite = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? null;
+        $isFetchSameOrigin = false;
         if ($secFetchSite !== null) {
+            $normalizedSecFetch = strtolower(trim((string)$secFetchSite));
             // Apenas requisições 'same-origin' são autorizadas para o POST do contador
-            if ($secFetchSite !== 'same-origin') {
+            if ($normalizedSecFetch !== 'same-origin') {
                 return false;
             }
+            $isFetchSameOrigin = true;
         }
 
         // 2. Validação do cabeçalho Origin
         $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
-        if ($origin !== null) {
+        if ($origin !== null && trim((string)$origin) !== '') {
             if ($origin === 'null') {
                 return false;
             }
@@ -661,7 +664,7 @@ class Security
 
         // 3. Fallback para cabeçalho Referer
         $referer = $_SERVER['HTTP_REFERER'] ?? null;
-        if ($referer !== null) {
+        if ($referer !== null && trim((string)$referer) !== '') {
             $refererParts = parse_url($referer);
             $canonicalParts = parse_url($canonicalOrigin);
 
@@ -676,6 +679,12 @@ class Security
             }
 
             return strtolower($refererOrigin) === strtolower($expectedOrigin);
+        }
+
+        // 4. Alguns navegadores/WebViews com Fetch Metadata omitem Origin/Referer no sendBeacon,
+        // mas Sec-Fetch-Site: same-origin é cabeçalho protegido garantido pelo navegador.
+        if ($isFetchSameOrigin) {
+            return true;
         }
 
         // Sem qualquer evidência válida de origem -> Rejeitar (403)
