@@ -7,6 +7,23 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Auto-Sincronização de Assets de Temas (*Self-Healing*), Acessibilidade WCAG 2.1 AA e Instagram no `suainternet` — 2026-12-12
+
+#### Adicionado
+- **Auto-Sincronização Sob Demanda em `ThemeManager::asset()` (`core/ThemeManager.php`, `themes/suainternet/install-pages.php`):**
+  - `ThemeManager::asset()` passou a verificar se o arquivo fonte em `themes/{slug}/assets/` é novo ou mais recente (`filemtime`) que a cópia em `public/assets/themes/{slug}/`, realizando cópia atômica automática via arquivo temporário `.tmp` + `rename()` (com criação de subpastas `0775`, permissão `0664`, sem falso-negativo de `is_writable()` em ACLs e bloqueio contra *path traversal* `..`), prevenindo respostas `HTTP 404` / bloqueio de MIME `nosniff` em deploys via FTP/SFTP sem reativar o tema manualmente.
+  - `themes/suainternet/install-pages.php` passou a executar `ThemeManager::syncThemeAssets('suainternet', __DIR__)` e estender a purga automática de cache para `/`, `/lightpress/`, `/servicos/`, `/portfolio/`, `/sitemap.xml`, `/sitemap-main.xml` e `/llms.txt`.
+- **Link do Instagram no Rodapé e Customizador (`themes/suainternet/footer.php`, `themes/suainternet/theme.json`, `core/Icon.php`):**
+  - Adicionado botão oficial do Instagram no rodapé do tema `suainternet`, opção editável `social_instagram_url` (`type: "url"`) em `theme.json` e ícone vetorial SVG inline `'instagram'` em `Icon::svg()`.
+- **Testes Automatizados (`bin/test-suainternet.php`):**
+  - Suíte ampliada para **82/82** asserções aprovadas, cobrindo a auto-recriação sob demanda de assets ausentes em `public/assets/themes/suainternet/`, contraste WCAG AA em `.bg-primary`/`.bg-emerald-700`, sincronia entre `custom.css` fonte e público e atributos ARIA em `post.php`.
+
+#### Corrigido
+- **Contraste WCAG 2.1 AA e Navegação por Teclado / Leitores de Tela no Tema `suainternet` (`themes/suainternet/`, `public/assets/themes/suainternet/`):**
+  - Substituído `bg-emerald-600` por `bg-emerald-700` (`#047857`, contraste `5.48:1` com texto branco) e `hover:bg-emerald-800` (`#065f46`), além de ajustar `.btn-download-floating` para `#c40000` (`:hover` `#990000`) em `custom.css`, `header.php`, `footer.php`, `home.php`, `page-lightpress.php`, `page-otimizacao-core-web-vitals.php`, `page-conversor-jpg-webp.php`, `page-upscaler-imagem.php` e scripts `conversor-main.js`, `tools-cwv.js` e `tools-lightpress.js`.
+  - Adicionados abertura de submenus dropdown por teclado (`group-focus-within:*`), anéis `focus-visible:ring-2 focus-visible:ring-white` e atributos `aria-expanded="false"` / `aria-controls="mobile-menu"` em `header.php`, sincronização dinâmica de `aria-expanded` e fechamento por tecla `Escape` com devolução de foco em `suainternet.js`, além das classes utilitárias `.sr-only`, `.group-focus-within:*`, `.focus-visible:*` e `.placeholder:text-white/60` em `custom.css`.
+  - Adicionados `aria-current="page"` no item atual do breadcrumb, `<span class="sr-only">Autor verificado</span>` no selo de autoria e `aria-label` + contraste de placeholder no campo de newsletter da barra lateral em `post.php`.
+
 ### Hierarquia Semântica de Cabeçalhos (`heading-order`) e Acessibilidade 100/100 no Core e Todos os Temas — 2026-12-10
 
 #### Adicionado
