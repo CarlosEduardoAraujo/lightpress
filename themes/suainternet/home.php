@@ -156,7 +156,7 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
                     </p>
 
                     <div class="flex flex-wrap items-center gap-4 pt-2">
-                        <a href="/otimizacao-core-web-vitals/" class="flex items-center gap-2.5 bg-emerald-600 hover:bg-emerald-500 text-white px-8 py-4 rounded-xl text-base font-bold transition-all shadow-lg shadow-emerald-600/30 transform hover:scale-[1.02]">
+                        <a href="/otimizacao-core-web-vitals/" class="flex items-center gap-2.5 bg-emerald-700 hover:bg-emerald-800 text-white px-8 py-4 rounded-xl text-base font-bold transition-all shadow-lg shadow-emerald-600/30 transform hover:scale-[1.02]">
                             <span>Conhecer Otimização Core Web Vitals</span>
                             <?= Icon::svg('arrow_forward', 'w-5 h-5', 20) ?>
                         </a>

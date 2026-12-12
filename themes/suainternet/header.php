@@ -182,7 +182,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                         </a>
 
                         <?php if ($hasSubmenu): ?>
-                            <div class="absolute top-full left-0 pt-2 w-64 opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto transition-all duration-300 z-[60]">
+                            <div class="absolute top-full left-0 pt-2 w-64 opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-300 z-[60]">
                                 <div class="glass-card rounded-xl border border-white/10 p-2 shadow-2xl flex flex-col gap-1">
                                     <?php foreach ($data['submenu'] as $subName => $subItem):
                                         $subUrl = is_array($subItem) ? $subItem['url'] : $subItem;
@@ -192,7 +192,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                                             <span class="flex items-center gap-2">
                                                 <span><?= Security::e($subName) ?></span>
                                                 <?php if ($subBadge): ?>
-                                                    <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white leading-none">
+                                                    <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-700 text-white leading-none">
                                                         <?= Security::e($subBadge) ?>
                                                     </span>
                                                 <?php endif; ?>
@@ -213,7 +213,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                         <?= Security::e($headerCtaText) ?>
                     </a>
                 <?php endif; ?>
-                <button type="button" id="mobile-menu-toggle" class="md:hidden flex items-center justify-center text-white focus:outline-none" aria-label="Abrir menu">
+                <button type="button" id="mobile-menu-toggle" class="md:hidden flex items-center justify-center text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg p-1" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-menu">
                     <?= Icon::svg('menu', 'w-7 h-7', 28) ?>
                 </button>
             </div>
@@ -224,7 +224,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     <div id="mobile-menu" class="fixed top-0 right-0 h-screen h-[100dvh] w-[85%] max-w-sm bg-surface backdrop-blur-xl border-l border-border z-[100] transform translate-x-full invisible pointer-events-none transition-all duration-300 md:hidden flex flex-col py-6 px-6 shadow-2xl">
         <div class="flex justify-between items-center mb-10">
             <span class="text-xl font-bold tracking-tight"><span class="text-primary">Menu</span></span>
-            <button type="button" id="mobile-menu-close" class="text-white focus:outline-none flex items-center justify-center p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors" aria-label="Fechar menu">
+            <button type="button" id="mobile-menu-close" class="text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors" aria-label="Fechar menu">
                 <?= Icon::svg('x', 'w-6 h-6', 24) ?>
             </button>
         </div>
@@ -253,7 +253,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                                 <a href="<?= Security::e($subUrl) ?>" class="text-lg text-slate-400 hover:text-primary transition-colors flex items-center justify-between">
                                     <span><?= Security::e($subName) ?></span>
                                     <?php if ($subBadge): ?>
-                                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-600 text-white leading-none">
+                                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-700 text-white leading-none">
                                             <?= Security::e($subBadge) ?>
                                         </span>
                                     <?php endif; ?>

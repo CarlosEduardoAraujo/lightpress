@@ -41,7 +41,7 @@
             }
 
             if (mode === 'lightpress') {
-                btnLp.className = 'flex-1 py-2.5 text-xs font-bold rounded-lg transition-all text-white bg-emerald-600 shadow-md flex items-center justify-center gap-1.5';
+                btnLp.className = 'flex-1 py-2.5 text-xs font-bold rounded-lg transition-all text-white bg-emerald-700 shadow-md flex items-center justify-center gap-1.5';
                 btnLegacy.className = 'flex-1 py-2.5 text-xs font-bold rounded-lg transition-all text-muted hover:text-white flex items-center justify-center gap-1.5';
 
                 scoreVal.textContent = '100';

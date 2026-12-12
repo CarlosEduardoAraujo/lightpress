@@ -162,6 +162,12 @@
       "default": "https://chat.suatechlab.com.br/?invite=inv_1jsndp",
       "description": "URL da comunidade Sua Tech Lab exibida no rodapé."
     },
+    "social_instagram_url": {
+      "type": "url",
+      "label": "Link do Instagram",
+      "default": "https://www.instagram.com/suainternetcom/",
+      "description": "URL do perfil oficial no Instagram exibida no rodapé."
+    },
     "footer_description": {
       "type": "textarea",
       "label": "Descrição Institucional (Rodapé)",

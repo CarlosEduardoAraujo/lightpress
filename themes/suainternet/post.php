@@ -80,7 +80,7 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
             <a class="text-white/60 text-sm font-medium hover:text-primary" href="/categoria/<?= Security::e(rawurlencode($postCategorySlug)) ?>/"><?= Security::e($postCategoryLabel) ?></a>
         <?php endif; ?>
         <span class="text-white/60 text-sm font-medium" aria-hidden="true">/</span>
-        <span class="text-white text-sm font-medium"><?= Security::e((string)$post['title']) ?></span>
+        <span class="text-white text-sm font-medium" aria-current="page"><?= Security::e((string)$post['title']) ?></span>
     </nav>
 
     <div class="mt-6">
@@ -113,6 +113,7 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                     <?php endif; ?>
                     <span title="Autor Verificado" class="inline-flex items-center text-emerald-400">
                         <?= Icon::svg('verified', 'w-4 h-4 text-emerald-400', 16) ?>
+                        <span class="sr-only">Autor verificado</span>
                     </span>
                 </p>
                 <p class="text-white/60 text-xs">
@@ -305,7 +306,7 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                     <div class="hidden" aria-hidden="true">
                         <input type="text" name="website" tabindex="-1" autocomplete="off" value="">
                     </div>
-                    <input name="email" required class="w-full bg-[#382929] border-none rounded-lg text-sm px-4 py-2 text-white" placeholder="seu@email.com" type="email">
+                    <input name="email" required aria-label="Endereço de e-mail para newsletter" class="w-full bg-[#382929] border-none rounded-lg text-sm px-4 py-2 text-white placeholder:text-white/60" placeholder="seu@email.com" type="email">
                     <button type="submit" class="w-full bg-primary text-white font-bold py-2 rounded-lg hover:bg-red-700 transition-colors">Inscrever-se</button>
                     <p class="js-newsletter-msg text-xs hidden"></p>
                 </form>

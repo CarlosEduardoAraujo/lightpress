@@ -180,7 +180,7 @@ require dirname(__DIR__) . '/header.php';
                             </button>
 
                             <button type="button" id="btn-download-all-zip" disabled
-                                    class="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black bg-emerald-600 hover:bg-emerald-500 text-white transition-all transform opacity-50 cursor-not-allowed shadow-xl shadow-emerald-600/30">
+                                    class="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black bg-emerald-700 hover:bg-emerald-800 text-white transition-all transform opacity-50 cursor-not-allowed shadow-xl shadow-emerald-600/30">
                                 <span class="material-symbols-outlined text-lg">folder_zip</span>
                                 <span>Baixar Todas (.ZIP)</span>
                             </button>
@@ -537,7 +537,7 @@ require dirname(__DIR__) . '/header.php';
             </div>
             <div class="flex items-center gap-3">
                 <a id="compare-download-btn" href="#" download="imagem-upscale.png"
-                   class="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white transition-all">
+                   class="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black bg-emerald-700 hover:bg-emerald-800 text-white transition-all">
                     <span class="material-symbols-outlined text-base">download</span>
                     <span>Baixar</span>
                 </a>

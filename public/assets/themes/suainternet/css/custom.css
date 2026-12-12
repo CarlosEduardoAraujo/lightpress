@@ -83,6 +83,21 @@ html, body {
     --tw-bg-opacity: 1;
     background-color: rgb(196 0 0 / var(--tw-bg-opacity, 1)) !important;
 }
+.bg-emerald-600,
+.bg-emerald-700 {
+    --tw-bg-opacity: 1;
+    background-color: rgb(4 120 87 / var(--tw-bg-opacity, 1)) !important;
+}
+.hover\:bg-emerald-600:hover,
+.hover\:bg-emerald-700:hover {
+    --tw-bg-opacity: 1;
+    background-color: rgb(4 120 87 / var(--tw-bg-opacity, 1)) !important;
+}
+.bg-emerald-800,
+.hover\:bg-emerald-800:hover {
+    --tw-bg-opacity: 1;
+    background-color: rgb(6 95 70 / var(--tw-bg-opacity, 1)) !important;
+}
 .si-prose ul, .si-prose ol { margin: 1.25rem 0 1.5rem 1.5rem; }
 .si-prose ul { list-style-type: disc; }
 .si-prose ol { list-style-type: decimal; }
@@ -151,7 +166,7 @@ html, body {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background-color: #FF0000;
+    background-color: #c40000;
     color: #ffffff;
     padding: 16px 24px;
     border-radius: 50px;
@@ -165,7 +180,7 @@ html, body {
 }
 .btn-download-floating:hover {
     transform: scale(1.05);
-    background-color: #dc2626;
+    background-color: #990000;
 }
 @media (max-width: 480px) {
     .btn-download-floating span:not(.material-symbols-outlined) {
@@ -334,4 +349,41 @@ summary.lp-faq-q { font-weight: 700; color: #ffffff; cursor: pointer; }
 }
 .hover\:border-cyan-500\/30:hover {
     border-color: rgba(6, 182, 212, 0.3) !important;
+}
+
+/* Utilitários WCAG 2.1 AA (Leitores de Tela, Teclado e Placeholders) */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+.group:focus-within .group-focus-within\:opacity-100 {
+    opacity: 1;
+}
+.group:focus-within .group-focus-within\:translate-y-0 {
+    --tw-translate-y: 0px;
+    transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+.group:focus-within .group-focus-within\:pointer-events-auto {
+    pointer-events: auto;
+}
+.focus-visible\:outline-none:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+}
+.focus-visible\:ring-white:focus-visible {
+    --tw-ring-opacity: 1;
+    --tw-ring-color: rgb(255 255 255 / var(--tw-ring-opacity, 1));
+}
+.placeholder\:text-white\/60::-moz-placeholder {
+    color: rgba(255, 255, 255, 0.6);
+}
+.placeholder\:text-white\/60::placeholder {
+    color: rgba(255, 255, 255, 0.6);
 }

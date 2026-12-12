@@ -307,31 +307,66 @@ final class ThemeManager
 
     /**
      * Retorna a URL pública com cache-busting (?v=timestamp) do asset do tema ativo.
+     * Auto-sincroniza sob demanda caso o arquivo exista em themes/{slug}/assets/ mas esteja
+     * ausente ou desatualizado em public/assets/themes/{slug}/ (ex.: deploy via SFTP/Git sem reativar o tema).
      * Possui fallback defensivo para /assets/{relativePath} caso o asset não esteja na pasta do tema.
      */
     public static function asset(string $relativePath): string
     {
-        $cleanPath = ltrim($relativePath, '/');
+        $cleanPath = ltrim(str_replace('\\', '/', $relativePath), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..')) {
+            return '/assets/';
+        }
+
         $activeSlug = self::getActiveTheme();
+        $publicThemeAsset = self::getPublicThemesDir() . '/' . $activeSlug . '/' . $cleanPath;
+        $sourceThemeAsset = self::getActiveThemeDir() . '/assets/' . $cleanPath;
+
+        // Auto-cura (Self-Healing): sincroniza asset novo ou modificado de themes/{slug}/assets/ para public/assets/themes/{slug}/
+        if (is_file($sourceThemeAsset)) {
+            $sourceMtime = (int)@filemtime($sourceThemeAsset);
+            $publicExists = is_file($publicThemeAsset);
+            $publicMtime = $publicExists ? (int)@filemtime($publicThemeAsset) : 0;
+
+            if (!$publicExists || ($sourceMtime > 0 && $sourceMtime > $publicMtime)) {
+                $sameRealPath = $publicExists && (@realpath($sourceThemeAsset) === @realpath($publicThemeAsset));
+                if (!$sameRealPath) {
+                    $parentDir = dirname($publicThemeAsset);
+                    if (!is_dir($parentDir)) {
+                        @mkdir($parentDir, 0775, true);
+                    }
+                    if (is_dir($parentDir)) {
+                        $tmpFile = $publicThemeAsset . '.tmp.' . bin2hex(random_bytes(4));
+                        if (@copy($sourceThemeAsset, $tmpFile)) {
+                            @chmod($tmpFile, 0664);
+                            if (!@rename($tmpFile, $publicThemeAsset)) {
+                                @copy($tmpFile, $publicThemeAsset);
+                                @chmod($publicThemeAsset, 0664);
+                                @unlink($tmpFile);
+                            }
+                            clearstatcache(true, $publicThemeAsset);
+                        }
+                    }
+                }
+            }
+        }
 
         // 1. Verifica no diretório público sincronizado do tema
-        $publicThemeAsset = self::getPublicThemesDir() . '/' . $activeSlug . '/' . $cleanPath;
-        if (file_exists($publicThemeAsset)) {
-            $version = filemtime($publicThemeAsset);
+        if (is_file($publicThemeAsset)) {
+            $version = (int)filemtime($publicThemeAsset);
             return '/assets/themes/' . $activeSlug . '/' . $cleanPath . '?v=' . $version;
         }
 
-        // 2. Verifica no diretório fonte do tema
-        $sourceThemeAsset = self::getActiveThemeDir() . '/assets/' . $cleanPath;
-        if (file_exists($sourceThemeAsset)) {
-            $version = filemtime($sourceThemeAsset);
+        // 2. Verifica no diretório fonte do tema (fallback se o diretório público for somente-leitura)
+        if (is_file($sourceThemeAsset)) {
+            $version = (int)filemtime($sourceThemeAsset);
             return '/assets/themes/' . $activeSlug . '/' . $cleanPath . '?v=' . $version;
         }
 
         // 3. Fallback defensivo para assets legados em /public/assets/
         $legacyAsset = dirname(__DIR__) . '/public/assets/' . $cleanPath;
-        if (file_exists($legacyAsset)) {
-            $version = filemtime($legacyAsset);
+        if (is_file($legacyAsset)) {
+            $version = (int)filemtime($legacyAsset);
             return '/assets/' . $cleanPath . '?v=' . $version;
         }
 

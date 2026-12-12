@@ -26,7 +26,7 @@
             if (!btnAfter || !btnBefore || !scoreNum || !circle) return;
 
             if (mode === 'after') {
-                btnAfter.className = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all text-white bg-emerald-600 shadow-md flex items-center justify-center gap-1.5';
+                btnAfter.className = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all text-white bg-emerald-700 shadow-md flex items-center justify-center gap-1.5';
                 btnBefore.className = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all text-muted hover:text-white flex items-center justify-center gap-1.5';
 
                 scoreNum.textContent = '98';

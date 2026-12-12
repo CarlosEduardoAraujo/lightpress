@@ -19,8 +19,10 @@ use LightPress\Core\CacheManager;
 use LightPress\Core\Database;
 use LightPress\Core\ObjectCache;
 use LightPress\Core\Schema;
+use LightPress\Core\ThemeManager;
 
 Schema::ensurePagesTable();
+ThemeManager::syncThemeAssets('suainternet', __DIR__);
 
 $pagesToSeed = [
     [
@@ -155,8 +157,8 @@ foreach ($pagesToSeed as $pg) {
 ObjectCache::flushGroup('pages');
 try {
     $cacheMgr = new CacheManager();
-    $cacheMgr->purgeUrls(['/sitemap.xml', '/sitemap-main.xml']);
+    $cacheMgr->purgeUrls(['/', '/lightpress/', '/servicos/', '/portfolio/', '/sitemap.xml', '/sitemap-main.xml', '/llms.txt']);
 } catch (\Throwable) {
 }
 
-echo "Concluído ({$driver}): {$created} página(s) criada(s), {$existing} já existente(s).\n";
+echo "Concluído ({$driver}): assets sincronizados em public/assets/themes/suainternet/, {$created} página(s) criada(s), {$existing} já existente(s).\n";

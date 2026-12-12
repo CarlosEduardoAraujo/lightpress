@@ -479,7 +479,7 @@ function renderCard(item) {
             </div>
 
             <!-- Botão Download Individual -->
-            <a id="btn-download-${item.id}" href="#" download="${item.newName}" class="hidden items-center gap-1.5 bg-white/10 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-md group/btn">
+            <a id="btn-download-${item.id}" href="#" download="${item.newName}" class="hidden items-center gap-1.5 bg-white/10 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-md group/btn">
                 <span class="material-symbols-outlined text-base">download</span>
                 <span>Baixar</span>
             </a>

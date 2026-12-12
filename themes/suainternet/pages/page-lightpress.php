@@ -210,7 +210,7 @@ require dirname(__DIR__) . '/header.php';
                     <!-- Alternador LightPress vs CMS Legado -->
                     <div class="mt-5 p-1 bg-black/50 border border-white/10 rounded-xl flex items-center gap-1">
                         <button type="button" id="btn-lp-engine"
-                                class="flex-1 py-2.5 text-xs font-bold rounded-lg transition-all text-white bg-emerald-600 shadow-md flex items-center justify-center gap-1.5">
+                                class="flex-1 py-2.5 text-xs font-bold rounded-lg transition-all text-white bg-emerald-700 shadow-md flex items-center justify-center gap-1.5">
                             <span class="material-symbols-outlined text-sm">bolt</span>
                             LightPress CMS
                         </button>

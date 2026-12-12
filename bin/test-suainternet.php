@@ -74,6 +74,17 @@ try {
 
     assertSiTest("ThemeManager::asset('css/main.min.css') resolve com cache-busting", str_starts_with(ThemeManager::asset('css/main.min.css'), '/assets/themes/suainternet/css/main.min.css?v='));
 
+    // Auto-sincronização sob demanda (Self-Healing) quando asset falta em public/assets/themes/suainternet/
+    $lpJsPublic = $publicAssetsBase . '/js/tools-lightpress.js';
+    if (is_file($lpJsPublic) && !is_link($publicAssetsBase)) {
+        @unlink($lpJsPublic);
+        $resolvedLpJs = ThemeManager::asset('js/tools-lightpress.js');
+        assertSiTest(
+            "ThemeManager::asset() auto-sincroniza asset ausente para public/assets/themes/",
+            is_file($lpJsPublic) && str_starts_with($resolvedLpJs, '/assets/themes/suainternet/js/tools-lightpress.js?v=')
+        );
+    }
+
     // -------------------------------------------------------------
     // 2. Estrutura de Templates, Limpeza de Legado e Auditoria CSP
     // -------------------------------------------------------------
@@ -157,6 +168,17 @@ try {
 
     $postTpl = (string)file_get_contents($themeDir . '/post.php');
     assertSiTest("post.php inclui contador data-view-endpoint", str_contains($postTpl, 'data-view-endpoint'));
+    assertSiTest("post.php possui aria-label no campo de e-mail da sidebar", str_contains($postTpl, 'aria-label="Endereço de e-mail para newsletter"'));
+    assertSiTest("post.php marca item atual do breadcrumb com aria-current=\"page\"", str_contains($postTpl, 'aria-current="page"'));
+
+    $headerTpl = (string)file_get_contents($themeDir . '/header.php');
+    $footerTpl = (string)file_get_contents($themeDir . '/footer.php');
+    assertSiTest("header.php e footer.php não usam bg-emerald-600 de baixo contraste", !str_contains($headerTpl, 'bg-emerald-600') && !str_contains($footerTpl, 'bg-emerald-600'));
+
+    $sourceCustomCss = (string)file_get_contents($themeDir . '/assets/css/custom.css');
+    $publicCustomCss = (string)file_get_contents($publicAssetsBase . '/css/custom.css');
+    assertSiTest("custom.css define contraste WCAG AA para .bg-primary e .bg-emerald-700", str_contains($sourceCustomCss, 'rgb(196 0 0') && str_contains($sourceCustomCss, 'rgb(4 120 87'));
+    assertSiTest("custom.css fonte e público estão sincronizados", $sourceCustomCss === $publicCustomCss);
 
     // -------------------------------------------------------------
     // 3. Renderização Simulada dos Templates

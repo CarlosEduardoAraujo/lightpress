@@ -53,6 +53,9 @@
             if (!mobileMenu || !mobileMenuOverlay) return;
             mobileMenuOverlay.classList.remove('hidden');
             mobileMenu.classList.remove('invisible', 'pointer-events-none');
+            if (mobileMenuToggle) {
+                mobileMenuToggle.setAttribute('aria-expanded', 'true');
+            }
             setTimeout(function () {
                 mobileMenuOverlay.classList.remove('opacity-0');
                 mobileMenu.classList.remove('translate-x-full');
@@ -64,6 +67,9 @@
             if (!mobileMenu || !mobileMenuOverlay) return;
             mobileMenu.classList.add('translate-x-full');
             mobileMenuOverlay.classList.add('opacity-0');
+            if (mobileMenuToggle) {
+                mobileMenuToggle.setAttribute('aria-expanded', 'false');
+            }
             setTimeout(function () {
                 mobileMenuOverlay.classList.add('hidden');
                 mobileMenu.classList.add('invisible', 'pointer-events-none');
@@ -75,6 +81,12 @@
             mobileMenuToggle.addEventListener('click', openMobileMenu);
             mobileMenuClose.addEventListener('click', closeMobileMenu);
             mobileMenuOverlay.addEventListener('click', closeMobileMenu);
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !mobileMenu.classList.contains('invisible')) {
+                    closeMobileMenu();
+                    mobileMenuToggle.focus();
+                }
+            });
         }
 
         // 3. Copiar Link de Compartilhamento (post.php)

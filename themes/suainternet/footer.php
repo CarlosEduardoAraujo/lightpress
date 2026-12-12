@@ -14,6 +14,7 @@ if (trim($brandName) === '') {
 $contactEmail = (string)ThemeManager::option('contact_email', 'contato@suainternet.com');
 $youtubeUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('social_youtube_url', 'https://www.youtube.com/@carloseduardoaraujo')) ?: 'https://www.youtube.com/@carloseduardoaraujo';
 $techLabUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('social_techlab_url', 'https://chat.suatechlab.com.br/?invite=inv_1jsndp')) ?: 'https://chat.suatechlab.com.br/?invite=inv_1jsndp';
+$InstagramUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('social_instagram_url', 'https://www.instagram.com/suainternetcom/')) ?: 'https://www.instagram.com/suainternetcom/';
 $footerDesc = (string)ThemeManager::option('footer_description', 'Agência líder em soluções de Inteligência Artificial e desenvolvimento web de alta performance. Transformando o futuro digital hoje.');
 $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInternet.COM. Todos os direitos reservados. Elevando o padrão da tecnologia digital.');
 ?>
@@ -42,6 +43,9 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
                     <a href="<?= Security::e($techLabUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Comunidade Sua Tech Lab" class="h-10 w-10 rounded-lg border border-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all">
                         <?= Icon::svg('phone_in_talk', 'w-5 h-5', 20) ?>
                     </a>
+                    <a href="<?= Security::e($InstagramUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Perfil no Instagram" class="h-10 w-10 rounded-lg border border-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all">
+                        <?= Icon::svg('instagram', 'w-5 h-5', 20) ?>
+                    </a>
                 </div>
             </div>
 
@@ -51,7 +55,7 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
                     <a href="/" class="text-muted hover:text-primary transition-colors text-sm">Home</a>
                     <a href="/lightpress/" class="text-muted hover:text-primary transition-colors text-sm inline-flex items-center gap-1.5">
                         LightPress
-                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white leading-none">CMS</span>
+                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-700 text-white leading-none">CMS</span>
                     </a>
                     <a href="/jornadas/" class="text-muted hover:text-primary transition-colors text-sm inline-flex items-center gap-1.5">
                         Jornadas
@@ -79,11 +83,11 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
                 <nav class="flex flex-col gap-3 text-muted text-sm">
                     <a href="/conversor-jpg-webp/" class="text-muted hover:text-primary transition-colors inline-flex items-center gap-1.5">
                         <span>Conversor JPG para WebP</span>
-                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white leading-none">Grátis</span>
+                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-700 text-white leading-none">Grátis</span>
                     </a>
                     <a href="/upscaler-imagem/" class="text-muted hover:text-primary transition-colors inline-flex items-center gap-1.5">
                         <span>Upscaler de Imagens IA</span>
-                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white leading-none">IA</span>
+                        <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-700 text-white leading-none">IA</span>
                     </a>
                     <a href="/gerador-de-senhas-seguras/" class="hover:text-primary transition-colors">Gerador de Senhas</a>
                     <a href="/melhorador-de-prompts/" class="hover:text-primary transition-colors">Melhorador de Prompts</a>
