@@ -7,6 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Sinais E-E-A-T em `NewsMediaOrganization` (`sameAs`, `masthead`, `publishingPrinciples`) — 2026-12-13
+
+#### Adicionado
+- **Enriquecimento Editorial do Publisher no JSON-LD (`core/Seo.php`):**
+  - Adicionado `Seo::collectOrgSameAs()` para popular automaticamente `"sameAs"` no nó `NewsMediaOrganization` / `Organization` a partir das URLs sociais configuradas no tema ativo (`ThemeManager::option()`) e em `$appConfig['app']['same_as']`.
+  - Adicionado `Seo::resolveEditorialPages()` (com cache em `ObjectCache` por 24h) para emitir `"masthead"` (`/nossa-equipe/`) e `"publishingPrinciples"` (`/codigo-de-etica/`) em `NewsMediaOrganization` quando publicadas.
+- **Testes Automatizados (`bin/test-discover-seo.php`):**
+  - Ampliada a suíte para **30/30** asserções aprovadas validando `sameAs`, `masthead` e `publishingPrinciples`.
+
 ### Refinamento Semântico (Schema.org `NewsMediaOrganization`, `inLanguage`, `article:section`) e `aria-current="page"` Dinâmico — 2026-12-13
 
 #### Alterado

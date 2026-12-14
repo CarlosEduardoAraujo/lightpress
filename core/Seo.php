@@ -388,6 +388,19 @@ class Seo
                 'height' => $logoDims['height'],
             ];
         }
+        $orgSameAs = self::collectOrgSameAs($appConfig);
+        if (!empty($orgSameAs)) {
+            $orgNode['sameAs'] = $orgSameAs;
+        }
+        if (!$isCorporateTheme) {
+            $editorialPages = self::resolveEditorialPages();
+            if (!empty($editorialPages['nossa-equipe'])) {
+                $orgNode['masthead'] = "{$canonicalOrigin}/nossa-equipe/";
+            }
+            if (!empty($editorialPages['codigo-de-etica'])) {
+                $orgNode['publishingPrinciples'] = "{$canonicalOrigin}/codigo-de-etica/";
+            }
+        }
         $graph[] = $orgNode;
 
         if ($post !== null) {
@@ -747,5 +760,82 @@ class Seo
             return $catMap[$slug];
         }
         return ucwords(str_replace('-', ' ', $slug));
+    }
+
+    /**
+     * Coleta URLs sociais oficiais do portal a partir das opções do tema ativo e da configuração.
+     *
+     * @param array<string, mixed> $appConfig
+     * @return list<string>
+     */
+    private static function collectOrgSameAs(array $appConfig): array
+    {
+        $candidates = [];
+        if (!empty($appConfig['app']['same_as']) && is_array($appConfig['app']['same_as'])) {
+            $candidates = $appConfig['app']['same_as'];
+        }
+
+        $optionKeys = [
+            'instagram_url',
+            'social_instagram_url',
+            'youtube_url',
+            'social_youtube_url',
+            'x_url',
+            'social_x_url',
+            'twitter_url',
+            'facebook_url',
+            'linkedin_url',
+            'social_linkedin_url',
+            'whatsapp_url',
+        ];
+        try {
+            foreach ($optionKeys as $key) {
+                $val = trim((string)ThemeManager::option($key, ''));
+                if ($val !== '') {
+                    $candidates[] = $val;
+                }
+            }
+        } catch (\Throwable) {
+            // Fallback seguro caso ThemeManager não esteja inicializado em contexto isolado
+        }
+
+        $urls = [];
+        foreach ($candidates as $raw) {
+            $safe = BlockCompiler::sanitizeUrl(trim((string)$raw));
+            if ($safe !== '' && (str_starts_with(strtolower($safe), 'https://') || str_starts_with(strtolower($safe), 'http://'))) {
+                $urls[] = $safe;
+            }
+        }
+        return array_values(array_unique($urls));
+    }
+
+    /**
+     * Verifica páginas institucionais publicadas usadas em NewsMediaOrganization (masthead e publishingPrinciples).
+     *
+     * @return array<string, bool>
+     */
+    private static function resolveEditorialPages(): array
+    {
+        static $cached = null;
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $cached = [];
+        try {
+            $rows = ObjectCache::remember('seo_org_editorial_pages', 86400, static function (): array {
+                return Database::fetchAll(
+                    "SELECT slug FROM pages WHERE slug IN ('nossa-equipe', 'codigo-de-etica') AND status = 'published'"
+                );
+            }, 'pages');
+            foreach ($rows as $row) {
+                if (!empty($row['slug'])) {
+                    $cached[(string)$row['slug']] = true;
+                }
+            }
+        } catch (\Throwable) {
+            $cached = [];
+        }
+        return $cached;
     }
 }

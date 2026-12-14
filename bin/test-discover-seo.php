@@ -215,6 +215,15 @@ assertDiscoverTest("Publisher logo inclui width e height explícitos no ImageObj
     empty($orgNode['logo']) || (!empty($orgNode['logo']['width']) && !empty($orgNode['logo']['height']))
 );
 
+assertDiscoverTest("NewsMediaOrganization inclui sameAs, masthead e publishingPrinciples quando disponíveis",
+    ($orgNode['@type'] ?? '') !== 'NewsMediaOrganization'
+    || (
+        !empty($orgNode['sameAs'])
+        && ($orgNode['masthead'] ?? '') === 'https://www.speedracing.com.br/nossa-equipe/'
+        && ($orgNode['publishingPrinciples'] ?? '') === 'https://www.speedracing.com.br/codigo-de-etica/'
+    )
+);
+
 assertDiscoverTest("NewsArticle contém isAccessibleForFree=true, about, mentions e author @id/sameAs",
     ($newsNode['isAccessibleForFree'] ?? false) === true
     && !empty($newsNode['about']['sameAs'])
