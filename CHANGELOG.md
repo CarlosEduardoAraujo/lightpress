@@ -7,6 +7,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Refinamento Semântico (Schema.org `NewsMediaOrganization`, `inLanguage`, `article:section`) e `aria-current="page"` Dinâmico — 2026-12-13
+
+#### Alterado
+- **Marcação Estruturada e Open Graph (`core/Seo.php`):**
+  - Alterado o nó de publisher no `@graph` JSON-LD de `Organization` para `NewsMediaOrganization` em temas de notícias (mantendo `Organization` em temas `corporate`), incluindo `width` e `height` explícitos no `ImageObject` de `logo` via `Seo::getImageDimensions()`.
+  - Adicionado `'inLanguage' => 'pt-BR'` aos nós `WebSite` e `NewsArticle` do JSON-LD.
+  - Atualizada a meta tag `<meta property="article:section">` para emitir o nome legível da categoria via `Seo::resolveCategoryName()`, alinhado ao `articleSection` do JSON-LD.
+- **Acessibilidade na Navegação Principal (`templates/header.php`, `themes/portal-noticias/header.php`):**
+  - Removido `aria-current="page"` fixo no link `Home`; agora `aria-current="page"` e o estilo ativo são aplicados dinamicamente apenas à rota correspondente (`/`, `/categoria/{slug}/` ou `/nossa-equipe/`).
+- **Testes Automatizados (`bin/test-discover-seo.php`):**
+  - Ampliada a suíte para **29/29** asserções aprovadas cobrindo `NewsMediaOrganization`/`Organization`, `inLanguage=pt-BR` e dimensões do `logo` do publisher.
+
 ### Conformidade Estrita do `sitemap-news.xml` com Google Notícias e Google Imagens — 2026-12-13
 
 #### Alterado

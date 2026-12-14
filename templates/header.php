@@ -311,12 +311,20 @@ if (empty($trendingTags)) {
                     </div>
                 </a>
 
+                <?php
+                $currentNavPath = parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
+                $isHomeNav = ($currentNavPath === '/');
+                $isEquipeNav = ($currentNavPath === '/nossa-equipe/' || $currentNavPath === '/nossa-equipe');
+                $navActiveCls = 'text-racing-red-text dark:text-racing-red-text-dark font-semibold';
+                $navInactiveCls = 'text-on-surface-variant dark:text-secondary-fixed hover:text-racing-red-text dark:hover:text-racing-red-text-dark';
+                ?>
                 <nav class="hidden xl:flex items-center gap-space-md font-body-sm text-body-sm">
-                    <a aria-current="page" class="transition-colors whitespace-nowrap text-racing-red-text dark:text-racing-red-text-dark font-semibold" href="/">Home</a>
+                    <a<?= $isHomeNav ? ' aria-current="page"' : '' ?> class="transition-colors whitespace-nowrap <?= $isHomeNav ? $navActiveCls : $navInactiveCls ?>" href="/">Home</a>
                     <?php foreach ($menuCategories as $cat): ?>
-                        <a class="text-on-surface-variant dark:text-secondary-fixed hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors whitespace-nowrap" href="/categoria/<?= Security::e($cat['slug']) ?>/" aria-label="Categoria <?= Security::e($cat['name']) ?>"><?= Security::e($cat['name']) ?></a>
+                        <?php $isCatNav = str_starts_with($currentNavPath, '/categoria/' . (string)$cat['slug'] . '/'); ?>
+                        <a<?= $isCatNav ? ' aria-current="page"' : '' ?> class="transition-colors whitespace-nowrap <?= $isCatNav ? $navActiveCls : $navInactiveCls ?>" href="/categoria/<?= Security::e($cat['slug']) ?>/" aria-label="Categoria <?= Security::e($cat['name']) ?>"><?= Security::e($cat['name']) ?></a>
                     <?php endforeach; ?>
-                    <a class="text-on-surface-variant dark:text-secondary-fixed hover:text-racing-red-text dark:hover:text-racing-red-text-dark transition-colors whitespace-nowrap" href="/nossa-equipe/">Nossa Equipe</a>
+                    <a<?= $isEquipeNav ? ' aria-current="page"' : '' ?> class="transition-colors whitespace-nowrap <?= $isEquipeNav ? $navActiveCls : $navInactiveCls ?>" href="/nossa-equipe/">Nossa Equipe</a>
                 </nav>
             </div>
 

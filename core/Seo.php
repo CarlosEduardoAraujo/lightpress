@@ -274,7 +274,7 @@ class Seo
                 $html[] = '<meta property="article:author" content="' . Security::e($post['author_name']) . '">';
             }
             if (!empty($post['category'])) {
-                $html[] = '<meta property="article:section" content="' . Security::e($post['category']) . '">';
+                $html[] = '<meta property="article:section" content="' . Security::e(self::resolveCategoryName((string)$post['category'])) . '">';
             }
         }
 
@@ -347,6 +347,13 @@ class Seo
 
         $graph = [];
 
+        $isCorporateTheme = false;
+        try {
+            $isCorporateTheme = (ThemeManager::getActiveThemeType() === 'corporate');
+        } catch (\Throwable) {
+            $isCorporateTheme = false;
+        }
+
         // 1. WebSite Node
         $graph[] = [
             '@type' => 'WebSite',
@@ -354,6 +361,7 @@ class Seo
             'name' => $siteName,
             'description' => $appConfig['app']['description'] ?? '',
             'url' => "{$canonicalOrigin}/",
+            'inLanguage' => 'pt-BR',
             'publisher' => ['@id' => $orgId],
             'potentialAction' => [
                 '@type' => 'SearchAction',
@@ -362,18 +370,22 @@ class Seo
             ],
         ];
 
-        // 2. Organization (Publisher) Node
+        // 2. Organization / NewsMediaOrganization (Publisher) Node
         $orgNode = [
-            '@type' => 'Organization',
+            '@type' => $isCorporateTheme ? 'Organization' : 'NewsMediaOrganization',
             '@id' => $orgId,
             'name' => $siteName,
             'url' => "{$canonicalOrigin}/",
         ];
         if (!empty($appConfig['app']['favicon'])) {
             $fav = (string)$appConfig['app']['favicon'];
+            $logoUrl = str_starts_with($fav, 'http') ? $fav : "{$canonicalOrigin}{$fav}";
+            $logoDims = self::getImageDimensions($logoUrl);
             $orgNode['logo'] = [
                 '@type' => 'ImageObject',
-                'url' => str_starts_with($fav, 'http') ? $fav : "{$canonicalOrigin}{$fav}",
+                'url' => $logoUrl,
+                'width' => $logoDims['width'],
+                'height' => $logoDims['height'],
             ];
         }
         $graph[] = $orgNode;
@@ -391,12 +403,6 @@ class Seo
             $categoryLabel = self::resolveCategoryName($categorySlug);
 
             // 3. BreadcrumbList para Artigo (4 níveis em temas corporate; 3 níveis em temas news)
-            $isCorporateTheme = false;
-            try {
-                $isCorporateTheme = (ThemeManager::getActiveThemeType() === 'corporate');
-            } catch (\Throwable) {
-                $isCorporateTheme = false;
-            }
             $breadcrumbItems = [
                 [
                     '@type' => 'ListItem',
@@ -466,6 +472,7 @@ class Seo
                 'description' => $description,
                 'datePublished' => $publishedIso,
                 'dateModified' => $modifiedIso,
+                'inLanguage' => 'pt-BR',
                 'isAccessibleForFree' => true,
                 'articleSection' => $categoryLabel,
                 'author' => $authorNode,

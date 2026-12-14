@@ -186,21 +186,34 @@ preg_match('#<script type="application/ld\+json">\s*(.*?)\s*</script>#s', $jsonL
 $decoded = isset($m[1]) ? json_decode($m[1], true) : null;
 $graphTypes = is_array($decoded['@graph'] ?? null) ? array_column($decoded['@graph'], '@type') : [];
 
-assertDiscoverTest("JSON-LD emite @graph com WebSite, Organization, BreadcrumbList, NewsArticle, FAQPage e VideoObject",
+assertDiscoverTest("JSON-LD emite @graph com WebSite, NewsMediaOrganization/Organization, BreadcrumbList, NewsArticle, FAQPage e VideoObject",
     in_array('WebSite', $graphTypes, true)
-    && in_array('Organization', $graphTypes, true)
+    && (in_array('NewsMediaOrganization', $graphTypes, true) || in_array('Organization', $graphTypes, true))
     && in_array('BreadcrumbList', $graphTypes, true)
     && in_array('NewsArticle', $graphTypes, true)
     && in_array('FAQPage', $graphTypes, true)
     && in_array('VideoObject', $graphTypes, true)
 );
 
+$websiteNode = null;
+$orgNode = null;
 $newsNode = null;
 $videoNode = null;
 foreach ($decoded['@graph'] ?? [] as $node) {
+    if (($node['@type'] ?? '') === 'WebSite') $websiteNode = $node;
+    if (in_array($node['@type'] ?? '', ['NewsMediaOrganization', 'Organization'], true)) $orgNode = $node;
     if (($node['@type'] ?? '') === 'NewsArticle') $newsNode = $node;
     if (($node['@type'] ?? '') === 'VideoObject') $videoNode = $node;
 }
+
+assertDiscoverTest("WebSite e NewsArticle declaram inLanguage=pt-BR",
+    ($websiteNode['inLanguage'] ?? '') === 'pt-BR'
+    && ($newsNode['inLanguage'] ?? '') === 'pt-BR'
+);
+
+assertDiscoverTest("Publisher logo inclui width e height explícitos no ImageObject",
+    empty($orgNode['logo']) || (!empty($orgNode['logo']['width']) && !empty($orgNode['logo']['height']))
+);
 
 assertDiscoverTest("NewsArticle contém isAccessibleForFree=true, about, mentions e author @id/sameAs",
     ($newsNode['isAccessibleForFree'] ?? false) === true
