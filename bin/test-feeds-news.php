@@ -203,8 +203,10 @@ $newsBody = $resNewsSitemap['body'];
 assertTest("Artigo publicado há 1h (<= 48h) ESTÁ PRESENTE no news sitemap", str_contains($newsBody, 'materia-recente-teste'));
 assertTest("Artigo publicado há 50h (> 48h) NÃO ESTÁ PRESENTE no news sitemap", !str_contains($newsBody, 'materia-antiga-teste'));
 assertTest("/sitemap-news.xml contém tag <news:publication>", str_contains($newsBody, '<news:publication>'));
+assertTest("/sitemap-news.xml usa código ISO 639 <news:language>pt</news:language>", str_contains($newsBody, '<news:language>pt</news:language>'));
 assertTest("/sitemap-news.xml contém tag <news:publication_date>", str_contains($newsBody, '<news:publication_date>'));
 assertTest("/sitemap-news.xml contém tag <image:image>", str_contains($newsBody, '<image:image>'));
+assertTest("/sitemap-news.xml não emite tag descontinuada <image:title>", !str_contains($newsBody, '<image:title>'));
 
 // -------------------------------------------------------------
 // 5. Testar Sitemap Índice (/sitemap.xml)

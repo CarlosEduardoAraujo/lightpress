@@ -7,6 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Conformidade Estrita do `sitemap-news.xml` com Google Notícias e Google Imagens — 2026-12-13
+
+#### Alterado
+- **Idioma ISO 639 e Limpeza de Tag Descontinuada no News Sitemap (`public/index.php`):**
+  - Alterado `<news:language>pt-br</news:language>` para `<news:language>pt</news:language>` na rota `/sitemap-news.xml`, em conformidade estrita com a documentação oficial do Google Notícias (código ISO 639 de 2 ou 3 letras, onde apenas `zh-cn` e `zh-tw` utilizam código regional).
+  - Removida a tag descontinuada `<image:title>` de dentro de `<image:image>`, mantendo exclusivamente `<image:loc>` apontando para a variante `.webp`.
+- **Testes Automatizados (`bin/test-feeds-news.php`):**
+  - Adicionadas asserções para validar `<news:language>pt</news:language>` e a ausência de `<image:title>` no `/sitemap-news.xml` (**38/38** asserções aprovadas).
+
 ### Auto-Sincronização de Assets de Temas (*Self-Healing*), Acessibilidade WCAG 2.1 AA e Instagram no `suainternet` — 2026-12-12
 
 #### Adicionado

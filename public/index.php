@@ -1115,7 +1115,7 @@ $router->get('/sitemap-news.xml', function () use ($config): void {
     <news:news>
       <news:publication>
         <news:name><?= Security::e($config['app']['name']) ?></news:name>
-        <news:language>pt-br</news:language>
+        <news:language>pt</news:language>
       </news:publication>
       <news:publication_date><?= date('c', strtotime($p['published_at'])) ?></news:publication_date>
       <news:title><?= Security::e($p['title']) ?></news:title>
@@ -1123,7 +1123,6 @@ $router->get('/sitemap-news.xml', function () use ($config): void {
     <?php if (!empty($imgUrl)): ?>
     <image:image>
       <image:loc><?= Security::e($imgUrl) ?></image:loc>
-      <image:title><?= Security::e($p['title']) ?></image:title>
     </image:image>
     <?php endif; ?>
   </url>

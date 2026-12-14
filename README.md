@@ -865,10 +865,10 @@ Para indexação em tempo real pelo Googlebot-News e integração direta com a C
 * **Google News XML Sitemap Oficial (`/sitemap-news.xml`):**
   - **Janela Estrita de 48 Horas:** Atende com precisão cirúrgica às diretrizes obrigatórias do Googlebot-News (`published_at >= NOW() - 48h`). Matérias com mais de 48 horas deixam automaticamente o sitemap de notícias, permanecendo indexadas no sitemap mestre particionado (`/sitemap-posts-{part}.xml`).
   - **Namespaces Oficiais:** `xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"` e `xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"`.
-  - **Estrutura de Notícia:** Tags `<news:news>`, `<news:publication>` (com `<news:name>` e `<news:language>pt-br</news:language>`), `<news:publication_date>` no padrão W3C/ISO 8601 (`date('c')`), `<news:title>` e `<image:image>` contendo `<image:loc>` apontando para a variante WebP da imagem de destaque.
+  - **Estrutura de Notícia:** Tags `<news:news>`, `<news:publication>` (com `<news:name>` e `<news:language>pt</news:language>`), `<news:publication_date>` no padrão W3C/ISO 8601 (`date('c')`), `<news:title>` e `<image:image>` contendo exclusivamente `<image:loc>` apontando para a variante WebP da imagem de destaque (sem tags descontinuadas como `<image:title>`).
   - **Priorização no Índice Mestre:** O `/sitemap-news.xml` é referenciado no topo do `<sitemapindex>` em `/sitemap.xml`, garantindo descoberta prioritária pelo Googlebot.
 * **Desempenho e Cache FastCGI:** Todos os endpoints XML operam com cabeçalho de cache de 5 minutos (`X-Accel-Expires: 300`), assegurando resposta instantânea (TTFB < 50 ms) sob tráfego massivo.
-* **Suíte de Testes Automatizados (`bin/test-feeds-news.php`):** 26 asserções automatizadas validando sintaxe via SimpleXML, integridade dos namespaces, enclosures WebP, filtro cronológico de 48h, isolamento de posts por categoria e status 404.
+* **Suíte de Testes Automatizados (`bin/test-feeds-news.php`):** 38 asserções automatizadas validando sintaxe via SimpleXML, integridade dos namespaces, `<news:language>pt</news:language>`, ausência de `<image:title>`, enclosures WebP, filtro cronológico de 48h, isolamento de posts por categoria e status 404.
 
 ### 8.10. Módulo de Páginas Institucionais (`/admin/pages.php`, `/admin/page-edit.php`, `templates/page.php`)
 
