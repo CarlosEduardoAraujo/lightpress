@@ -40,8 +40,8 @@ $menuCategories = ObjectCache::remember('portal_noticias_menu_categories_by_coun
     ];
 }, 'categories');
 
-$primaryMenuCategories = array_slice($menuCategories, 0, 10);
-$moreMenuCategories = array_slice($menuCategories, 10);
+$primaryMenuCategories = array_slice($menuCategories, 0, 7);
+$moreMenuCategories = array_slice($menuCategories, 7);
 
 // Tags em alta no dia atual (dinâmicas a partir do banco de dados com cache em RAM)
 $trendingTags = ObjectCache::remember('header_trending_tags', 600, function (): array {
@@ -247,7 +247,7 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
                 $navActiveCls = 'text-racing-red-text dark:text-racing-red-text-dark font-semibold';
                 $navInactiveCls = 'text-on-surface-variant dark:text-secondary-fixed hover:text-racing-red-text dark:hover:text-racing-red-text-dark';
                 ?>
-                <nav aria-label="Categorias principais" class="hidden xl:flex items-center gap-space-md font-body-sm text-body-sm min-w-0">
+                <nav aria-label="Categorias principais" class="hidden xl:flex items-center gap-space-sm 2xl:gap-space-md font-body-sm text-body-sm min-w-0">
                     <a<?= $isHomeNav ? ' aria-current="page"' : '' ?> class="transition-colors whitespace-nowrap <?= $isHomeNav ? $navActiveCls : $navInactiveCls ?>" href="/">Home</a>
                     <?php foreach ($primaryMenuCategories as $cat): ?>
                         <?php $isCatNav = str_starts_with($currentNavPath, '/categoria/' . (string)$cat['slug'] . '/'); ?>

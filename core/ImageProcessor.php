@@ -513,7 +513,7 @@ class ImageProcessor
             return $data;
         }
 
-        $cacheKey = 'img_card_data:' . md5($staticKey);
+        $cacheKey = 'img_card_data_v2:' . md5($staticKey);
         $cached = ObjectCache::get($cacheKey, 'media');
         if (is_array($cached) && !empty($cached['src'])) {
             self::$memoryCardCache[$staticKey] = $cached;
