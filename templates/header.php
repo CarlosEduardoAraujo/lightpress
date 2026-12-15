@@ -7,17 +7,39 @@ use LightPress\Core\ObjectCache;
 use LightPress\Core\Security;
 use LightPress\Core\Seo;
 
-// Categorias principais de automobilismo para o menu
-$menuCategories = [
-    ['slug' => 'formula-1', 'name' => 'Fórmula 1'],
-    ['slug' => 'formula-2', 'name' => 'Fórmula 2'],
-    ['slug' => 'formula-e', 'name' => 'Fórmula E'],
-    ['slug' => 'indycar', 'name' => 'IndyCar'],
-    ['slug' => 'stockcar', 'name' => 'Stock Car'],
-    ['slug' => 'nascar', 'name' => 'NASCAR'],
-    ['slug' => 'endurance', 'name' => 'Le Mans / WEC'],
-    ['slug' => 'motovelocidade', 'name' => 'Motovelocidade'],
-];
+// Categorias do menu (dinâmicas com cache, ordenadas por quantidade de notícias publicadas)
+$menuCategories = ObjectCache::remember('portal_noticias_menu_categories_by_count', 1800, function (): array {
+    try {
+        $nowUtc = gmdate('Y-m-d H:i:s');
+        $rows = Database::fetchAll(
+            "SELECT c.slug, c.name, COUNT(p.id) AS total_posts
+             FROM categories c
+             LEFT JOIN posts p ON p.category = c.slug AND p.status = 'published' AND p.published_at <= ?
+             WHERE c.is_active = 1
+             GROUP BY c.id, c.slug, c.name
+             ORDER BY total_posts DESC, c.name ASC",
+            [$nowUtc]
+        );
+        if (!empty($rows)) {
+            return $rows;
+        }
+    } catch (\Throwable) {
+    }
+
+    return [
+        ['slug' => 'formula-1', 'name' => 'Fórmula 1'],
+        ['slug' => 'formula-2', 'name' => 'Fórmula 2'],
+        ['slug' => 'formula-e', 'name' => 'Fórmula E'],
+        ['slug' => 'indycar', 'name' => 'IndyCar'],
+        ['slug' => 'stockcar', 'name' => 'Stock Car'],
+        ['slug' => 'nascar', 'name' => 'NASCAR'],
+        ['slug' => 'endurance', 'name' => 'Le Mans / WEC'],
+        ['slug' => 'motovelocidade', 'name' => 'Motovelocidade'],
+    ];
+}, 'categories');
+
+$primaryMenuCategories = array_slice($menuCategories, 0, 7);
+$moreMenuCategories = array_slice($menuCategories, 7);
 
 // Tags em alta no dia atual (dinâmicas a partir do banco de dados com cache em RAM)
 $trendingTags = ObjectCache::remember('header_trending_tags', 600, function (): array {
@@ -318,20 +340,40 @@ if (empty($trendingTags)) {
                 $navActiveCls = 'text-racing-red-text dark:text-racing-red-text-dark font-semibold';
                 $navInactiveCls = 'text-on-surface-variant dark:text-secondary-fixed hover:text-racing-red-text dark:hover:text-racing-red-text-dark';
                 ?>
-                <nav class="hidden xl:flex items-center gap-space-md font-body-sm text-body-sm">
+                <nav aria-label="Categorias principais" class="hidden xl:flex items-center gap-space-sm 2xl:gap-space-md font-body-sm text-body-sm min-w-0">
                     <a<?= $isHomeNav ? ' aria-current="page"' : '' ?> class="transition-colors whitespace-nowrap <?= $isHomeNav ? $navActiveCls : $navInactiveCls ?>" href="/">Home</a>
-                    <?php foreach ($menuCategories as $cat): ?>
+                    <?php foreach ($primaryMenuCategories as $cat): ?>
                         <?php $isCatNav = str_starts_with($currentNavPath, '/categoria/' . (string)$cat['slug'] . '/'); ?>
                         <a<?= $isCatNav ? ' aria-current="page"' : '' ?> class="transition-colors whitespace-nowrap <?= $isCatNav ? $navActiveCls : $navInactiveCls ?>" href="/categoria/<?= Security::e($cat['slug']) ?>/" aria-label="Categoria <?= Security::e($cat['name']) ?>"><?= Security::e($cat['name']) ?></a>
                     <?php endforeach; ?>
+                    <?php if (!empty($moreMenuCategories)): ?>
+                        <div class="relative shrink-0" id="moreCategoriesWrapper">
+                            <button type="button"
+                                    id="btnMoreCategories"
+                                    aria-expanded="false"
+                                    aria-controls="moreCategoriesMenu"
+                                    class="inline-flex items-center gap-1 whitespace-nowrap transition-colors <?= $navInactiveCls ?> cursor-pointer py-1">
+                                <span>Mais</span>
+                                <?= Icon::svg('chevron_down', 'w-3.5 h-3.5', 14) ?>
+                            </button>
+                            <div id="moreCategoriesMenu"
+                                 hidden
+                                 class="absolute left-0 top-full mt-2 w-60 max-h-[70vh] overflow-y-auto rounded-xl bg-pure-white dark:bg-carbon-surface border border-subtle-border dark:border-[#2a303c] shadow-lg p-2 z-50">
+                                <?php foreach ($moreMenuCategories as $cat): ?>
+                                    <?php $isCatNav = str_starts_with($currentNavPath, '/categoria/' . (string)$cat['slug'] . '/'); ?>
+                                    <a<?= $isCatNav ? ' aria-current="page"' : '' ?> class="block px-3 py-2 rounded-lg text-body-sm transition-colors hover:bg-surface-container dark:hover:bg-[#252b36] <?= $isCatNav ? $navActiveCls : $navInactiveCls ?>" href="/categoria/<?= Security::e($cat['slug']) ?>/" aria-label="Categoria <?= Security::e($cat['name']) ?>"><?= Security::e($cat['name']) ?></a>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                     <a<?= $isEquipeNav ? ' aria-current="page"' : '' ?> class="transition-colors whitespace-nowrap <?= $isEquipeNav ? $navActiveCls : $navInactiveCls ?>" href="/nossa-equipe/">Nossa Equipe</a>
                 </nav>
             </div>
 
-            <div class="flex items-center gap-space-sm">
+            <div class="flex items-center gap-space-sm shrink-0">
                 <!-- Busca Integrada -->
                 <form action="/busca/" method="GET" class="relative flex items-center">
-                    <input type="text" name="q" placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="hidden md:block w-36 focus:w-52 transition-all duration-200 text-body-sm py-1.5 px-3 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
+                    <input type="text" name="q" placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="hidden md:block w-48 focus:w-60 transition-all duration-200 text-body-sm py-1.5 pl-3 pr-10 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
                     <button type="submit" aria-label="Buscar no portal" class="w-9 h-9 rounded-lg bg-surface-container dark:bg-carbon-surface flex items-center justify-center text-on-surface dark:text-pure-white hover:bg-surface-container-high dark:hover:bg-[#252b35] transition-colors md:absolute md:right-0">
                         <?= Icon::svg('search', 'w-4 h-4', 18) ?>
                     </button>
@@ -347,9 +389,42 @@ if (empty($trendingTags)) {
                     <span>BR</span>
                 </div>
 
-                <a href="/admin/login.php" class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0 text-pure-white hover:opacity-90 transition-opacity" title="Acessar Painel">
-                    <?= Icon::svg('person', 'text-pure-white', 16) ?>
-                </a>
+                <button type="button"
+                        id="btnMobileMenu"
+                        aria-expanded="false"
+                        aria-controls="mobileNavDrawer"
+                        aria-label="Abrir menu de categorias"
+                        class="xl:hidden w-9 h-9 rounded-lg bg-surface-container dark:bg-carbon-surface flex items-center justify-center text-carbon-black dark:text-pure-white hover:bg-surface-container-high dark:hover:bg-[#252b35] transition-colors border border-subtle-border dark:border-[#2a303c] cursor-pointer">
+                    <span data-menu-icon="open" class="inline-flex items-center"><?= Icon::svg('menu', 'w-5 h-5', 20) ?></span>
+                    <span data-menu-icon="close" class="hidden items-center"><?= Icon::svg('close', 'w-5 h-5', 20) ?></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2b. Mobile & Tablet Drawer (< 1280px) -->
+        <div id="mobileNavDrawer" hidden class="xl:hidden border-t border-subtle-border dark:border-[#222] bg-pure-white dark:bg-carbon-black max-h-[75vh] overflow-y-auto">
+            <div class="max-w-[1900px] mx-auto px-margin-mobile md:px-margin py-space-md flex flex-col gap-space-md">
+                <form action="/busca/" method="GET" class="flex md:hidden items-center gap-2">
+                    <input type="text" name="q" placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="flex-1 text-body-sm py-2 px-3 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
+                    <button type="submit" aria-label="Buscar no portal" class="w-10 h-10 rounded-lg bg-racing-red text-pure-white flex items-center justify-center shrink-0">
+                        <?= Icon::svg('search', 'w-4 h-4', 18) ?>
+                    </button>
+                </form>
+
+                <div class="flex items-center gap-space-md pb-2 border-b border-subtle-border/60 dark:border-[#222] font-body-sm text-body-sm">
+                    <a<?= $isHomeNav ? ' aria-current="page"' : '' ?> class="font-semibold <?= $isHomeNav ? $navActiveCls : $navInactiveCls ?>" href="/">Home</a>
+                    <a<?= $isEquipeNav ? ' aria-current="page"' : '' ?> class="font-semibold <?= $isEquipeNav ? $navActiveCls : $navInactiveCls ?>" href="/nossa-equipe/">Nossa Equipe</a>
+                </div>
+
+                <div>
+                    <span class="block font-label-category text-[11px] uppercase tracking-wider text-secondary dark:text-secondary-fixed-dim mb-2">Categorias</span>
+                    <nav aria-label="Categorias no menu móvel" class="grid grid-cols-2 sm:grid-cols-3 gap-x-space-md gap-y-1 font-body-sm text-body-sm">
+                        <?php foreach ($menuCategories as $cat): ?>
+                            <?php $isCatNav = str_starts_with($currentNavPath, '/categoria/' . (string)$cat['slug'] . '/'); ?>
+                            <a<?= $isCatNav ? ' aria-current="page"' : '' ?> class="py-1.5 truncate transition-colors <?= $isCatNav ? $navActiveCls : $navInactiveCls ?>" href="/categoria/<?= Security::e($cat['slug']) ?>/" aria-label="Categoria <?= Security::e($cat['name']) ?>"><?= Security::e($cat['name']) ?></a>
+                        <?php endforeach; ?>
+                    </nav>
+                </div>
             </div>
         </div>
 

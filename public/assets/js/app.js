@@ -93,4 +93,65 @@ onAppReady(function () {
             }
         });
     }
+
+    // 4. Menu Desktop ("Mais" categorias) e Menu Mobile/Tablet (< 1280px)
+    var moreBtn = document.getElementById('btnMoreCategories');
+    var moreMenu = document.getElementById('moreCategoriesMenu');
+    var moreWrapper = document.getElementById('moreCategoriesWrapper');
+
+    function setMoreMenuOpen(open) {
+        if (!moreBtn || !moreMenu) return;
+        moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        moreMenu.hidden = !open;
+    }
+
+    if (moreBtn && moreMenu) {
+        moreBtn.addEventListener('click', function (evt) {
+            evt.stopPropagation();
+            setMoreMenuOpen(moreMenu.hidden);
+        });
+    }
+
+    var mobileMenuBtn = document.getElementById('btnMobileMenu');
+    var mobileDrawer = document.getElementById('mobileNavDrawer');
+
+    function setMobileMenuOpen(open) {
+        if (!mobileMenuBtn || !mobileDrawer) return;
+        mobileMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        mobileMenuBtn.setAttribute('aria-label', open ? 'Fechar menu de categorias' : 'Abrir menu de categorias');
+        mobileDrawer.hidden = !open;
+        var openIcon = mobileMenuBtn.querySelector('[data-menu-icon="open"]');
+        var closeIcon = mobileMenuBtn.querySelector('[data-menu-icon="close"]');
+        if (openIcon) {
+            openIcon.classList.toggle('hidden', open);
+            openIcon.classList.toggle('inline-flex', !open);
+        }
+        if (closeIcon) {
+            closeIcon.classList.toggle('hidden', !open);
+            closeIcon.classList.toggle('inline-flex', open);
+        }
+    }
+
+    if (mobileMenuBtn && mobileDrawer) {
+        mobileMenuBtn.addEventListener('click', function (evt) {
+            evt.stopPropagation();
+            setMobileMenuOpen(mobileDrawer.hidden);
+        });
+    }
+
+    document.addEventListener('click', function (evt) {
+        if (moreWrapper && moreMenu && !moreMenu.hidden && !moreWrapper.contains(evt.target)) {
+            setMoreMenuOpen(false);
+        }
+        if (mobileDrawer && !mobileDrawer.hidden && !mobileDrawer.contains(evt.target) && mobileMenuBtn && !mobileMenuBtn.contains(evt.target)) {
+            setMobileMenuOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', function (evt) {
+        if (evt.key === 'Escape') {
+            setMoreMenuOpen(false);
+            setMobileMenuOpen(false);
+        }
+    });
 });
