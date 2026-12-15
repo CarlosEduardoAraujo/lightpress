@@ -33,14 +33,16 @@ $partnerSlots = [
         'height' => 925,
     ],
 ];
-
+?>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-space-md items-start">
+<?php
 foreach ($partnerSlots as $slot):
     if ($slot['image'] === '' || $slot['url'] === '') {
         continue;
     }
     $isExternal = str_starts_with($slot['url'], 'http://') || str_starts_with($slot['url'], 'https://');
     ?>
-<div class="rounded-xl overflow-hidden border border-subtle-border dark:border-[#2a303c] bg-pure-white dark:bg-carbon-surface shadow-xs p-space-sm flex flex-col items-center">
+<div class="w-full max-w-[360px] lg:max-w-none mx-auto rounded-xl overflow-hidden border border-subtle-border dark:border-[#2a303c] bg-pure-white dark:bg-carbon-surface shadow-xs p-space-sm flex flex-col items-center">
     <div class="w-full flex items-center justify-between pb-2 px-1 text-[10px] font-label-category uppercase tracking-widest text-secondary dark:text-secondary-fixed-dim">
         <span>Publicidade</span>
         <span class="text-racing-red-text dark:text-racing-red-text-dark font-bold">Parceiro Oficial</span>
@@ -52,3 +54,4 @@ foreach ($partnerSlots as $slot):
     </a>
 </div>
 <?php endforeach; ?>
+</div>

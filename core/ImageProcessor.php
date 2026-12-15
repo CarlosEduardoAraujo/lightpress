@@ -188,7 +188,8 @@ class ImageProcessor
         }
 
         $pictureClass = (string)($attrs['picture_class'] ?? '');
-        unset($attrs['picture_class']);
+        $sizesAttr = (string)($attrs['sizes'] ?? '');
+        unset($attrs['picture_class'], $attrs['sizes']);
 
         // Montar atributos para a tag <img>
         $imgAttrs = $attrs;
@@ -208,11 +209,52 @@ class ImageProcessor
         }
         $imgTag = '<img ' . implode(' ', $attrStrings) . '>';
 
-        // AUD-ARCH-01: Só emite <source type="image/avif"> se a existência do arquivo AVIF estiver confirmada
+        // Coletar variantes por formato a partir do manifesto para <source> separados (AVIF / WebP)
+        $avifByWidth = [];
+        $webpByWidth = [];
+        $manifest = self::getManifestForPath(self::descriptionPath($imageUrl), $mediaId);
+        if ($manifest !== null) {
+            foreach (self::extractManifestVariants($manifest) as $v) {
+                $w = (int)($v['width'] ?? 0);
+                if ($w <= 0) {
+                    continue;
+                }
+                $fmt = strtolower((string)($v['format'] ?? ''));
+                if ($fmt === 'avif' && !isset($avifByWidth[$w])) {
+                    $avifByWidth[$w] = $v['url'];
+                } elseif ($fmt === 'webp' && !isset($webpByWidth[$w])) {
+                    $webpByWidth[$w] = $v['url'];
+                }
+            }
+        }
+
+        $sourcesHtml = '';
+        $effectiveSizes = $sizesAttr !== '' ? $sizesAttr : '(max-width: 1024px) 100vw, 1024px';
+
         $hasAvif = self::hasAvifVariant($imageUrl, $mediaId);
-        if ($hasAvif && $avifUrl !== $webpUrl) {
+        if (count($avifByWidth) >= 2) {
+            ksort($avifByWidth, SORT_NUMERIC);
+            $parts = [];
+            foreach ($avifByWidth as $w => $u) {
+                $parts[] = Security::e($u) . " {$w}w";
+            }
+            $sourcesHtml .= '<source srcset="' . implode(', ', $parts) . '" sizes="' . Security::e($effectiveSizes) . '" type="image/avif">';
+        } elseif ($hasAvif && $avifUrl !== $webpUrl) {
+            $sourcesHtml .= '<source srcset="' . Security::e($avifUrl) . '" type="image/avif">';
+        }
+
+        if (count($webpByWidth) >= 2) {
+            ksort($webpByWidth, SORT_NUMERIC);
+            $parts = [];
+            foreach ($webpByWidth as $w => $u) {
+                $parts[] = Security::e($u) . " {$w}w";
+            }
+            $sourcesHtml .= '<source srcset="' . implode(', ', $parts) . '" sizes="' . Security::e($effectiveSizes) . '" type="image/webp">';
+        }
+
+        if ($sourcesHtml !== '') {
             $picClassAttr = ($pictureClass !== '') ? ' class="' . Security::e($pictureClass) . '"' : '';
-            return '<picture' . $picClassAttr . '><source srcset="' . Security::e($avifUrl) . '" type="image/avif">' . $imgTag . '</picture>';
+            return '<picture' . $picClassAttr . '>' . $sourcesHtml . $imgTag . '</picture>';
         }
 
         return $imgTag;
@@ -494,23 +536,18 @@ class ImageProcessor
         $interCand = self::findIntermediateInManifest($manifest, 'avif');
         $interUrl = ($interCand !== null && !empty($interCand['url'])) ? $interCand['url'] : self::toIntermediateUrl($imageUrl);
 
-        $variantsByWidth = [];
+        $avifByWidth = [];
+        $webpByWidth = [];
         if ($manifest !== null) {
             $allVars = self::extractManifestVariants($manifest);
             foreach ($allVars as $v) {
                 $w = $v['width'];
                 if ($w > 0 && $w <= 1200) {
                     $fmt = strtolower($v['format']);
-                    $prio = match($fmt) {
-                        'avif' => 3,
-                        'webp' => 2,
-                        default => 1,
-                    };
-                    if (!isset($variantsByWidth[$w]) || $prio > $variantsByWidth[$w]['priority']) {
-                        $variantsByWidth[$w] = [
-                            'url' => $v['url'],
-                            'priority' => $prio,
-                        ];
+                    if ($fmt === 'avif' && !isset($avifByWidth[$w])) {
+                        $avifByWidth[$w] = $v['url'];
+                    } elseif ($fmt === 'webp' && !isset($webpByWidth[$w])) {
+                        $webpByWidth[$w] = $v['url'];
                     }
                 }
             }
@@ -519,25 +556,31 @@ class ImageProcessor
         if ($thumbCand !== null && !empty($thumbCand['width']) && $thumbCand['width'] > 0) {
             $w = (int)$thumbCand['width'];
             $fmt = strtolower($thumbCand['format']);
-            $prio = match($fmt) {
-                'avif' => 3,
-                'webp' => 2,
-                default => 1,
-            };
-            if (!isset($variantsByWidth[$w]) || $prio >= $variantsByWidth[$w]['priority']) {
-                $variantsByWidth[$w] = ['url' => $thumbUrl, 'priority' => $prio];
+            if ($fmt === 'avif' && !isset($avifByWidth[$w])) {
+                $avifByWidth[$w] = $thumbUrl;
+            } elseif ($fmt === 'webp' && !isset($webpByWidth[$w])) {
+                $webpByWidth[$w] = $thumbUrl;
             }
         }
         if ($interCand !== null && !empty($interCand['width']) && $interCand['width'] > 0 && $interUrl !== $thumbUrl) {
             $w = (int)$interCand['width'];
             $fmt = strtolower($interCand['format']);
-            $prio = match($fmt) {
-                'avif' => 3,
-                'webp' => 2,
-                default => 1,
-            };
-            if (!isset($variantsByWidth[$w]) || $prio >= $variantsByWidth[$w]['priority']) {
-                $variantsByWidth[$w] = ['url' => $interUrl, 'priority' => $prio];
+            if ($fmt === 'avif' && !isset($avifByWidth[$w])) {
+                $avifByWidth[$w] = $interUrl;
+            } elseif ($fmt === 'webp' && !isset($webpByWidth[$w])) {
+                $webpByWidth[$w] = $interUrl;
+            }
+        }
+
+        // Seleciona apenas um formato homogêneo para o srcset (nunca mistura .avif com .webp no mesmo atributo)
+        $variantsByWidth = [];
+        if (count($avifByWidth) >= 2) {
+            foreach ($avifByWidth as $w => $u) {
+                $variantsByWidth[$w] = ['url' => $u, 'priority' => 3];
+            }
+        } elseif (count($webpByWidth) >= 2) {
+            foreach ($webpByWidth as $w => $u) {
+                $variantsByWidth[$w] = ['url' => $u, 'priority' => 2];
             }
         }
 

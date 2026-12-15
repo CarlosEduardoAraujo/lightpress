@@ -7,6 +7,35 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Otimizações de Navegação, Responsividade, Imagens, SEO e Hardening CSP — 2026-12-15
+
+#### Adicionado
+- **Menu Responsivo e Ordenação por Volume de Notícias (`themes/portal-noticias/header.php`, `themes/portal-noticias/assets/js/app.js`, `public/assets/themes/portal-noticias/js/app.js`, `core/Icon.php`):**
+  - Categorias do cabeçalho passaram a ser ordenadas dinamicamente pela quantidade de notícias publicadas (`COUNT(p.id) DESC, c.name ASC`, com cache em `ObjectCache` por 30 minutos).
+  - No desktop (`>= 1280px`), o menu horizontal exibe as **10 principais categorias** e agrupa as demais no menu suspenso **"Mais"** (controlado via `app.js`, em conformidade estrita com CSP sem `'unsafe-inline'`).
+  - Abaixo de `1280px`, adicionado botão *hamburger* (`#btnMobileMenu`) e gaveta colapsável (`#mobileNavDrawer`) com campo de busca mobile, links principais e todas as categorias ordenadas por volume de notícias, com suporte a fechamento por `Escape` e clique externo.
+  - Adicionados ícones vetoriais `'menu'`, `'close'` e `'chevron_down'` em `core/Icon.php`.
+
+#### Alterado
+- **Campo de Busca e Banners Laterais Responsivos (`themes/portal-noticias/header.php`, `themes/portal-noticias/partials/partner-banners.php`):**
+  - Ampliado o campo de busca no desktop de `w-36` para `w-48 focus:w-60`, evitando o truncamento do *placeholder* `"Buscar no portal..."`.
+  - Organizados os banners verticais de parceiros em grid responsivo (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-1`) com `max-w-[360px] lg:max-w-none mx-auto` abaixo de `1024px`.
+- **Separação de `srcset` por Formato (`core/ImageProcessor.php`):**
+  - `ImageProcessor::renderPicture()` passou a emitir `<source type="image/avif" srcset="...">` e `<source type="image/webp" srcset="...">` separados com larguras responsivas do manifesto.
+  - `ImageProcessor::getResponsiveCardData()` passou a selecionar apenas um formato homogêneo no `srcset`, evitando misturar `.avif` e `.webp` no mesmo atributo.
+- **Limpeza Semântica de SEO e Paginação Profunda (`core/Seo.php`):**
+  - Removidas as meta tags descontinuadas `<meta name="google" content="nositelinkssearchbox">` e `<meta name="keywords">`.
+  - Adicionado `noindex, follow` automático para paginação profunda (`page > 10`) em listagens de Home, categorias, tags, autores e blog.
+- **Cache de Sitemaps e Hardening de CSP (`public/index.php`, `nginx/speedracing-tunnel.conf`, `nginx/lightpress.conf`):**
+  - Elevado `X-Accel-Expires` para `3600` e adicionado `Cache-Control: public, max-age=300, s-maxage=3600` em `/sitemap.xml`, `/sitemap-main.xml` e `/sitemap-posts-{part}.xml`.
+  - Adicionadas as diretivas `object-src 'none'; base-uri 'self';` à `Content-Security-Policy` pública e administrativa.
+- **Recompilação de CSS (`npm run build:css`):**
+  - Atualizados `public/assets/style.css`, `public/assets/themes/portal-noticias/css/style.css` e `themes/portal-noticias/assets/css/style.css`.
+
+#### Removido
+- **Exposição de Rota Administrativa no Cabeçalho Público (`themes/portal-noticias/header.php`):**
+  - Removido o botão/link público `Acessar Painel` (`/admin/login.php`) da barra de navegação principal.
+
 ### Sinais E-E-A-T em `NewsMediaOrganization` (`sameAs`, `masthead`, `publishingPrinciples`) — 2026-12-13
 
 #### Adicionado

@@ -56,6 +56,7 @@ class Seo
         $emitCanonicalAndRobots = false;
         $robotsContent = 'index, max-snippet:-1, max-image-preview:large, max-video-preview:-1, follow';
         $imageAlt = '';
+        $pageNum = max(1, (int)($context['page'] ?? 1));
 
         if ($post !== null) {
             $title = !empty($post['discover_title']) ? (string)$post['discover_title'] : (string)$post['title'];
@@ -208,10 +209,10 @@ class Seo
         $html = [];
 
         if ($emitCanonicalAndRobots) {
-            $html[] = "<meta name='robots' content='{$robotsContent}' />";
-            if ($post !== null) {
-                $html[] = '<meta name="google" content="nositelinkssearchbox" >';
+            if ($post === null && $pageNum > 10) {
+                $robotsContent = 'noindex, follow';
             }
+            $html[] = "<meta name='robots' content='{$robotsContent}' />";
             if ($imgDimensions !== null) {
                 $html[] = '<meta property="og:image:height" content="' . $imgDimensions['height'] . '" />';
                 $html[] = '<meta property="og:image:width" content="' . $imgDimensions['width'] . '" />';
@@ -219,9 +220,6 @@ class Seo
             $html[] = '<link rel="canonical" href="' . Security::e($url) . '" />';
             if (!empty($description)) {
                 $html[] = '<meta name="description" content="' . Security::e($description) . '">';
-            }
-            if (!empty($keywords)) {
-                $html[] = '<meta name="keywords" content="' . Security::e($keywords) . '">';
             }
         }
 

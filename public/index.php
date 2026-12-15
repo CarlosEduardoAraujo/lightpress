@@ -24,7 +24,7 @@ if (!headers_sent()) {
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; frame-ancestors 'self';");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';");
 }
 
 // Inicialização do Core
@@ -1134,7 +1134,8 @@ $router->get('/sitemap-news.xml', function () use ($config): void {
 // Rota 6d: Sitemap XML Principal (Sitemap Index com inclusão prioritária do News Sitemap)
 $router->get('/sitemap.xml', function () use ($config): void {
     if (!headers_sent()) {
-        header('X-Accel-Expires: 300'); // 5 minutos de cache FastCGI para Sitemap XML (LP-09)
+        header('X-Accel-Expires: 3600'); // 1 hora de cache FastCGI para Sitemap XML (purgado ao publicar)
+        header('Cache-Control: public, max-age=300, s-maxage=3600');
         header('Content-Type: application/xml; charset=utf-8');
     }
     $nowUtc = gmdate('Y-m-d H:i:s');
@@ -1187,7 +1188,8 @@ $router->get('/sitemap.xml', function () use ($config): void {
 // Sub-sitemap: Páginas Principais (Home, Categorias e Páginas Institucionais)
 $router->get('/sitemap-main.xml', function () use ($config): void {
     if (!headers_sent()) {
-        header('X-Accel-Expires: 300');
+        header('X-Accel-Expires: 3600');
+        header('Cache-Control: public, max-age=300, s-maxage=3600');
         header('Content-Type: application/xml; charset=utf-8');
     }
     $canonicalOrigin = rtrim($config['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
@@ -1254,7 +1256,8 @@ $router->get('/sitemap-main.xml', function () use ($config): void {
 // Sub-sitemap: Partições de Artigos (/sitemap-posts-{part}.xml)
 $router->get('/sitemap-posts-{part}.xml', function (array $params) use ($config): void {
     if (!headers_sent()) {
-        header('X-Accel-Expires: 300');
+        header('X-Accel-Expires: 3600');
+        header('Cache-Control: public, max-age=300, s-maxage=3600');
         header('Content-Type: application/xml; charset=utf-8');
     }
     $nowUtc = gmdate('Y-m-d H:i:s');
