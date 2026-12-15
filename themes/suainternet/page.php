@@ -24,6 +24,7 @@ $customPages = [
     'sua-tech-lab-chat' => 'pages/page-sua-tech-lab-chat.php',
     'tracker' => 'pages/page-tracker.php',
     'lightpress' => 'pages/page-lightpress.php',
+    'sobre-e-editorial' => 'pages/page-sobre-e-editorial.php',
 ];
 
 $slug = strtolower(trim((string)($page['slug'] ?? '')));

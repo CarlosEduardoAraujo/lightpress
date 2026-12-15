@@ -90,7 +90,165 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     <?php endif; ?>
 
     <?= Seo::renderMetaTags($post ?? null, $config, $seoContext ?? []) ?>
-    <?= Seo::renderJsonLd($post ?? null, $config, $seoContext ?? []) ?>
+    <?php
+    $siCanonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+    $siEnrichOrgNode = static function (array $node) use ($siCanonicalOrigin, $brandName): array {
+        $defaultLogo = [
+            '@type' => 'ImageObject',
+            'url' => $siCanonicalOrigin . '/uploads/2026/03/2026-logo-favicon-300x300.png',
+            'width' => 300,
+            'height' => 300,
+        ];
+
+        $node['@type'] = 'Organization';
+        $node['@id'] = $node['@id'] ?? ($siCanonicalOrigin . '/#organization');
+        $node['name'] = (isset($node['name']) && trim((string)$node['name']) !== '') ? $node['name'] : $brandName;
+        $node['url'] = (isset($node['url']) && trim((string)$node['url']) !== '') ? $node['url'] : ($siCanonicalOrigin . '/');
+        unset($node['masthead']);
+
+        if (empty($node['logo'])) {
+            $node['logo'] = $defaultLogo;
+        } elseif (is_string($node['logo'])) {
+            $logoUrl = trim($node['logo']);
+            $node['logo'] = $logoUrl !== '' ? [
+                '@type' => 'ImageObject',
+                'url' => $logoUrl,
+                'width' => 300,
+                'height' => 300,
+            ] : $defaultLogo;
+        } elseif (is_array($node['logo'])) {
+            if (empty($node['logo']['url'])) {
+                $node['logo'] = $defaultLogo;
+            } else {
+                $node['logo']['@type'] = $node['logo']['@type'] ?? 'ImageObject';
+                if (empty($node['logo']['width']) && str_contains((string)$node['logo']['url'], '300x300')) {
+                    $node['logo']['width'] = 300;
+                    $node['logo']['height'] = 300;
+                }
+            }
+        }
+
+        $node['founder'] = [
+            '@type' => 'Person',
+            'name' => 'Carlos Araújo',
+            'url' => $siCanonicalOrigin . '/autor/suainternet/',
+        ];
+        $node['publishingPrinciples'] = $siCanonicalOrigin . '/sobre-e-editorial/#linha-editorial';
+        $node['correctionsPolicy'] = $siCanonicalOrigin . '/sobre-e-editorial/#correcoes';
+
+        $node['sameAs'] = [
+            'https://www.instagram.com/suainternetcom/',
+            'https://www.youtube.com/@carloseduardoaraujo',
+            'https://x.com/AraujoCarlosEdu',
+        ];
+
+        return $node;
+    };
+
+    $siRawJsonLd = (string)Seo::renderJsonLd($post ?? null, $config, $seoContext ?? []);
+    $siOrgMatched = false;
+    $siCustomGraphMerged = false;
+    $siWebPageReplacementNode = (isset($siWebPageReplacement) && is_array($siWebPageReplacement)) ? $siWebPageReplacement : null;
+    $siExtraGraphNodesList = (isset($siExtraGraphNodes) && is_array($siExtraGraphNodes)) ? $siExtraGraphNodes : [];
+    $siJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+
+    if ($siRawJsonLd !== '') {
+        $siProcessedJsonLd = preg_replace_callback(
+            '~(<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>)\s*(.*?)\s*(</script>)~si',
+            static function (array $m) use (
+                $siEnrichOrgNode,
+                $siJsonFlags,
+                $siWebPageReplacementNode,
+                $siExtraGraphNodesList,
+                &$siOrgMatched,
+                &$siCustomGraphMerged
+            ): string {
+                $decoded = json_decode($m[2], true);
+                if (!is_array($decoded)) {
+                    return $m[0];
+                }
+
+                $updated = false;
+                if (isset($decoded['@graph']) && is_array($decoded['@graph'])) {
+                    $webPageReplaced = false;
+                    foreach ($decoded['@graph'] as $idx => $item) {
+                        if (!is_array($item)) {
+                            continue;
+                        }
+                        $types = isset($item['@type']) ? (array)$item['@type'] : [];
+                        $itemId = (string)($item['@id'] ?? '');
+                        if (
+                            in_array('Organization', $types, true)
+                            || in_array('NewsMediaOrganization', $types, true)
+                            || str_ends_with($itemId, '#organization')
+                        ) {
+                            $decoded['@graph'][$idx] = $siEnrichOrgNode($item);
+                            $siOrgMatched = true;
+                            $updated = true;
+                        } elseif (
+                            !$siCustomGraphMerged
+                            && $siWebPageReplacementNode !== null
+                            && (in_array('WebPage', $types, true) || str_ends_with($itemId, '#webpage'))
+                        ) {
+                            $decoded['@graph'][$idx] = $siWebPageReplacementNode;
+                            $webPageReplaced = true;
+                            $updated = true;
+                        }
+                    }
+                    if (!$siOrgMatched) {
+                        array_unshift($decoded['@graph'], $siEnrichOrgNode([]));
+                        $siOrgMatched = true;
+                        $updated = true;
+                    }
+                    if (!$siCustomGraphMerged) {
+                        if ($siWebPageReplacementNode !== null && !$webPageReplaced) {
+                            $decoded['@graph'][] = $siWebPageReplacementNode;
+                            $updated = true;
+                        }
+                        foreach ($siExtraGraphNodesList as $extraNode) {
+                            if (is_array($extraNode)) {
+                                $decoded['@graph'][] = $extraNode;
+                                $updated = true;
+                            }
+                        }
+                        $siCustomGraphMerged = true;
+                    }
+                } else {
+                    $rootTypes = isset($decoded['@type']) ? (array)$decoded['@type'] : [];
+                    $rootId = (string)($decoded['@id'] ?? '');
+                    if (
+                        in_array('Organization', $rootTypes, true)
+                        || in_array('NewsMediaOrganization', $rootTypes, true)
+                        || str_ends_with($rootId, '#organization')
+                    ) {
+                        $decoded = $siEnrichOrgNode($decoded);
+                        $siOrgMatched = true;
+                        $updated = true;
+                    }
+                }
+
+                if (!$updated) {
+                    return $m[0];
+                }
+
+                $encoded = json_encode($decoded, $siJsonFlags);
+                return $encoded !== false ? ($m[1] . $encoded . $m[3]) : $m[0];
+            },
+            $siRawJsonLd
+        );
+        echo is_string($siProcessedJsonLd) ? $siProcessedJsonLd : $siRawJsonLd;
+    }
+
+    if (!$siOrgMatched) {
+        $siFallbackOrgJson = json_encode(
+            ['@context' => 'https://schema.org'] + $siEnrichOrgNode([]),
+            $siJsonFlags
+        );
+        if ($siFallbackOrgJson !== false) {
+            echo "\n    <script type=\"application/ld+json\">" . $siFallbackOrgJson . "</script>";
+        }
+    }
+    ?>
 
     <?php if (!empty($post['featured_image'])):
         $heroPreloadImg = (string)$post['featured_image'];
@@ -118,7 +276,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     <?php
     $customPageSlug = is_array($page ?? null) ? basename((string)($page['slug'] ?? '')) : '';
     $isCustomSuainternetPage = ($customPageSlug !== '' && is_file(__DIR__ . '/pages/page-' . $customPageSlug . '.php'));
-    if ($isCustomSuainternetPage):
+    if ($isCustomSuainternetPage && empty($disableMaterialSymbols)):
     ?>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
     <?php endif; ?>

@@ -133,6 +133,12 @@ $pagesToSeed = [
         'seo_title' => 'LightPress CMS - Alternativa Ultra Rápida ao WordPress em PHP 8.5',
         'seo_description' => 'Conheça o LightPress: CMS open source em PHP 8.5 puro com TTFB de 0.74ms, PageSpeed 100/100, SEO nativo, IA editorial e migração segura do WordPress.',
     ],
+    [
+        'slug' => 'sobre-e-editorial',
+        'title' => 'Sobre a SuaInternet.COM e Nossa Linha Editorial',
+        'seo_title' => 'Sobre a SuaInternet.COM, Expediente e Linha Editorial',
+        'seo_description' => 'Conheça a história da SuaInternet.COM, expediente editorial liderado por Carlos Araújo, critérios de apuração em fontes primárias e política de correções.',
+    ],
 ];
 
 $driver = Database::getDriver();
@@ -157,7 +163,7 @@ foreach ($pagesToSeed as $pg) {
 ObjectCache::flushGroup('pages');
 try {
     $cacheMgr = new CacheManager();
-    $cacheMgr->purgeUrls(['/', '/lightpress/', '/servicos/', '/portfolio/', '/sitemap.xml', '/sitemap-main.xml', '/llms.txt']);
+    $cacheMgr->purgeUrls(['/', '/lightpress/', '/sobre-e-editorial/', '/servicos/', '/portfolio/', '/sitemap.xml', '/sitemap-main.xml', '/llms.txt']);
 } catch (\Throwable) {
 }
 

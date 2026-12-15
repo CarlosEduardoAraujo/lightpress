@@ -114,7 +114,8 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
 
         <div class="pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6 text-xs text-muted">
             <p><?= Security::e($footerCopy) ?></p>
-            <div class="flex gap-8">
+            <div class="flex flex-wrap justify-center gap-6">
+                <a href="/sobre-e-editorial/" class="hover:text-white transition-colors">Sobre e Linha Editorial</a>
                 <a href="/termos-de-uso/" class="hover:text-white transition-colors">Termos de Uso</a>
                 <a href="/politica-de-privacidade/" class="hover:text-white transition-colors">Política de Privacidade</a>
                 <a href="/contato/" class="hover:text-white transition-colors">Fale Conosco</a>

@@ -7,6 +7,22 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Página Institucional `/sobre-e-editorial/`, JSON-LD `Organization`/`AboutPage` Unificado e SVGs Inline no Tema `suainternet` — 2026-12-15
+
+#### Adicionado
+- **Página Consolidada `/sobre-e-editorial/` (`themes/suainternet/pages/page-sobre-e-editorial.php`, `themes/suainternet/page.php`, `themes/suainternet/install-pages.php`):**
+  - Criado template institucional Dark Mode (`glass-card`, `si-prose`, breadcrumb e pílulas de navegação rápida) reunindo história institucional da SuaInternet.COM, card de expediente editorial de Carlos Araújo (com avatar oficial, link para `/autor/suainternet/` e canais oficiais com `rel="noopener noreferrer me"`), critérios de apuração em fontes primárias e política de correções e atualizações com link direto para `/contato/`.
+  - Adicionadas as âncoras `id="expediente"`, `id="linha-editorial"` e `id="correcoes"` nos respectivos `<h2>`, além de registro da rota em `page.php` e semeadura idempotente + purge de cache em `install-pages.php`.
+- **Link Institucional no Rodapé (`themes/suainternet/footer.php`):**
+  - Adicionado o link **"Sobre e Linha Editorial"** (`/sobre-e-editorial/`) na barra inferior do rodapé ao lado de *Termos de Uso*, *Política de Privacidade* e *Fale Conosco*, com `flex-wrap justify-center`.
+
+#### Alterado
+- **Unificação e Enriquecimento do JSON-LD no Cabeçalho (`themes/suainternet/header.php`, `themes/suainternet/pages/page-sobre-e-editorial.php`):**
+  - Enriquecido o nó `#organization` no `@graph` principal com `@type: "Organization"` (removendo `masthead`), `logo` (`ImageObject` 300×300), `founder` (`Person`: Carlos Araújo → `/autor/suainternet/`), `publishingPrinciples` (`/sobre-e-editorial/#linha-editorial`), `correctionsPolicy` (`/sobre-e-editorial/#correcoes`) e `sameAs` (Instagram, YouTube e X).
+  - Unificado o grafo da página `/sobre-e-editorial/` em um único `<script type="application/ld+json">` via `$siWebPageReplacement` e `$siExtraGraphNodes`, substituindo o nó `WebPage` (`#webpage`) por `AboutPage` (`#aboutpage` vinculado a `#website`, `#organization` e `breadcrumb: #breadcrumb`) e evitando duplicidade de entidade para a mesma URL.
+- **Substituição de Material Symbols por SVGs Inline (`themes/suainternet/pages/page-sobre-e-editorial.php`, `themes/suainternet/header.php`):**
+  - Substituídos os 4 ícones da página (`verified` e os 3 ícones das pílulas `#expediente`, `#linha-editorial` e `#correcoes`) por `Icon::svg('verified')` e SVGs inline leves (`16×16`), com `$disableMaterialSymbols = true` para suprimir o `<link>` síncrono de `Material+Symbols+Outlined` no `<head>` e preservar 100/100 nos Core Web Vitals.
+
 ### Otimizações de Navegação, Responsividade, Imagens, SEO e Hardening CSP — 2026-12-15
 
 #### Adicionado
