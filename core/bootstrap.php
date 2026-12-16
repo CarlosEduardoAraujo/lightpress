@@ -137,4 +137,13 @@ $GLOBALS['config'] = $config;
 // Carregar Plugins Ativos
 \LightPress\Core\PluginManager::loadActivePlugins();
 
+// Listener nativo de publicação para ping WebSub (PubSubHubbub) pós-commit
+\LightPress\Core\Hook::addAction(
+    'post_published',
+    static function (int $postId, array $data, ?array $current = null, bool $isFirstPublish = true): void {
+        \LightPress\Core\WebSubService::enqueuePostPublished($data, $current, $isFirstPublish);
+    },
+    25
+);
+
 return $config;

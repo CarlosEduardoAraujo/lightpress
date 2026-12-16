@@ -137,6 +137,8 @@ assertTest("/feed.xml contém título da matéria recente", str_contains($body, 
 assertTest("/feed.xml contém enclosure com type='image/webp'", str_contains($body, 'type="image/webp"'));
 assertTest("/feed.xml contém <dc:creator>", str_contains($body, '<dc:creator>'));
 assertTest("/feed.xml contém <content:encoded>", str_contains($body, '<content:encoded>'));
+assertTest("/feed.xml contém <atom:link rel=\"hub\"> para PubSubHubbub", str_contains($body, 'href="https://pubsubhubbub.appspot.com/" rel="hub"'));
+assertTest("/feed.xml contém <atom:link rel=\"self\">", str_contains($body, 'rel="self" type="application/rss+xml"'));
 
 // -------------------------------------------------------------
 // 2b. Testar Feed RSS Geral na URL Canônica (/feed/) - ARCH-01
@@ -181,6 +183,7 @@ $xmlCatFeed = @simplexml_load_string($resCatFeed['body']);
 assertTest("Feed de categoria retorna XML válido", $xmlCatFeed !== false);
 assertTest("Feed de categoria inclui nome da categoria no canal", str_contains((string)$xmlCatFeed->channel->title, 'Categoria Teste'));
 assertTest("Feed de categoria inclui matérias daquela categoria", str_contains($resCatFeed['body'], 'Matéria Recente Teste'));
+assertTest("Feed de categoria inclui <atom:link rel=\"hub\">", str_contains($resCatFeed['body'], 'href="https://pubsubhubbub.appspot.com/" rel="hub"'));
 
 $resCat404 = captureRoute('GET', "/categoria/categoria-inexistente-xyz/feed.xml");
 assertTest("Feed de categoria inexistente retorna HTTP 404", $resCat404['status'] === 404);

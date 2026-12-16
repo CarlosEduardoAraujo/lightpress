@@ -40,6 +40,7 @@ use LightPress\Core\Router;
 use LightPress\Core\Security;
 use LightPress\Core\Settings;
 use LightPress\Core\ThemeManager;
+use LightPress\Core\WebSubService;
 
 // Auto-promoção de matérias agendadas cujo horário já foi atingido
 PostService::promoteScheduledPosts();
@@ -930,9 +931,14 @@ $renderRssFeed = function (
     string $description,
     array $posts
 ) use ($config): void {
+    $websubEnabled = WebSubService::isEnabled();
+    $websubHubUrl = $websubEnabled ? WebSubService::getHubUrl() : '';
     if (!headers_sent()) {
         header('X-Accel-Expires: 300'); // 5 minutos de cache FastCGI para Feed RSS (LP-09)
         header('Content-Type: application/rss+xml; charset=utf-8');
+        if ($websubEnabled && $websubHubUrl !== '') {
+            header('Link: <' . $websubHubUrl . '>; rel="hub", <' . $feedSelfUrl . '>; rel="self"', false);
+        }
     }
     $canonicalOrigin = rtrim($config['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
 
@@ -958,6 +964,9 @@ $renderRssFeed = function (
       <title><?= Security::e($title) ?></title>
       <link><?= Security::e($channelLink) ?></link>
     </image>
+    <?php endif; ?>
+    <?php if ($websubEnabled && $websubHubUrl !== ''): ?>
+    <atom:link href="<?= Security::e($websubHubUrl) ?>" rel="hub" />
     <?php endif; ?>
     <atom:link href="<?= Security::e($feedSelfUrl) ?>" rel="self" type="application/rss+xml" />
     <?php foreach ($posts as $item): 

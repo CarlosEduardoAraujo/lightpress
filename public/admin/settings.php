@@ -19,6 +19,7 @@ use LightPress\Core\ObjectCache;
 use LightPress\Core\Security;
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\Settings;
+use LightPress\Core\WebSubService;
 
 $currentUser = Security::requireAuth(null, ['admin']);
 
@@ -29,6 +30,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (!Security::verifyCsrfToken(Security::getSafeString($_POST, '_csrf_token'))) {
             $errorMessage = 'Token de segurança CSRF inválido ou expirado. Recarregue a página e tente novamente.';
+        } elseif (isset($_POST['test_websub_ping'])) {
+            $origin = WebSubService::resolveSiteOrigin($config);
+            if ($origin === '') {
+                $errorMessage = 'Não foi possível determinar a origem canônica (canonical_origin) para disparar o ping WebSub.';
+            } else {
+                $pingResult = WebSubService::publishFeeds([$origin . '/feed.xml'], $config);
+                if (!empty($pingResult['skipped'])) {
+                    $successMessage = (string)($pingResult['error'] ?? 'Ping WebSub ignorado em ambiente local.');
+                } elseif (!empty($pingResult['ok'])) {
+                    $successMessage = 'Ping WebSub enviado com sucesso para ' . $pingResult['hub'] . ' (HTTP ' . (int)$pingResult['status'] . ').';
+                } else {
+                    $errorMessage = 'Falha ao enviar ping WebSub (HTTP ' . (int)$pingResult['status'] . '): ' . (string)($pingResult['error'] ?? 'Erro desconhecido.');
+                }
+            }
         } else {
             $siteTitle = Security::getSafeString($_POST, 'site_title', 'SpeedRacing');
             if ($siteTitle === '') {
@@ -72,31 +87,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $llmsTxtPostsLimit = (int)($_POST['llms_txt_posts_limit'] ?? 20);
             $llmsTxtPostsLimit = max(5, min(50, $llmsTxtPostsLimit));
             $markdownArticlesEnabled = isset($_POST['markdown_articles_enabled']) ? '1' : '0';
-
-            Settings::setMany([
-                'site_title' => $siteTitle,
-                'site_description' => $siteDescription,
-                'site_favicon' => $siteFavicon,
-                'site_timezone' => $siteTimezone,
-                'llms_txt_enabled' => $llmsTxtEnabled,
-                'llms_txt_intro' => $llmsTxtIntro,
-                'llms_txt_posts_limit' => (string)$llmsTxtPostsLimit,
-                'markdown_articles_enabled' => $markdownArticlesEnabled,
-            ]);
-
-            // Aplicar imediatamente à configuração global em tempo de execução
-            Settings::applyToConfig($config);
-            ObjectCache::delete('llms_txt_content', 'posts');
-
-            // Expurgar cache do Nginx para propagar mudanças instantaneamente
-            try {
-                $cacheManager = new CacheManager($config);
-                $cacheManager->purgeUrls(['/', '/feed.xml', '/sitemap.xml', '/llms.txt']);
-            } catch (\Throwable) {
-                // Silencioso em ambiente de desenvolvimento
+            $websubEnabled = isset($_POST['websub_enabled']) ? '1' : '0';
+            $rawWebsubHub = trim(Security::getSafeString($_POST, 'websub_hub_url', WebSubService::DEFAULT_HUB_URL));
+            if ($rawWebsubHub === '') {
+                $rawWebsubHub = WebSubService::DEFAULT_HUB_URL;
             }
+            if (!WebSubService::isValidHubUrl($rawWebsubHub)) {
+                $errorMessage = 'URL do Hub WebSub inválida ou bloqueada pela política de segurança (SSRF).';
+            } else {
+                Settings::setMany([
+                    'site_title' => $siteTitle,
+                    'site_description' => $siteDescription,
+                    'site_favicon' => $siteFavicon,
+                    'site_timezone' => $siteTimezone,
+                    'llms_txt_enabled' => $llmsTxtEnabled,
+                    'llms_txt_intro' => $llmsTxtIntro,
+                    'llms_txt_posts_limit' => (string)$llmsTxtPostsLimit,
+                    'markdown_articles_enabled' => $markdownArticlesEnabled,
+                    'websub_enabled' => $websubEnabled,
+                    'websub_hub_url' => $rawWebsubHub,
+                ]);
 
-            $successMessage = 'Configurações do site salvas com sucesso!';
+                // Aplicar imediatamente à configuração global em tempo de execução
+                Settings::applyToConfig($config);
+                ObjectCache::delete('llms_txt_content', 'posts');
+
+                // Expurgar cache do Nginx para propagar mudanças instantaneamente
+                try {
+                    $cacheManager = new CacheManager($config);
+                    $cacheManager->purgeUrls(['/', '/feed.xml', '/feed/', '/sitemap.xml', '/llms.txt']);
+                } catch (\Throwable) {
+                    // Silencioso em ambiente de desenvolvimento
+                }
+
+                $successMessage = 'Configurações do site salvas com sucesso!';
+            }
         }
     } catch (\Throwable $e) {
         error_log("[Settings Save Error] " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
@@ -113,6 +138,10 @@ $currentLlmsEnabled = Settings::get('llms_txt_enabled', '1') === '1';
 $currentLlmsIntro = Settings::get('llms_txt_intro', '');
 $currentLlmsLimit = max(5, min(50, (int)Settings::get('llms_txt_posts_limit', '20')));
 $currentMarkdownEnabled = Settings::get('markdown_articles_enabled', '1') === '1';
+$currentWebsubEnabled = WebSubService::isEnabled();
+$currentWebsubHubUrl = WebSubService::getHubUrl();
+$websubLastStatus = WebSubService::readStatus();
+$websubFeedPreview = (WebSubService::resolveSiteOrigin($config) ?: 'https://www.seudominio.com.br') . '/feed.xml';
 
 // Catálogo de Fusos Horários
 $timezoneGroups = [
@@ -596,6 +625,51 @@ require __DIR__ . '/header.php';
                     <p class="form-hint">
                         Atenção: arquivos <code>/{slug}.md</code> utilizam TTL de 1 a 10 dias no FastCGI Cache do Nginx. Caso desative este recurso, execute uma <strong>Purga Global</strong> em <a href="/admin/system.php">Sistema &amp; Cache</a> para remover versões <code>.md</code> já cacheadas.
                     </p>
+                </div>
+            </div>
+
+            <!-- Card 5: Distribuição Instantânea (WebSub / PubSubHubbub) -->
+            <div class="card">
+                <h2 class="section-title">
+                    <span>📡</span> Distribuição Instantânea (WebSub / PubSubHubbub)
+                </h2>
+                <p class="section-desc">Anuncia o Hub oficial no <code>/feed.xml</code> e dispara um ping assíncrono em tempo real ao publicar matérias para acelerar a descoberta no Google Discover e Google Notícias.</p>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 0.6rem; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" name="websub_enabled" value="1" <?= $currentWebsubEnabled ? 'checked' : '' ?>>
+                        Habilitar WebSub nativo (<code>&lt;atom:link rel="hub"&gt;</code> + ping pós-publicação)
+                    </label>
+                    <p class="form-hint">
+                        Feed principal anunciado: <a href="/feed.xml" target="_blank" rel="noopener"><code><?= Security::e($websubFeedPreview) ?></code></a> (inclui automaticamente o feed da categoria da matéria publicada).
+                    </p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="websub_hub_url">URL do Hub WebSub</label>
+                    <input type="url" id="websub_hub_url" name="websub_hub_url" class="form-input" value="<?= Security::e($currentWebsubHubUrl) ?>" placeholder="<?= Security::e(WebSubService::DEFAULT_HUB_URL) ?>">
+                    <p class="form-hint">Padrão recomendado para Google Discover e Google Notícias: <code><?= Security::e(WebSubService::DEFAULT_HUB_URL) ?></code>.</p>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;">
+                        <div style="font-size: 0.85rem; color: var(--text-muted);">
+                            <?php if ($websubLastStatus === null): ?>
+                                Nenhum ping WebSub registrado ainda.
+                            <?php else: ?>
+                                <strong>Último ping (UTC):</strong> <?= Security::e((string)($websubLastStatus['updated_at'] ?? '-')) ?> &bull;
+                                <strong>HTTP:</strong> <?= (int)($websubLastStatus['status'] ?? 0) ?>
+                                (<?= !empty($websubLastStatus['skipped']) ? 'Ignorado: Host Local' : (!empty($websubLastStatus['ok']) ? 'OK' : 'Falha') ?>)
+                                &bull; <strong>Feeds:</strong> <?= (int)($websubLastStatus['count'] ?? 0) ?>
+                                <?php if (!empty($websubLastStatus['error'])): ?>
+                                    <br><span style="color: #ef4444;"><?= Security::e((string)$websubLastStatus['error']) ?></span>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </div>
+                        <button type="submit" name="test_websub_ping" value="1" class="btn btn-secondary">
+                            Testar Ping WebSub Agora
+                        </button>
+                    </div>
                 </div>
             </div>
 

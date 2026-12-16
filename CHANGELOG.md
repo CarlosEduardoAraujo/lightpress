@@ -7,6 +7,24 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### WebSub (PubSubHubbub) Nativo no Core, Descoberta nos Feeds RSS e Ping Assíncrono Pós-Purga — 2026-12-16
+
+#### Adicionado
+- **Serviço Nativo `WebSubService` (`core/WebSubService.php`, `core/bootstrap.php`):**
+  - Implementado serviço nativo do protocolo W3C WebSub / Google PubSubHubbub (`https://pubsubhubbub.appspot.com/`) habilitado por padrão (`websub_enabled = '1'`).
+  - Conectado ao hook `post_published` no `bootstrap.php`, cobrindo publicações via Editor, API Publisher, ações em lote no Dashboard e promoção automática de matérias agendadas (`PostService::promoteScheduledPosts()`).
+  - Enfileira e deduplica em memória `{$origin}/feed.xml` e `{$origin}/categoria/{$category}/feed.xml` (incluindo categoria anterior em caso de alteração), ignorando rascunhos, agendados, micro-edições (`is_significant_update = false`) e hosts locais/privados (`localhost`, `127.0.0.1`, `.local`, RFC1918).
+  - Dispara `POST application/x-www-form-urlencoded` (`hub.mode=publish&hub.url=...`) no `shutdown` após `fastcgi_finish_request()`, estritamente após o commit transacional e a purga do `ObjectCache`, Nginx FastCGI e Cloudflare, utilizando `SafeHttpClient::request()` com perfil `PROFILE_STRICT_PUBLIC` (DNS pinning anti-SSRF) e timeout de 3 segundos, registrando o último status em `storage/logs/websub-status.json`.
+- **Controles e Teste Manual no Painel Admin (`public/admin/settings.php`):**
+  - Adicionado o card **Distribuição Instantânea (WebSub / PubSubHubbub)** com ativação/desativação, URL do Hub validada contra SSRF, exibição do último status registrado e botão **Testar Ping WebSub Agora**, além de purga de `/feed.xml` e `/feed/` ao salvar.
+- **Testes Automatizados e CI (`bin/test-websub.php`, `bin/test-feeds-news.php`, `.github/workflows/ci.yml`):**
+  - Criada a suíte unitária `bin/test-websub.php` (**16/16** asserções aprovadas) cobrindo filtro de host público/privado, validação anti-SSRF do Hub, enfileiramento/deduplicação via `post_published`, transporte mockado `x-www-form-urlencoded` (`HTTP 204`) e persistência de status; incluída no workflow de CI para PHP 8.4 e 8.5.
+  - Ampliada `bin/test-feeds-news.php` (**41/41** asserções aprovadas) validando `<atom:link rel="hub">` e `<atom:link rel="self">` em `/feed.xml`, `/feed/` e `/categoria/{slug}/feed.xml`.
+
+#### Alterado
+- **Descoberta WebSub nos Feeds RSS (`public/index.php`):**
+  - Atualizado `$renderRssFeed` para emitir o cabeçalho HTTP `Link: <https://pubsubhubbub.appspot.com/>; rel="hub", <...>; rel="self"` e a tag `<atom:link href="..." rel="hub" />` no `<channel>` de `/feed.xml`, `/feed/`, `/categoria/{slug}/feed.xml` e `/categoria/{slug}/feed/`.
+
 ### Página Institucional `/sobre-e-editorial/`, JSON-LD `Organization`/`AboutPage` Unificado e SVGs Inline no Tema `suainternet` — 2026-12-15
 
 #### Adicionado
