@@ -1041,7 +1041,8 @@ O quarto módulo oficial do ecossistema LightPress viabiliza a ingestão contín
   - O endpoint força estritamente `status = 'draft'`, `is_featured = 0` e `published_at = NULL`.
   - Artigos ingeridos nunca impactam o FastCGI Cache do Nginx/Cloudflare, não entram em sitemaps/feeds e não acionam webhooks externos até que um editor humano revise e publique o conteúdo no painel.
 * **Autenticação via Senhas de Aplicação (Application Passwords):**
-  - **Isolamento de Segurança:** Senhas de aplicação funcionam exclusivamente na API REST (`/api/v1/posts`) e são sumariamente rejeitadas no formulário web tradicional (`/admin/login.php`).
+  - **Isolamento de Segurança:** Senhas de aplicação funcionam exclusivamente na API REST (`/api/v1/posts` e `/api/v1/drafts`, via **HTTP Basic Auth** ou **Authorization: Bearer**) e são sumariamente rejeitadas no formulário web tradicional (`/admin/login.php`).
+  - **Roteamento REST & Resposta `405` em JSON:** Rotas virtuais em `location ^~ /api/` no Nginx encaminham URIs sem arquivo físico ao Front Controller (`try_files $uri /index.php?$query_string;`), e chamadas `GET` em `/api/v1/posts` ou `/api/v1/drafts` retornam HTTP `405 Method Not Allowed` em JSON (`Allow: POST`).
   - **Formato Canônico e Lookup O(1):** Tokens estruturados no formato `lp_app_{8hex}_{32hex}` com prefixo indexado (`key_prefix`), eliminando DoS de CPU ao evitar cálculo massivo de hashes Argon2id sob concorrência.
   - **Proteção contra Timing Attacks:** Execução de verificação de hash em tempo constante contra `Security::DUMMY_ARGON2ID_HASH` caso a chave não seja encontrada no banco.
   - **Exibição Única (One-Time Flash Secret):** O segredo puro nunca é armazenado no banco; após a emissão, ele é exibido uma única vez no painel administrativo e apenas seu hash Argon2id é persistido.

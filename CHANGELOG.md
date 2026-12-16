@@ -7,6 +7,14 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Roteamento de Rotas Virtuais `/api/` no Nginx e Resposta `405` JSON no `api-publisher` — 2026-12-16
+
+#### Corrigido
+- **Despacho de Rotas Virtuais da API no Nginx (`nginx/speedracing-tunnel.conf`, `nginx/lightpress.conf`):**
+  - Alterado `try_files $uri =404;` para `try_files $uri /index.php?$query_string;` dentro de `location ^~ /api/`, permitindo que rotas registradas pelo `Router` no Front Controller (`/api/v1/posts`, `/api/v1/drafts`) cheguem ao PHP-FPM em vez de retornarem `404` HTML do Nginx, preservando a execução direta dos endpoints `.php` físicos existentes.
+- **Resposta `405 Method Not Allowed` em JSON para `GET` (`plugins/api-publisher/api-publisher.php`):**
+  - Registradas também as rotas `GET` para `/api/v1/posts`, `/api/v1/posts/`, `/api/v1/drafts` e `/api/v1/drafts/` apontando para `ApiPublisherController::handleCreatePost`, garantindo retorno HTTP `405` em JSON com cabeçalho `Allow: POST` em chamadas `GET`, em vez de `404` HTML do `Router`.
+
 ### WebSub (PubSubHubbub) Nativo no Core, Descoberta nos Feeds RSS e Ping Assíncrono Pós-Purga — 2026-12-16
 
 #### Adicionado

@@ -27,8 +27,12 @@ PluginManager::registerActivationHook('api-publisher', function (): void {
 // 2. Registro Dinâmico de Rotas da API no Roteador Central
 Hook::addAction('register_routes', function (Router $router): void {
     $handler = [ApiPublisherController::class, 'handleCreatePost'];
+    $router->get('/api/v1/posts', $handler);
+    $router->get('/api/v1/posts/', $handler);
     $router->post('/api/v1/posts', $handler);
     $router->post('/api/v1/posts/', $handler);
+    $router->get('/api/v1/drafts', $handler);
+    $router->get('/api/v1/drafts/', $handler);
     $router->post('/api/v1/drafts', $handler);
     $router->post('/api/v1/drafts/', $handler);
 });
