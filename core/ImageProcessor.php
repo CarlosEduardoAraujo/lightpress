@@ -571,12 +571,18 @@ class ImageProcessor
         $cacheKey = 'img_card_data_v2:' . md5($staticKey);
         $cached = ObjectCache::get($cacheKey, 'media');
         if (is_array($cached) && !empty($cached['src'])) {
-            self::$memoryCardCache[$staticKey] = $cached;
-            $cached['title'] = $title;
-            if (empty($cached['alt'])) {
-                $cached['alt'] = $title;
+            $normalizedCached = [
+                'src' => (string)$cached['src'],
+                'srcset' => (string)($cached['srcset'] ?? ''),
+                'sizes' => (string)($cached['sizes'] ?? ''),
+                'alt' => (string)($cached['alt'] ?? ''),
+                'title' => $title,
+            ];
+            if ($normalizedCached['alt'] === '') {
+                $normalizedCached['alt'] = $title;
             }
-            return $cached;
+            self::$memoryCardCache[$staticKey] = $normalizedCached;
+            return $normalizedCached;
         }
 
         $desc = self::getImageDescription($imageUrl, null, $mediaId);

@@ -92,7 +92,7 @@ class Seo
                 $image = $defaultFaviconImage;
             }
             $type = 'profile';
-            $secureImageUrl = !empty($image) ? (preg_replace('~^http://~i', 'https://', $image) ?? '') : '';
+            $secureImageUrl = preg_replace('~^http://~i', 'https://', $image) ?? '';
             $avifImage = '';
             $keywords = '';
             $imgDimensions = null;

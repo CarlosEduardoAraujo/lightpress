@@ -211,12 +211,6 @@ parameters:
 			path: core/ImageProcessor.php
 
 		-
-			message: '#^Method LightPress\\Core\\ImageProcessor\:\:getResponsiveCardData\(\) should return array\{src\: string, srcset\: string, sizes\: string, alt\: string, title\: string\} but returns non\-empty\-array\.$#'
-			identifier: return.type
-			count: 1
-			path: core/ImageProcessor.php
-
-		-
 			message: '#^Method LightPress\\Core\\ImageProcessor\:\:loadDescriptions\(\) has parameter \$requests with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -267,12 +261,6 @@ parameters:
 		-
 			message: '#^Property LightPress\\Core\\ImageProcessor\:\:\$memoryManifestCache type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: core/ImageProcessor.php
-
-		-
-			message: '#^Static property LightPress\\Core\\ImageProcessor\:\:\$memoryCardCache \(array\<string, array\{src\: string, srcset\: string, sizes\: string, alt\: string, title\: string\}\>\) does not accept non\-empty\-array\<string, array\>\.$#'
-			identifier: assign.propertyType
 			count: 1
 			path: core/ImageProcessor.php
 
@@ -451,24 +439,6 @@ parameters:
 			path: core/Security.php
 
 		-
-			message: '#^Method LightPress\\Core\\Seo\:\:renderJsonLd\(\) has parameter \$appConfig with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: core/Seo.php
-
-		-
-			message: '#^Method LightPress\\Core\\Seo\:\:renderJsonLd\(\) has parameter \$post with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: core/Seo.php
-
-		-
-			message: '#^Method LightPress\\Core\\Seo\:\:renderMetaTags\(\) has parameter \$appConfig with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: core/Seo.php
-
-		-
 			message: '#^Offset ''featured_media_id'' on array\{title\: string, summary\?\: string, featured_image\: string, published_at\?\: string, updated_at\?\: string, author_name\?\: string, category\?\: string, slug\?\: string, \.\.\.\} on left side of \?\? does not exist\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
@@ -643,18 +613,6 @@ parameters:
 			path: plugins/redis-cache-pro/src/QueryProfiler.php
 
 		-
-			message: '#^Method LightPress\\Plugin\\RedisCachePro\\QueryProfiler\:\:getLogs\(\) should return array\<int, array\{command\: string, key\: string, caller\: string, duration\: float, status\: string, time\: float\}\> but returns non\-empty\-list\<array\<mixed\>\>\.$#'
-			identifier: return.type
-			count: 1
-			path: plugins/redis-cache-pro/src/QueryProfiler.php
-
-		-
-			message: '#^Offset ''function'' on array\{function\: string, line\?\: int, file\?\: string, class\?\: class\-string, type\?\: ''\-\>''\|''\:\:'', args\?\: array\<mixed\>, object\?\: object\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: plugins/redis-cache-pro/src/QueryProfiler.php
-
-		-
 			message: '#^Call to an undefined method object\:\:eval\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -825,13 +783,13 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$user of static method LightPress\\Core\\Authorization\:\:can\(\) expects array\{id\: int\|string, role\: string, is_active\: int\|string\}, array\<string, mixed\> given\.$#'
 			identifier: argument.type
-			count: 6
+			count: 8
 			path: public/admin/dashboard.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method LightPress\\Core\\Authorization\:\:can\(\) expects array\{id\: int\|string, role\: string, is_active\: int\|string\}, non\-empty\-array\<string, mixed\> given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 3
 			path: public/admin/dashboard.php
 
 		-
@@ -867,18 +825,6 @@ parameters:
 		-
 			message: '#^Parameter \#5 \$knownRevisionId of method LightPress\\Core\\PostService\:\:publishOrUpdate\(\) expects int, int\|null given\.$#'
 			identifier: argument.type
-			count: 1
-			path: public/admin/editor.php
-
-		-
-			message: '#^Result of && is always false\.$#'
-			identifier: booleanAnd.alwaysFalse
-			count: 1
-			path: public/admin/editor.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between non\-falsy\-string and '''' will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
 			count: 1
 			path: public/admin/editor.php
 
@@ -961,56 +907,14 @@ parameters:
 			path: public/api/view.php
 
 		-
-			message: '#^Anonymous function has an unused use \$config\.$#'
-			identifier: closure.unusedUse
-			count: 2
-			path: public/index.php
-
-		-
-			message: '#^Anonymous function has an unused use \$router\.$#'
-			identifier: closure.unusedUse
-			count: 2
-			path: public/index.php
-
-		-
-			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 2
-			path: public/index.php
-
-		-
 			message: '#^Offset ''latest_mod'' on array\{total\: int, latest_mod\: mixed\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
 			path: public/index.php
 
 		-
-			message: '#^Offset ''posts'' on array\{total\: int, posts\: array\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 2
-			path: public/index.php
-
-		-
 			message: '#^Offset ''total'' on array\{total\: int, latest_mod\: mixed\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
-			count: 1
-			path: public/index.php
-
-		-
-			message: '#^Offset ''total'' on array\{total\: int, posts\: array\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 2
-			path: public/index.php
-
-		-
-			message: '#^Offset 1 on array\{string, ''''\|''page'', numeric\-string\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: public/index.php
-
-		-
-			message: '#^Parameter \#1 \$array of function array_filter expects array, list\<string\>\|false given\.$#'
-			identifier: argument.type
 			count: 1
 			path: public/index.php
 

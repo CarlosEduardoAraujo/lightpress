@@ -179,7 +179,7 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
             &bull; Este conteúdo não é público nem cacheável.
         </div>
         <div>
-            <a href="/admin/editor.php?id=<?= (int)$post['id'] ?>" style="background: #78350f; color: white; padding: 0.4rem 0.8rem; border-radius: 6px; text-decoration: none; font-size: 0.85rem; margin-left: 0.5rem;">&larr; Voltar ao Editor</a>
+            <a href="/admin/editor.php?id=<?= (int)($post['id'] ?? 0) ?>" style="background: #78350f; color: white; padding: 0.4rem 0.8rem; border-radius: 6px; text-decoration: none; font-size: 0.85rem; margin-left: 0.5rem;">&larr; Voltar ao Editor</a>
         </div>
     </div>
 <?php endif; ?>

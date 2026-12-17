@@ -443,8 +443,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     if ($wasPublished) {
                         try {
+                            $slugChanged = ($cleanSlug !== '' && strcmp($cleanSlug, (string)$prevSlug) !== 0);
                             ObjectCache::delete("post_slug:{$prevSlug}", 'post_items');
-                            if (!empty($cleanSlug) && $cleanSlug !== $prevSlug) {
+                            if ($slugChanged) {
                                 ObjectCache::delete("post_slug:{$cleanSlug}", 'post_items');
                             }
                             ObjectCache::flushGroup('posts');
@@ -459,7 +460,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 '/feed.xml',
                                 '/llms.txt',
                             ];
-                            if (!empty($cleanSlug) && $cleanSlug !== $prevSlug) {
+                            if ($slugChanged) {
                                 $unpublishUrls[] = "/{$cleanSlug}/";
                                 $unpublishUrls[] = "/{$cleanSlug}.md";
                             }
@@ -945,7 +946,7 @@ require __DIR__ . '/header.php';
                                 $initialFeatWidth = 0;
                                 if (!empty($post['featured_image'])) {
                                     $dims = Seo::getImageDimensions((string)$post['featured_image']);
-                                    $initialFeatWidth = (int)($dims['width'] ?? 0);
+                                    $initialFeatWidth = $dims['width'];
                                 }
                                 $showInitialDiscoverWarn = ($initialFeatWidth > 0 && $initialFeatWidth < 1200);
                             ?>

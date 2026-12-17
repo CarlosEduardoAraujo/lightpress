@@ -494,7 +494,7 @@ require __DIR__ . '/header.php';
                             $initialFeatWidth = 0;
                             if (!empty($page['featured_image'])) {
                                 $dims = Seo::getImageDimensions((string)$page['featured_image']);
-                                $initialFeatWidth = (int)($dims['width'] ?? 0);
+                                $initialFeatWidth = $dims['width'];
                             }
                             $showInitialDiscoverWarn = ($initialFeatWidth > 0 && $initialFeatWidth < 1200);
                         ?>

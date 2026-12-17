@@ -9,7 +9,7 @@ declare(strict_types=1);
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $rawPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
     if (is_string($rawPath) && preg_match('~^/api/view/(?:(page)/)?([0-9]+)/?$~', $rawPath, $matches)) {
-        if (($matches[1] ?? '') === 'page') {
+        if ($matches[1] === 'page') {
             $_GET['type'] = 'page';
         }
         $_GET['id'] = (int)$matches[2];
@@ -222,7 +222,7 @@ $router->get('/page/{page}/', function (array $params) use ($config): void {
 });
 
 // Rota Nova: Listagem de Artigos do Blog (/blog/)
-$router->get('/blog/', function () use ($config, $router): void {
+$router->get('/blog/', function () use ($config): void {
     header('X-Accel-Expires: 300'); // TTL 5m FastCGI Cache
     $nowUtc = gmdate('Y-m-d H:i:s');
     $perPage = 12;
@@ -258,7 +258,7 @@ $router->get('/blog/', function () use ($config, $router): void {
 });
 
 // Rota Nova: Listagem Paginada do Blog (/blog/page/{page}/)
-$router->get('/blog/page/{page}/', function (array $params) use ($config, $router): void {
+$router->get('/blog/page/{page}/', function (array $params) use ($config): void {
     header('X-Accel-Expires: 300'); // TTL 5m FastCGI Cache
     $page = min(100000, max(2, (int)($params['page'] ?? 2)));
     $perPage = 12;
@@ -540,8 +540,8 @@ $router->get('/busca/', function () use ($config): void {
             return;
         }
 
-        $totalPosts = (int)($searchResult['total'] ?? 0);
-        $posts = is_array($searchResult['posts'] ?? null) ? $searchResult['posts'] : [];
+        $totalPosts = (int)$searchResult['total'];
+        $posts = $searchResult['posts'];
     } else {
         $totalPages = 0;
         if ($page > 1) {
@@ -569,7 +569,7 @@ $router->get('/busca/', function () use ($config): void {
 });
 
 // Rota 5-Paginada: Redirecionamento canônico de compatibilidade para /busca/page/{page}/
-$router->get('/busca/page/{page}/', function (array $params) use ($config, $router): void {
+$router->get('/busca/page/{page}/', function (array $params) use ($router): void {
     $page = max(1, (int)($params['page'] ?? 1));
     $query = Security::getSafeString($_GET, 'q');
     $target = '/busca/?q=' . urlencode($query) . ($page > 1 ? '&page=' . $page : '');
@@ -675,8 +675,8 @@ $router->get('/tag/{tag}/', function (array $params) use ($config): void {
         return ['total' => $totalPosts, 'posts' => $posts];
     }, 'posts');
 
-    $totalPosts = (int)($tagCacheData['total'] ?? 0);
-    $posts = is_array($tagCacheData['posts'] ?? null) ? $tagCacheData['posts'] : [];
+    $totalPosts = (int)$tagCacheData['total'];
+    $posts = $tagCacheData['posts'];
     $totalPages = (int)ceil($totalPosts / $perPage);
     $currentPage = 1;
 
@@ -799,7 +799,7 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
         ? ObjectCache::remember("tag_page:{$tagRaw}:p{$page}", 300, $fetchTagPage, 'posts')
         : $fetchTagPage();
 
-    $totalPosts = (int)($tagCacheData['total'] ?? 0);
+    $totalPosts = (int)$tagCacheData['total'];
     $totalPages = max(1, (int)ceil($totalPosts / $perPage));
 
     if ($page > $totalPages) {
@@ -811,7 +811,7 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
     }
 
     $currentPage = $page;
-    $posts = is_array($tagCacheData['posts'] ?? null) ? $tagCacheData['posts'] : [];
+    $posts = $tagCacheData['posts'];
 
     $tagImages = array_filter(array_column($posts, 'featured_image'));
     if (!empty($tagImages)) {

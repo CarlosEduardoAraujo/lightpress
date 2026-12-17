@@ -303,13 +303,13 @@ final class IndexNowService
                 );
             }
 
-            $status = (int)($response['status'] ?? 0);
+            $status = (int)$response['status'];
             $isOk = !empty($response['ok']) || ($status >= 200 && $status < 300);
             $lastResult = [
                 'ok' => $isOk,
                 'status' => $status,
                 'count' => count($urls),
-                'error' => (string)($response['error'] ?? ''),
+                'error' => (string)$response['error'],
             ];
 
             if (!$isOk) {

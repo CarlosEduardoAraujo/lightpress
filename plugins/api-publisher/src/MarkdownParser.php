@@ -51,8 +51,7 @@ final class MarkdownParser
                 $headingTag = match ($level) {
                     1, 2 => 'h2', // # e ## normalizados para h2 conforme regra editorial
                     3 => 'h3',
-                    4 => 'h4',
-                    default => 'h2',
+                    default => 'h4',
                 };
                 $headingContent = self::parseInline(trim($matches[2]));
                 $htmlBlocks[] = "<{$headingTag}>{$headingContent}</{$headingTag}>";

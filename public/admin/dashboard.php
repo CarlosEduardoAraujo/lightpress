@@ -156,7 +156,7 @@ if ($delRevId > 0 && Security::verifyCsrfToken($tokenDelRev)) {
         $queryParams = $_GET;
         unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['bulk_ok'], $queryParams['pruned_revs'], $queryParams['_csrf_token']);
         $queryParams['rev_deleted'] = 1;
-        $qs = !empty($queryParams) ? '?' . http_build_query($queryParams) : '';
+        $qs = '?' . http_build_query($queryParams);
         header('Location: /admin/dashboard.php' . $qs);
         exit;
     }
@@ -176,7 +176,7 @@ if (in_array($pruneRevsMode, ['superseded', 'historical', 'older_than_30d'], tru
         $queryParams = $_GET;
         unset($queryParams['delete_id'], $queryParams['delete_revision_id'], $queryParams['rev_deleted'], $queryParams['bulk_ok'], $queryParams['_csrf_token']);
         $queryParams['pruned_revs'] = $prunedCount;
-        $qs = !empty($queryParams) ? '?' . http_build_query($queryParams) : '';
+        $qs = '?' . http_build_query($queryParams);
         header('Location: /admin/dashboard.php' . $qs);
         exit;
     }

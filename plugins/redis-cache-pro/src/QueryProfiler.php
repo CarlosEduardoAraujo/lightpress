@@ -193,7 +193,14 @@ final class QueryProfiler
                     foreach ($rawItems as $item) {
                         $decoded = json_decode((string)$item, true);
                         if (is_array($decoded)) {
-                            $parsed[] = $decoded;
+                            $parsed[] = [
+                                'command' => (string)($decoded['command'] ?? ''),
+                                'key' => (string)($decoded['key'] ?? ''),
+                                'caller' => (string)($decoded['caller'] ?? ''),
+                                'duration' => (float)($decoded['duration'] ?? 0.0),
+                                'status' => (string)($decoded['status'] ?? ''),
+                                'time' => (float)($decoded['time'] ?? 0.0),
+                            ];
                         }
                     }
                     if (!empty($parsed)) {
@@ -236,7 +243,7 @@ final class QueryProfiler
             if (empty($class) || str_contains($class, 'RedisCachePro') || str_contains($class, 'QueryProfiler')) {
                 continue;
             }
-            $function = $frame['function'] ?? '';
+            $function = $frame['function'];
             return basename(str_replace('\\', '/', $class)) . '::' . $function;
         }
 

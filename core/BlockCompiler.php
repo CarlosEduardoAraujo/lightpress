@@ -640,7 +640,8 @@ class BlockCompiler
         // Promove em bloco quaisquer cabeçalhos iniciais anteriores ao primeiro <h2>
         // (ex: [h3, h3, h3] ou [h3, h3, h2(FAQ)] -> [h2, h2, h2])
         if ($firstH2Index > 0) {
-            $prefixMin = min(array_slice($levels, 0, $firstH2Index));
+            $prefixSlice = array_slice($levels, 0, $firstH2Index);
+            $prefixMin = !empty($prefixSlice) ? min($prefixSlice) : 2;
             if ($prefixMin > 2) {
                 $shift = $prefixMin - 2;
                 for ($i = 0; $i < $firstH2Index; $i++) {

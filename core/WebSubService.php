@@ -291,7 +291,7 @@ final class WebSubService
             );
         }
 
-        $status = (int)($response['status'] ?? 0);
+        $status = (int)$response['status'];
         $isOk = !empty($response['ok']) || ($status >= 200 && $status < 300);
         $res = [
             'ok' => $isOk,
@@ -299,7 +299,7 @@ final class WebSubService
             'count' => count($feedUrls),
             'urls' => $feedUrls,
             'hub' => $hubUrl,
-            'error' => $isOk ? '' : (string)($response['error'] ?? ''),
+            'error' => $isOk ? '' : (string)$response['error'],
         ];
 
         if (!$isOk) {

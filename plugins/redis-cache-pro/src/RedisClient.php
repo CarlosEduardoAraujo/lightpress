@@ -886,7 +886,7 @@ class RedisClient
             if ($found) {
                 return $val;
             }
-            if (!$hasLock && $this->isConnected()) {
+            if (!$hasLock) {
                 try {
                     $hasLock = (bool)$this->redis->set($lockKey, $lockToken, ['nx', 'px' => $lockTtlMs]);
                     if ($hasLock) {

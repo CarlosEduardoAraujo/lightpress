@@ -150,10 +150,13 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
                 'pending_review' => 'Em Revisão',
                 'archived' => 'Arquivado',
             ];
-            $addPostUsage = static function (array $row) use (&$errorItems, $statusLabels): void {
+            $addPostUsage = static function (array $row) use (&$errorItems, $statusLabels): bool {
                 $pid = (int)($row['id'] ?? 0);
-                if ($pid <= 0 || isset($errorItems["post:{$pid}"])) {
-                    return;
+                if ($pid <= 0) {
+                    return false;
+                }
+                if (isset($errorItems["post:{$pid}"])) {
+                    return true;
                 }
                 $st = $statusLabels[$row['status'] ?? ''] ?? (string)($row['status'] ?? '');
                 $title = trim((string)($row['title'] ?? '')) ?: "Sem título";
@@ -161,6 +164,7 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
                     'label' => "Matéria #{$pid} ({$st}): {$title}",
                     'url' => "/admin/editor.php?id={$pid}",
                 ];
+                return true;
             };
             $addRevUsage = static function (array $rev) use (&$errorItems): void {
                 $rid = (int)($rev['id'] ?? 0);
@@ -187,7 +191,7 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
                     . ' ' . (string)($payload['featured_image'] ?? '')
                     . ' ' . (string)($payload['content_html'] ?? '');
                 foreach ($uniquePaths as $path) {
-                    if ($path !== '' && str_contains($haystack, $path)) {
+                    if (str_contains($haystack, $path)) {
                         return true;
                     }
                 }
@@ -362,11 +366,14 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
                         "SELECT id, title, status FROM posts WHERE ({$orContent}) LIMIT 6",
                         $likeParams
                     );
+                    $foundLegacyPost = false;
                     foreach ($postsLegacy as $row) {
-                        $addPostUsage($row);
+                        if ($addPostUsage($row)) {
+                            $foundLegacyPost = true;
+                        }
                     }
 
-                    if (empty($errorItems)) {
+                    if (!$foundLegacyPost) {
                         $activeRevsLegacy = Database::fetchAll(
                             "SELECT pr.id, pr.post_id, pr.status, pr.content_html, pr.payload_json, p.title
                              FROM post_revisions pr
@@ -747,13 +754,9 @@ require __DIR__ . '/header.php';
                     <ul style="margin: 0.5rem 0 0 1.25rem; padding: 0; font-size: 0.88rem; line-height: 1.55;">
                         <?php foreach (array_slice(array_values($errorItems), 0, 10) as $ei): ?>
                             <li>
-                                <?php if (!empty($ei['url'])): ?>
-                                    <a href="<?= Security::e($ei['url']) ?>" style="color: inherit; font-weight: 700; text-decoration: underline;">
-                                        <?= Security::e($ei['label']) ?>
-                                    </a>
-                                <?php else: ?>
+                                <a href="<?= Security::e($ei['url']) ?>" style="color: inherit; font-weight: 700; text-decoration: underline;">
                                     <?= Security::e($ei['label']) ?>
-                                <?php endif; ?>
+                                </a>
                             </li>
                         <?php endforeach; ?>
                         <?php if (count($errorItems) > 10): ?>

@@ -231,7 +231,7 @@ final class ApiPublisherService
 
         $password = $providedPassword ?? '';
         if ($password === '') {
-            Security::verifyPassword('dummy', Security::DUMMY_ARGON2ID_HASH);
+            $_ = Security::verifyPassword('dummy', Security::DUMMY_ARGON2ID_HASH);
             Security::recordLoginFailure($clientIp, 5, 900, 'api_publisher');
             throw new RuntimeException('Credenciais de autenticação ausentes.', 401);
         }
@@ -244,7 +244,7 @@ final class ApiPublisherService
 
         if ($keyPrefix === '') {
             // Senha sem o formato canônico: executa hash dummy para tempo constante e registra falha
-            Security::verifyPassword('dummy', Security::DUMMY_ARGON2ID_HASH);
+            $_ = Security::verifyPassword('dummy', Security::DUMMY_ARGON2ID_HASH);
             Security::recordLoginFailure($clientIp, 5, 900, 'api_publisher');
             throw new RuntimeException('Credenciais de autenticação inválidas.', 401);
         }
@@ -261,7 +261,7 @@ final class ApiPublisherService
         );
 
         if (!$row) {
-            Security::verifyPassword('dummy', Security::DUMMY_ARGON2ID_HASH);
+            $_ = Security::verifyPassword('dummy', Security::DUMMY_ARGON2ID_HASH);
             Security::recordLoginFailure($clientIp, 5, 900, 'api_publisher');
             throw new RuntimeException('Credenciais de autenticação inválidas.', 401);
         }

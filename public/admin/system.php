@@ -131,11 +131,11 @@ if ($opcacheEnabled) {
         $opcacheInternedTotalMb = round((float)$opcacheData['interned_strings_usage']['buffer_size'] / 1048576, 1);
     }
 }
-if (is_array($opcacheConfig) && isset($opcacheConfig['directives'])) {
+if (is_array($opcacheConfig)) {
     $dirs = $opcacheConfig['directives'];
-    $opcacheMaxFiles = isset($dirs['opcache.max_accelerated_files']) ? (int)$dirs['opcache.max_accelerated_files'] : null;
-    $opcacheValidateTimestamps = isset($dirs['opcache.validate_timestamps']) ? (bool)$dirs['opcache.validate_timestamps'] : null;
-    $opcacheRevalidateFreq = isset($dirs['opcache.revalidate_freq']) ? (int)$dirs['opcache.revalidate_freq'] : null;
+    $opcacheMaxFiles = (int)$dirs['opcache.max_accelerated_files'];
+    $opcacheValidateTimestamps = (bool)$dirs['opcache.validate_timestamps'];
+    $opcacheRevalidateFreq = (int)$dirs['opcache.revalidate_freq'];
 }
 
 $realpathCacheSizeKb = function_exists('realpath_cache_size') ? round(realpath_cache_size() / 1024, 1) : null;

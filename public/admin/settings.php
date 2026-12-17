@@ -37,11 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $pingResult = WebSubService::publishFeeds([$origin . '/feed.xml'], $config);
                 if (!empty($pingResult['skipped'])) {
-                    $successMessage = (string)($pingResult['error'] ?? 'Ping WebSub ignorado em ambiente local.');
+                    $successMessage = $pingResult['error'] !== '' ? $pingResult['error'] : 'Ping WebSub ignorado em ambiente local.';
                 } elseif (!empty($pingResult['ok'])) {
                     $successMessage = 'Ping WebSub enviado com sucesso para ' . $pingResult['hub'] . ' (HTTP ' . (int)$pingResult['status'] . ').';
                 } else {
-                    $errorMessage = 'Falha ao enviar ping WebSub (HTTP ' . (int)$pingResult['status'] . '): ' . (string)($pingResult['error'] ?? 'Erro desconhecido.');
+                    $errorMessage = 'Falha ao enviar ping WebSub (HTTP ' . (int)$pingResult['status'] . '): ' . ($pingResult['error'] !== '' ? $pingResult['error'] : 'Erro desconhecido.');
                 }
             }
         } else {

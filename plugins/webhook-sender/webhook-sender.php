@@ -291,7 +291,7 @@ final class WebhookSenderService
         foreach ($urls as $url) {
             // Valida e resolve DNS atomicamente uma única vez
             $target = self::resolveSafeTarget($url, $allowPrivate);
-            if ($target === null) {
+            if ($target === null || $target['url'] === '') {
                 error_log("[WebhookSender] URL bloqueada por política de segurança SSRF ou resolução DNS inválida: {$url}");
                 $results[$url] = 400;
                 continue;
