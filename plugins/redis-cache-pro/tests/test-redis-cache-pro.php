@@ -346,7 +346,6 @@ it('AUD-PERF-04: releaseLock só remove lock se token coincidir (Lua atômico)',
 
     // Tentativa de liberação com token errado deve falhar e não remover a chave
     $refMethod = new ReflectionMethod($client, 'releaseLock');
-    $refMethod->setAccessible(true);
 
     $releasedWrong = $refMethod->invoke($client, $lockKey, $wrongToken);
     expectEqual(false, $releasedWrong, 'releaseLock com token errado deve retornar falso');
