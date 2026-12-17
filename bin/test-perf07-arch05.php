@@ -249,9 +249,17 @@ assertTest(
     str_contains($empresaPost, 'class="corp-layout-sidebar"') && !str_contains($empresaPost, 'grid-template-columns: 2fr 1fr')
 );
 
+$hasSafePublishedAtStrtotime = static function (string $content, string $varName): bool {
+    return str_contains($content, "({$varName}['published_at'] ?? 'now')")
+        || (
+            str_contains($content, "!empty({$varName}['published_at'])")
+            && str_contains($content, "strtotime((string){$varName}['published_at'])")
+        );
+};
+
 assertTest(
     "ARCH-05: themes/empresa/post.php protege strtotime com fallback contra null",
-    str_contains($empresaPost, "(\$post['published_at'] ?? 'now')")
+    $hasSafePublishedAtStrtotime($empresaPost, '$post')
 );
 
 $empresaPage = (string)file_get_contents(dirname(__DIR__) . '/themes/empresa/page.php');
@@ -266,36 +274,13 @@ assertTest(
 );
 
 // Proteção de datas nos demais listadores do tema empresa
-$empresaHome = (string)file_get_contents(dirname(__DIR__) . '/themes/empresa/home.php');
-$empresaBlog = (string)file_get_contents(dirname(__DIR__) . '/themes/empresa/blog.php');
-$empresaCat = (string)file_get_contents(dirname(__DIR__) . '/themes/empresa/category.php');
-$empresaTag = (string)file_get_contents(dirname(__DIR__) . '/themes/empresa/tag.php');
-$empresaSearch = (string)file_get_contents(dirname(__DIR__) . '/themes/empresa/search.php');
-
-assertTest(
-    "ARCH-05: themes/empresa/home.php protege \$p['published_at'] contra null em strtotime",
-    str_contains($empresaHome, "(\$p['published_at'] ?? 'now')")
-);
-
-assertTest(
-    "ARCH-05: themes/empresa/blog.php protege \$p['published_at'] contra null em strtotime",
-    str_contains($empresaBlog, "(\$p['published_at'] ?? 'now')")
-);
-
-assertTest(
-    "ARCH-05: themes/empresa/category.php protege \$p['published_at'] contra null em strtotime",
-    str_contains($empresaCat, "(\$p['published_at'] ?? 'now')")
-);
-
-assertTest(
-    "ARCH-05: themes/empresa/tag.php protege \$p['published_at'] contra null em strtotime",
-    str_contains($empresaTag, "(\$p['published_at'] ?? 'now')")
-);
-
-assertTest(
-    "ARCH-05: themes/empresa/search.php protege \$p['published_at'] contra null em strtotime",
-    str_contains($empresaSearch, "(\$p['published_at'] ?? 'now')")
-);
+foreach (['home.php', 'blog.php', 'category.php', 'tag.php', 'search.php'] as $tplName) {
+    $tplContent = (string)file_get_contents(dirname(__DIR__) . "/themes/empresa/{$tplName}");
+    assertTest(
+        "ARCH-05: themes/empresa/{$tplName} protege \$p['published_at'] contra null em strtotime",
+        $hasSafePublishedAtStrtotime($tplContent, '$p')
+    );
+}
 
 // Testes de CSS Responsivo
 $themeCss = (string)file_get_contents(dirname(__DIR__) . '/themes/empresa/assets/css/style.css');
