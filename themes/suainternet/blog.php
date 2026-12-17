@@ -161,16 +161,18 @@ if (!empty($posts)) {
                 </div>
                 <h3 class="text-2xl font-bold mb-3">Fique por dentro!</h3>
                 <p class="text-muted text-sm mb-8 leading-relaxed">Receba as novidades da <?= Security::e($brandName) ?> diretamente no seu e-mail semanalmente.</p>
-                <form data-newsletter-form data-origin="blog_sidebar" class="flex flex-col gap-3">
+                <div data-newsletter-wrap>
                     <div class="hidden" aria-hidden="true">
-                        <input type="text" name="website" tabindex="-1" autocomplete="off" value="">
+                        <input type="text" name="website" tabindex="-1" autocomplete="off" value="" aria-label="Campo reservado">
                     </div>
-                    <input name="email" required class="w-full bg-background/50 border border-white/10 rounded-xl px-5 py-3 text-sm focus:ring-primary focus:border-primary text-white placeholder:text-gray-500" placeholder="Seu melhor e-mail" type="email">
-                    <button type="submit" class="w-full bg-primary hover:bg-red-700 text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-primary/20">
-                        Assinar Agora
-                    </button>
-                    <p class="js-newsletter-msg text-xs hidden"></p>
-                </form>
+                    <form method="POST" action="/api/leads/newsletter" data-newsletter-form data-origin="blog_sidebar" toolname="subscribe_newsletter_sidebar" tooldescription="Inscrever um endereço de e-mail na newsletter semanal do blog." class="flex flex-col gap-3">
+                        <input name="email" required aria-label="Endereço de e-mail para newsletter" toolparamdescription="Endereço de e-mail válido para assinar a newsletter semanal do blog." class="w-full bg-background/50 border border-white/10 rounded-xl px-5 py-3 text-sm focus:ring-primary focus:border-primary text-white placeholder:text-gray-500" placeholder="Seu melhor e-mail" type="email">
+                        <button type="submit" class="w-full bg-primary hover:bg-red-700 text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-primary/20">
+                            Assinar Agora
+                        </button>
+                        <p class="js-newsletter-msg text-xs hidden"></p>
+                    </form>
+                </div>
             </div>
         </aside>
     </div>

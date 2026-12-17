@@ -97,18 +97,20 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
             <div>
                 <h3 class="text-white font-bold text-sm uppercase tracking-widest border-l-2 border-primary pl-3 mb-6">Newsletter</h3>
                 <p class="text-muted text-sm mb-4">Assine para receber novidades sobre IA e Web Dev.</p>
-                <form data-newsletter-form data-origin="footer" class="space-y-2">
+                <div data-newsletter-wrap>
                     <div class="hidden" aria-hidden="true">
-                        <input type="text" name="website" tabindex="-1" autocomplete="off" value="">
+                        <input type="text" name="website" tabindex="-1" autocomplete="off" value="" aria-label="Campo reservado">
                     </div>
-                    <div class="flex w-full items-stretch rounded-lg h-12 overflow-hidden border border-white/10 bg-surface/50">
-                        <input type="email" name="email" required placeholder="Seu e-mail" aria-label="Endereço de e-mail para newsletter" class="bg-transparent border-none focus:ring-0 text-white px-4 text-sm w-full placeholder:text-gray-500">
-                        <button type="submit" aria-label="Inscrever-se na newsletter" class="bg-primary hover:bg-red-700 transition-colors px-4 flex items-center justify-center text-white">
-                            <?= Icon::svg('send', 'w-5 h-5 text-white', 20) ?>
-                        </button>
-                    </div>
-                    <p class="js-newsletter-msg text-xs hidden"></p>
-                </form>
+                    <form method="POST" action="/api/leads/newsletter" data-newsletter-form data-origin="footer" toolname="subscribe_newsletter" tooldescription="Inscrever um endereço de e-mail na newsletter para receber novidades sobre IA e desenvolvimento web." class="space-y-2">
+                        <div class="flex w-full items-stretch rounded-lg h-12 overflow-hidden border border-white/10 bg-surface/50">
+                            <input type="email" name="email" required placeholder="Seu e-mail" aria-label="Endereço de e-mail para newsletter" toolparamdescription="Endereço de e-mail válido para receber a newsletter." class="bg-transparent border-none focus:ring-0 text-white px-4 text-sm w-full placeholder:text-gray-500">
+                            <button type="submit" aria-label="Inscrever-se na newsletter" class="bg-primary hover:bg-red-700 transition-colors px-4 flex items-center justify-center text-white">
+                                <?= Icon::svg('send', 'w-5 h-5 text-white', 20) ?>
+                            </button>
+                        </div>
+                        <p class="js-newsletter-msg text-xs hidden"></p>
+                    </form>
+                </div>
             </div>
         </div>
 

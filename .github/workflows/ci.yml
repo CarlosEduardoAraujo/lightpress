@@ -124,6 +124,7 @@ jobs:
         run_strict bin/test-google-indexing.php
         run_strict bin/test-backup-restore.php
         run_strict bin/test-render-picture-seo.php
+        run_strict bin/test-agentic-browsing.php
         run_strict bin/test-passo6-api-preview.php
         run_strict plugins/api-publisher/tests/test-api-publisher.php
         run_strict plugins/api-publisher/tests/test-api-e2e.php

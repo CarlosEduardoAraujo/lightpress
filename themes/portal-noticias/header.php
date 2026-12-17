@@ -125,6 +125,7 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
     ?>
     <link rel="alternate" type="text/markdown" title="<?= Security::e((string)$mdTitle) ?> (Markdown)" href="/<?= Security::e((string)$mdSlug) ?>.md">
     <?php endif; ?>
+    <?= \LightPress\Core\AgentDiscovery::renderHeadTags() ?>
 
     <!-- Favicon do Site Dinâmico -->
     <?php 
@@ -279,8 +280,8 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
 
             <div class="flex items-center gap-space-sm shrink-0">
                 <!-- Busca Integrada -->
-                <form action="/busca/" method="GET" class="relative flex items-center">
-                    <input type="text" name="q" placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="hidden md:block w-48 focus:w-60 transition-all duration-200 text-body-sm py-1.5 pl-3 pr-10 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
+                <form action="/busca/" method="GET" class="relative flex items-center" toolname="search_articles" tooldescription="Pesquisar notícias e artigos publicados no portal por palavra-chave." toolautosubmit>
+                    <input type="text" name="q" required aria-label="Buscar no portal" toolparamdescription="Palavra-chave ou termo para buscar nas matérias do portal." placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="hidden md:block w-48 focus:w-60 transition-all duration-200 text-body-sm py-1.5 pl-3 pr-10 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
                     <button type="submit" aria-label="Buscar no portal" class="w-9 h-9 rounded-lg bg-surface-container dark:bg-carbon-surface flex items-center justify-center text-on-surface dark:text-pure-white hover:bg-surface-container-high dark:hover:bg-[#252b35] transition-colors md:absolute md:right-0">
                         <?= Icon::svg('search', 'w-4 h-4', 18) ?>
                     </button>
@@ -306,12 +307,12 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
         <!-- 2b. Mobile & Tablet Drawer (< 1280px) -->
         <div id="mobileNavDrawer" hidden class="xl:hidden border-t border-subtle-border dark:border-[#222] bg-pure-white dark:bg-carbon-black max-h-[75vh] overflow-y-auto">
             <div class="max-w-[1900px] mx-auto px-margin-mobile md:px-margin py-space-md flex flex-col gap-space-md">
-                <form action="/busca/" method="GET" class="flex md:hidden items-center gap-2">
-                    <input type="text" name="q" placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="flex-1 text-body-sm py-2 px-3 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
-                    <button type="submit" aria-label="Buscar no portal" class="w-10 h-10 rounded-lg bg-racing-red text-pure-white flex items-center justify-center shrink-0">
+                <div role="search" data-mobile-search class="flex md:hidden items-center gap-2">
+                    <input type="search" name="q" aria-label="Buscar no portal" placeholder="Buscar no portal..." value="<?= Security::e(Security::getSafeString($_GET, 'q')) ?>" class="flex-1 text-body-sm py-2 px-3 rounded-lg bg-surface-container dark:bg-carbon-surface text-carbon-black dark:text-pure-white placeholder:text-secondary dark:placeholder:text-secondary-fixed-dim focus:outline-none focus:ring-1 focus:ring-racing-red border border-subtle-border dark:border-[#2a303c]">
+                    <button type="button" data-mobile-search-btn aria-label="Buscar no portal" class="w-10 h-10 rounded-lg bg-racing-red text-pure-white flex items-center justify-center shrink-0">
                         <?= Icon::svg('search', 'w-4 h-4', 18) ?>
                     </button>
-                </form>
+                </div>
 
                 <div class="flex items-center gap-space-md pb-2 border-b border-subtle-border/60 dark:border-[#222] font-body-sm text-body-sm">
                     <a<?= $isHomeNav ? ' aria-current="page"' : '' ?> class="font-semibold <?= $isHomeNav ? $navActiveCls : $navInactiveCls ?>" href="/">Home</a>

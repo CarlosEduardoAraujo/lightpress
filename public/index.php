@@ -30,6 +30,7 @@ if (!headers_sent()) {
 // Inicialização do Core
 $config = require dirname(__DIR__) . '/core/bootstrap.php';
 
+use LightPress\Core\AgentDiscovery;
 use LightPress\Core\Database;
 use LightPress\Core\Hook;
 use LightPress\Core\ImageProcessor;
@@ -1366,6 +1367,30 @@ $router->get('/llms.txt', function () use ($config): void {
 
     echo ObjectCache::remember('llms_txt_content', 300, function () use ($config): string {
         return MarkdownExporter::generateLlmsTxt($config);
+    }, 'posts');
+});
+
+// Rota Web Agêntica 1b: /.well-known/ard.json (Especificação Agentic Resource Discovery)
+$router->get('/.well-known/ard.json', function () use ($config): void {
+    if (!AgentDiscovery::isArdEnabled()) {
+        if (!headers_sent()) {
+            http_response_code(404);
+            header('Content-Type: application/json; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+        }
+        echo json_encode(['ok' => false, 'error' => 'ARD manifest disabled'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return;
+    }
+
+    if (!headers_sent()) {
+        header('X-Accel-Expires: 3600');
+        header('Cache-Control: public, max-age=300, s-maxage=3600');
+        header('Content-Type: application/json; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
+    }
+
+    echo ObjectCache::remember('ard_manifest_json', 300, function () use ($config): string {
+        return AgentDiscovery::generateArdJson($config);
     }, 'posts');
 });
 

@@ -750,15 +750,12 @@ require dirname(__DIR__) . '/header.php';
 
                     <!-- Coluna Formulário -->
                     <div class="lg:col-span-6">
-                        <div class="bg-black/60 rounded-3xl p-6 sm:p-10 border border-white/10 backdrop-blur-xl shadow-xl">
-                            <form data-contact-form method="POST" action="/api/leads/contact" class="space-y-5">
+                        <div data-contact-wrap class="bg-black/60 rounded-3xl p-6 sm:p-10 border border-white/10 backdrop-blur-xl shadow-xl">
+                            <div class="hidden" aria-hidden="true">
+                                <input type="text" name="website" tabindex="-1" autocomplete="off" value="" aria-label="Campo reservado">
+                            </div>
+                            <form data-contact-form data-servico="Otimização Core Web Vitals" data-form-load-time="<?= time() ?>" method="POST" action="/api/leads/contact" toolname="request_cwv_speed_audit" tooldescription="Solicitar análise de velocidade e otimização de Core Web Vitals para um site." class="space-y-5">
                                 <div class="js-contact-feedback si-form-feedback" role="status"></div>
-                                <input type="hidden" name="servico" value="Otimização Core Web Vitals">
-                                <input type="hidden" name="form_load_time" value="<?= time() ?>">
-
-                                <div class="hidden" aria-hidden="true">
-                                    <input type="text" name="website" tabindex="-1" autocomplete="off">
-                                </div>
 
                                 <div>
                                     <label for="site_url" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
@@ -766,7 +763,7 @@ require dirname(__DIR__) . '/header.php';
                                     </label>
                                     <div class="relative">
                                         <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">link</span>
-                                        <input type="url" id="site_url" name="site_url" required
+                                        <input type="url" id="site_url" name="site_url" required toolparamdescription="URL completa (https://...) do site a ser analisado."
                                                placeholder="https://suaempresa.com.br"
                                                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-all">
                                     </div>
@@ -778,7 +775,7 @@ require dirname(__DIR__) . '/header.php';
                                     </label>
                                     <div class="relative">
                                         <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">person</span>
-                                        <input type="text" id="cwv-nome" name="nome" required
+                                        <input type="text" id="cwv-nome" name="nome" required toolparamdescription="Nome completo da pessoa solicitante."
                                                placeholder="Ex: Carlos Silva"
                                                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-all">
                                     </div>
@@ -790,7 +787,7 @@ require dirname(__DIR__) . '/header.php';
                                     </label>
                                     <div class="relative">
                                         <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">contact_phone</span>
-                                        <input type="text" id="cwv-contato" name="contato" required
+                                        <input type="text" id="cwv-contato" name="contato" required toolparamdescription="WhatsApp ou endereço de e-mail corporativo para envio da análise."
                                                placeholder="(11) 99999-9999 ou contato@suaempresa.com"
                                                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-all">
                                     </div>
@@ -800,7 +797,7 @@ require dirname(__DIR__) . '/header.php';
                                     <label for="cwv-objetivo" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
                                         Qual o principal desafio atual? <span class="text-muted text-[10px]">(Opcional)</span>
                                     </label>
-                                    <select id="cwv-objetivo" name="objetivo"
+                                    <select id="cwv-objetivo" name="objetivo" toolparamdescription="Principal objetivo ou gargalo de performance."
                                             class="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-red-500 transition-all">
                                         <option value="Tráfego Pago / Ads perdendo cliques">Tráfego Pago / Anúncios perdendo cliques</option>
                                         <option value="Melhorar posições no SEO orgânico">Melhorar posições no SEO orgânico do Google</option>

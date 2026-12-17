@@ -257,14 +257,12 @@ require dirname(__DIR__) . '/header.php';
                 </div>
 
                 <div class="lg:col-span-6">
-                    <div class="bg-black/60 rounded-3xl p-6 sm:p-10 border border-white/10 backdrop-blur-xl shadow-xl">
-                        <form data-contact-form method="POST" action="/api/leads/contact" class="space-y-5">
+                    <div data-contact-wrap class="bg-black/60 rounded-3xl p-6 sm:p-10 border border-white/10 backdrop-blur-xl shadow-xl">
+                        <div class="hidden" aria-hidden="true">
+                            <input type="text" name="website" tabindex="-1" autocomplete="off" value="" aria-label="Campo reservado">
+                        </div>
+                        <form data-contact-form data-servico="Bot de Monitoramento & Automação" data-form-load-time="<?= time() ?>" method="POST" action="/api/leads/contact" toolname="request_bot_automation_quote" tooldescription="Solicitar projeto ou orçamento de Bot de Monitoramento e Automação para YouTube, Twitch, WhatsApp ou Discord." class="space-y-5">
                             <div class="js-contact-feedback si-form-feedback" role="status"></div>
-                            <input type="hidden" name="servico" value="Bot de Monitoramento & Automação">
-                            <input type="hidden" name="form_load_time" value="<?= time() ?>">
-                            <div class="hidden" aria-hidden="true">
-                                <input type="text" name="website" tabindex="-1" autocomplete="off">
-                            </div>
 
                             <div>
                                 <label for="empresa_ou_canal" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
@@ -272,7 +270,7 @@ require dirname(__DIR__) . '/header.php';
                                 </label>
                                 <div class="relative">
                                     <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">smart_display</span>
-                                    <input type="text" id="empresa_ou_canal" name="empresa_ou_canal" required placeholder="Ex: youtube.com/@seucanal ou Nome do Projeto" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                                    <input type="text" id="empresa_ou_canal" name="empresa_ou_canal" required toolparamdescription="Nome ou URL do canal, streamer ou projeto." placeholder="Ex: youtube.com/@seucanal ou Nome do Projeto" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                 </div>
                             </div>
 
@@ -282,7 +280,7 @@ require dirname(__DIR__) . '/header.php';
                                 </label>
                                 <div class="relative">
                                     <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">person</span>
-                                    <input type="text" id="bot-nome" name="nome" required placeholder="Ex: Carlos Silva" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                                    <input type="text" id="bot-nome" name="nome" required toolparamdescription="Nome completo da pessoa solicitante." placeholder="Ex: Carlos Silva" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                 </div>
                             </div>
 
@@ -292,7 +290,7 @@ require dirname(__DIR__) . '/header.php';
                                 </label>
                                 <div class="relative">
                                     <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">contact_phone</span>
-                                    <input type="text" id="bot-contato" name="contato" required placeholder="(11) 99999-9999 ou contato@suaempresa.com" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                                    <input type="text" id="bot-contato" name="contato" required toolparamdescription="Número de WhatsApp ou endereço de e-mail para retorno." placeholder="(11) 99999-9999 ou contato@suaempresa.com" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                 </div>
                             </div>
 
@@ -300,7 +298,7 @@ require dirname(__DIR__) . '/header.php';
                                 <label for="bot-objetivo" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
                                     O que você precisa automatizar? <span class="text-muted text-[10px]">(Opcional)</span>
                                 </label>
-                                <select id="bot-objetivo" name="objetivo" class="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all">
+                                <select id="bot-objetivo" name="objetivo" toolparamdescription="Tipo de automação ou integração desejada." class="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all">
                                     <option value="Notificações automáticas de Lives e Vídeos">Notificações automáticas de Lives e Vídeos (YouTube / Twitch)</option>
                                     <option value="Automação e disparos em grupos de WhatsApp Web">Automação e disparos em grupos de WhatsApp Web</option>
                                     <option value="Integração de Webhooks com Discord e Chats">Integração de Webhooks com Discord e Chats</option>

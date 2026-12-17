@@ -971,15 +971,12 @@ require dirname(__DIR__) . '/header.php';
                     </div>
 
                     <div class="lg:col-span-6">
-                        <div class="bg-black/60 rounded-3xl p-6 sm:p-10 border border-white/10 backdrop-blur-xl shadow-xl">
-                            <form data-contact-form method="POST" action="/api/leads/contact" class="space-y-5">
+                        <div data-contact-wrap class="bg-black/60 rounded-3xl p-6 sm:p-10 border border-white/10 backdrop-blur-xl shadow-xl">
+                            <div class="hidden" aria-hidden="true">
+                                <input type="text" name="website" tabindex="-1" autocomplete="off" value="" aria-label="Campo reservado">
+                            </div>
+                            <form data-contact-form data-servico="LightPress CMS - Implantação / Migração" data-form-load-time="<?= time() ?>" method="POST" action="/api/leads/contact" toolname="request_lightpress_migration_quote" tooldescription="Solicitar diagnóstico ou orçamento para implantação ou migração de portal para o LightPress CMS." class="space-y-5">
                                 <div class="js-contact-feedback si-form-feedback" role="status"></div>
-                                <input type="hidden" name="servico" value="LightPress CMS - Implantação / Migração">
-                                <input type="hidden" name="form_load_time" value="<?= time() ?>">
-
-                                <div class="hidden" aria-hidden="true">
-                                    <input type="text" name="website" tabindex="-1" autocomplete="off">
-                                </div>
 
                                 <div>
                                     <label for="lp-empresa-projeto" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
@@ -987,7 +984,7 @@ require dirname(__DIR__) . '/header.php';
                                     </label>
                                     <div class="relative">
                                         <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">language</span>
-                                        <input type="text" id="lp-empresa-projeto" name="empresa_ou_projeto" required
+                                        <input type="text" id="lp-empresa-projeto" name="empresa_ou_projeto" required toolparamdescription="URL do portal atual ou nome da empresa."
                                                placeholder="Ex: https://seuportal.com.br ou Nome da Empresa"
                                                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                     </div>
@@ -999,7 +996,7 @@ require dirname(__DIR__) . '/header.php';
                                     </label>
                                     <div class="relative">
                                         <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">person</span>
-                                        <input type="text" id="lp-nome" name="nome" required
+                                        <input type="text" id="lp-nome" name="nome" required toolparamdescription="Nome completo da pessoa solicitante."
                                                placeholder="Ex: Carlos Silva"
                                                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                     </div>
@@ -1011,7 +1008,7 @@ require dirname(__DIR__) . '/header.php';
                                     </label>
                                     <div class="relative">
                                         <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">contact_phone</span>
-                                        <input type="text" id="lp-contato" name="contato" required
+                                        <input type="text" id="lp-contato" name="contato" required toolparamdescription="WhatsApp ou endereço de e-mail corporativo para retorno."
                                                placeholder="(11) 99999-9999 ou voce@suaempresa.com.br"
                                                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                     </div>
@@ -1021,7 +1018,7 @@ require dirname(__DIR__) . '/header.php';
                                     <label for="lp-objetivo" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
                                         Qual o seu cenário principal? <span class="text-muted text-[10px]">(Opcional)</span>
                                     </label>
-                                    <select id="lp-objetivo" name="objetivo"
+                                    <select id="lp-objetivo" name="objetivo" toolparamdescription="Cenário principal do projeto ou migração."
                                             class="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all">
                                         <option value="Migrar portal ou blog WordPress para o LightPress">Migrar portal ou blog WordPress para o LightPress</option>
                                         <option value="Criar novo portal de notícias de alta performance">Criar novo portal de notícias de alta performance</option>

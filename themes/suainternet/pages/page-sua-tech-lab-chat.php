@@ -258,14 +258,12 @@ require dirname(__DIR__) . '/header.php';
                 </div>
 
                 <div class="lg:col-span-6">
-                    <div class="bg-black/60 rounded-3xl p-6 sm:p-10 border border-white/10 backdrop-blur-xl shadow-xl">
-                        <form data-contact-form method="POST" action="/api/leads/contact" class="space-y-5">
+                    <div data-contact-wrap class="bg-black/60 rounded-3xl p-6 sm:p-10 border border-white/10 backdrop-blur-xl shadow-xl">
+                        <div class="hidden" aria-hidden="true">
+                            <input type="text" name="website" tabindex="-1" autocomplete="off" value="" aria-label="Campo reservado">
+                        </div>
+                        <form data-contact-form data-servico="Sua Tech Lab - Chat (Voz, Streaming & E2EE)" data-form-load-time="<?= time() ?>" method="POST" action="/api/leads/contact" toolname="request_techlab_chat_quote" tooldescription="Solicitar projeto ou implantação da plataforma própria de chat, voz, streaming e criptografia E2EE (Sua Tech Lab Chat)." class="space-y-5">
                             <div class="js-contact-feedback si-form-feedback" role="status"></div>
-                            <input type="hidden" name="servico" value="Sua Tech Lab - Chat (Voz, Streaming & E2EE)">
-                            <input type="hidden" name="form_load_time" value="<?= time() ?>">
-                            <div class="hidden" aria-hidden="true">
-                                <input type="text" name="website" tabindex="-1" autocomplete="off">
-                            </div>
 
                             <div>
                                 <label for="empresa_ou_projeto" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
@@ -273,7 +271,7 @@ require dirname(__DIR__) . '/header.php';
                                 </label>
                                 <div class="relative">
                                     <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">hub</span>
-                                    <input type="text" id="empresa_ou_projeto" name="empresa_ou_projeto" required placeholder="Ex: Liga Sim-Racing, Empresa ou Projeto" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                                    <input type="text" id="empresa_ou_projeto" name="empresa_ou_projeto" required toolparamdescription="Nome da comunidade, liga, empresa ou projeto." placeholder="Ex: Liga Sim-Racing, Empresa ou Projeto" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                 </div>
                             </div>
 
@@ -283,7 +281,7 @@ require dirname(__DIR__) . '/header.php';
                                 </label>
                                 <div class="relative">
                                     <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">person</span>
-                                    <input type="text" id="stl-nome" name="nome" required placeholder="Ex: Carlos Silva" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                                    <input type="text" id="stl-nome" name="nome" required toolparamdescription="Nome completo da pessoa solicitante." placeholder="Ex: Carlos Silva" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                 </div>
                             </div>
 
@@ -293,7 +291,7 @@ require dirname(__DIR__) . '/header.php';
                                 </label>
                                 <div class="relative">
                                     <span class="material-symbols-outlined absolute left-4 top-3.5 text-muted text-lg pointer-events-none">contact_phone</span>
-                                    <input type="text" id="stl-contato" name="contato" required placeholder="(11) 99999-9999 ou contato@suaempresa.com" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                                    <input type="text" id="stl-contato" name="contato" required toolparamdescription="WhatsApp ou endereço de e-mail corporativo para retorno." placeholder="(11) 99999-9999 ou contato@suaempresa.com" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pl-11 text-white placeholder-muted/60 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
                                 </div>
                             </div>
 
@@ -301,7 +299,7 @@ require dirname(__DIR__) . '/header.php';
                                 <label for="stl-objetivo" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
                                     Qual a sua principal necessidade? <span class="text-muted text-[10px]">(Opcional)</span>
                                 </label>
-                                <select id="stl-objetivo" name="objetivo" class="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all">
+                                <select id="stl-objetivo" name="objetivo" toolparamdescription="Cenário principal de uso ou hospedagem da plataforma." class="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all">
                                     <option value="Implantação de Plataforma Própria (Discord Clone Self-Hosted)">Implantação de Plataforma Própria (Discord Clone Self-Hosted)</option>
                                     <option value="Streaming 60 FPS & Voz para Automobilismo Virtual / eSports">Streaming 60 FPS &amp; Voz para Automobilismo Virtual / eSports</option>
                                     <option value="Comunicação Corporativa Segura com Criptografia E2EE">Comunicação Corporativa Segura com Criptografia E2EE</option>

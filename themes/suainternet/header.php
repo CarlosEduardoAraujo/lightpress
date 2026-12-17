@@ -80,6 +80,7 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     ?>
     <link rel="alternate" type="text/markdown" title="<?= Security::e((string)$mdTitle) ?> (Markdown)" href="/<?= Security::e((string)$mdSlug) ?>.md">
     <?php endif; ?>
+    <?= \LightPress\Core\AgentDiscovery::renderHeadTags() ?>
 
     <?php $siteFavicon = $config['app']['favicon'] ?? ''; ?>
     <?php if (!empty($siteFavicon)): ?>

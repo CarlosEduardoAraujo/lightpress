@@ -154,4 +154,30 @@ onAppReady(function () {
             setMobileMenuOpen(false);
         }
     });
+
+    // 5. Busca no menu móvel (sem duplicar <form> WebMCP no DOM)
+    document.querySelectorAll('[data-mobile-search]').forEach(function (box) {
+        var input = box.querySelector('input[name="q"]');
+        var btn = box.querySelector('[data-mobile-search-btn]');
+        if (!input) return;
+
+        function submitMobileSearch() {
+            var q = input.value.trim();
+            if (!q) {
+                input.focus();
+                return;
+            }
+            window.location.href = '/busca/?q=' + encodeURIComponent(q);
+        }
+
+        if (btn) {
+            btn.addEventListener('click', submitMobileSearch);
+        }
+        input.addEventListener('keydown', function (evt) {
+            if (evt.key === 'Enter') {
+                evt.preventDefault();
+                submitMobileSearch();
+            }
+        });
+    });
 });

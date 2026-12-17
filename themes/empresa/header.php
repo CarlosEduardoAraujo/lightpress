@@ -37,6 +37,7 @@ $headerCtaLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('header
     ?>
     <link rel="alternate" type="text/markdown" title="<?= Security::e((string)$mdTitle) ?> (Markdown)" href="/<?= Security::e((string)$mdSlug) ?>.md">
     <?php endif; ?>
+    <?= \LightPress\Core\AgentDiscovery::renderHeadTags() ?>
 
     <!-- Favicon -->
     <?php $siteFavicon = $config['app']['favicon'] ?? ''; if (!empty($siteFavicon)): ?>

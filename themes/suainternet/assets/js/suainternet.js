@@ -158,9 +158,15 @@
                 var msgEl = form.querySelector('.js-newsletter-msg');
                 var submitBtn = form.querySelector('button[type="submit"]');
                 var emailInput = form.querySelector('input[name="email"]');
-                var hpInput = form.querySelector('input[name="website"]');
+                var wrap = form.closest('[data-newsletter-wrap]') || form;
+                var hpInput = wrap.querySelector('input[name="website"]');
 
-                if (!emailInput) return;
+                if (!emailInput) {
+                    if (e.agentInvoked && typeof e.respondWith === 'function') {
+                        e.respondWith(Promise.resolve(JSON.stringify({ ok: false, error: 'Campo de e-mail ausente.' })));
+                    }
+                    return;
+                }
 
                 if (submitBtn) submitBtn.disabled = true;
                 if (msgEl) {
@@ -168,7 +174,7 @@
                     msgEl.textContent = 'Enviando...';
                 }
 
-                fetch('/api/leads/newsletter', {
+                var reqPromise = fetch('/api/leads/newsletter', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -183,23 +189,34 @@
                 .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
                 .then(function (res) {
                     if (submitBtn) submitBtn.disabled = false;
-                    if (!msgEl) return;
                     if (res.ok && res.data && res.data.ok) {
-                        msgEl.className = 'js-newsletter-msg text-xs text-emerald-400 mt-2 block';
-                        msgEl.textContent = res.data.message || 'Inscrição confirmada!';
+                        if (msgEl) {
+                            msgEl.className = 'js-newsletter-msg text-xs text-emerald-400 mt-2 block';
+                            msgEl.textContent = res.data.message || 'Inscrição confirmada!';
+                        }
                         form.reset();
-                    } else {
-                        msgEl.className = 'js-newsletter-msg text-xs text-red-400 mt-2 block';
-                        msgEl.textContent = (res.data && res.data.error) ? res.data.error : 'Não foi possível concluir sua inscrição.';
+                        return JSON.stringify({ ok: true, message: res.data.message || 'Inscrição confirmada!' });
                     }
+                    var errMsg = (res.data && res.data.error) ? res.data.error : 'Não foi possível concluir sua inscrição.';
+                    if (msgEl) {
+                        msgEl.className = 'js-newsletter-msg text-xs text-red-400 mt-2 block';
+                        msgEl.textContent = errMsg;
+                    }
+                    return JSON.stringify({ ok: false, error: errMsg });
                 })
                 .catch(function () {
                     if (submitBtn) submitBtn.disabled = false;
+                    var netErr = 'Erro de conexão. Tente novamente.';
                     if (msgEl) {
                         msgEl.className = 'js-newsletter-msg text-xs text-red-400 mt-2 block';
-                        msgEl.textContent = 'Erro de conexão. Tente novamente.';
+                        msgEl.textContent = netErr;
                     }
+                    return JSON.stringify({ ok: false, error: netErr });
                 });
+
+                if (e.agentInvoked && typeof e.respondWith === 'function') {
+                    e.respondWith(reqPromise);
+                }
             });
         });
 
@@ -209,6 +226,8 @@
             var loadField = form.querySelector('input[name="form_load_time"]');
             if (loadField) {
                 loadField.value = String(loadTimestamp);
+            } else {
+                form.setAttribute('data-form-load-time', String(loadTimestamp));
             }
 
             form.addEventListener('submit', function (e) {
@@ -229,13 +248,31 @@
                 if (!formData.get('form_load_time')) {
                     formData.set('form_load_time', String(loadTimestamp));
                 }
+                var fixedServico = form.getAttribute('data-servico');
+                if (fixedServico && !formData.get('servico')) {
+                    formData.set('servico', fixedServico);
+                }
+                var wrap = form.closest('[data-contact-wrap]');
+                var outerHp = wrap ? wrap.querySelector('input[name="website"]') : null;
+                if (outerHp && !formData.has('website')) {
+                    formData.set('website', outerHp.value || '');
+                }
 
-                fetch('/api/leads/contact', {
-                    method: 'POST',
-                    headers: {
-                        'Accept': 'application/json'
-                    },
-                    body: formData
+                var elapsedSec = Math.floor(Date.now() / 1000) - loadTimestamp;
+                var agentDelayMs = (e.agentInvoked && elapsedSec < 3) ? ((3 - elapsedSec) * 1000 + 150) : 0;
+
+                var waitBeforeSend = agentDelayMs > 0
+                    ? new Promise(function (resolve) { window.setTimeout(resolve, agentDelayMs); })
+                    : Promise.resolve();
+
+                var reqPromise = waitBeforeSend.then(function () {
+                    return fetch('/api/leads/contact', {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json'
+                        },
+                        body: formData
+                    });
                 })
                 .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
                 .then(function (res) {
@@ -244,30 +281,43 @@
                         if (originalBtnHtml) submitBtn.innerHTML = originalBtnHtml;
                     }
                     if (res.ok && res.data && res.data.ok) {
+                        var okMsg = res.data.message || 'Solicitação enviada com sucesso!';
                         if (feedbackEl) {
                             feedbackEl.className = 'si-form-feedback is-success';
-                            feedbackEl.textContent = res.data.message || 'Solicitação enviada com sucesso!';
+                            feedbackEl.textContent = okMsg;
                         }
                         form.reset();
                         loadTimestamp = Math.floor(Date.now() / 1000);
-                        if (loadField) loadField.value = String(loadTimestamp);
-                    } else {
-                        if (feedbackEl) {
-                            feedbackEl.className = 'si-form-feedback is-error';
-                            feedbackEl.textContent = (res.data && res.data.error) ? res.data.error : 'Não foi possível enviar sua solicitação.';
+                        if (loadField) {
+                            loadField.value = String(loadTimestamp);
+                        } else {
+                            form.setAttribute('data-form-load-time', String(loadTimestamp));
                         }
+                        return JSON.stringify({ ok: true, message: okMsg });
                     }
+                    var errMsg = (res.data && res.data.error) ? res.data.error : 'Não foi possível enviar sua solicitação.';
+                    if (feedbackEl) {
+                        feedbackEl.className = 'si-form-feedback is-error';
+                        feedbackEl.textContent = errMsg;
+                    }
+                    return JSON.stringify({ ok: false, error: errMsg });
                 })
                 .catch(function () {
                     if (submitBtn) {
                         submitBtn.disabled = false;
                         if (originalBtnHtml) submitBtn.innerHTML = originalBtnHtml;
                     }
+                    var netErr = 'Erro de comunicação com o servidor. Tente novamente.';
                     if (feedbackEl) {
                         feedbackEl.className = 'si-form-feedback is-error';
-                        feedbackEl.textContent = 'Erro de comunicação com o servidor. Tente novamente.';
+                        feedbackEl.textContent = netErr;
                     }
+                    return JSON.stringify({ ok: false, error: netErr });
                 });
+
+                if (e.agentInvoked && typeof e.respondWith === 'function') {
+                    e.respondWith(reqPromise);
+                }
             });
         });
     });

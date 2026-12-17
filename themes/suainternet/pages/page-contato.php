@@ -105,65 +105,64 @@ require dirname(__DIR__) . '/header.php';
             <div class="absolute top-0 left-0 w-full h-2 bg-primary"></div>
             <h2 class="text-3xl font-bold mb-8">Solicitar Orçamento</h2>
 
-            <form class="space-y-6" data-contact-form method="POST" action="/api/leads/contact">
-                <div class="js-contact-feedback si-form-feedback" role="status"></div>
-
+            <div data-contact-wrap>
                 <div class="hidden" aria-hidden="true">
-                    <label>Se você é humano, deixe este campo vazio:</label>
-                    <input type="text" name="website" value="" tabindex="-1" autocomplete="off">
+                    <input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-label="Campo reservado">
                 </div>
 
-                <input type="hidden" name="form_load_time" value="<?= time() ?>">
+                <form class="space-y-6" data-contact-form data-form-load-time="<?= time() ?>" method="POST" action="/api/leads/contact" toolname="request_contact" tooldescription="Enviar solicitação de contato comercial ou orçamento para a equipe SuaInternet.COM.">
+                    <div class="js-contact-feedback si-form-feedback" role="status"></div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="space-y-2">
-                        <label for="contato-nome" class="text-xs font-bold uppercase tracking-widest text-muted">Nome Completo</label>
-                        <input id="contato-nome" type="text" name="nome" required class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="Seu Nome">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label for="contato-nome" class="text-xs font-bold uppercase tracking-widest text-muted">Nome Completo</label>
+                            <input id="contato-nome" type="text" name="nome" required toolparamdescription="Nome completo da pessoa solicitante." class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="Seu Nome">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="contato-empresa" class="text-xs font-bold uppercase tracking-widest text-muted">Empresa</label>
+                            <input id="contato-empresa" type="text" name="empresa" toolparamdescription="Nome da empresa ou organização (opcional)." class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="Sua Empresa">
+                        </div>
                     </div>
-                    <div class="space-y-2">
-                        <label for="contato-empresa" class="text-xs font-bold uppercase tracking-widest text-muted">Empresa</label>
-                        <input id="contato-empresa" type="text" name="empresa" class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="Sua Empresa">
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label for="contato-telefone" class="text-xs font-bold uppercase tracking-widest text-muted">Telefone</label>
+                            <input id="contato-telefone" type="tel" name="telefone" toolparamdescription="Número de telefone ou WhatsApp com DDD (opcional)." class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="(00) 00000-0000">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="contato-email" class="text-xs font-bold uppercase tracking-widest text-muted">Email</label>
+                            <input id="contato-email" type="email" name="email" required toolparamdescription="Endereço de e-mail válido para retorno do contato." class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="nome@suaempresa.com.br">
+                        </div>
                     </div>
-                </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="space-y-2">
-                        <label for="contato-telefone" class="text-xs font-bold uppercase tracking-widest text-muted">Telefone</label>
-                        <input id="contato-telefone" type="tel" name="telefone" class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="(00) 00000-0000">
+                        <label for="contato-servico" class="text-xs font-bold uppercase tracking-widest text-muted">Serviço de Interesse</label>
+                        <select id="contato-servico" name="servico" toolparamdescription="Categoria do serviço desejado." class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary appearance-none text-white">
+                            <option class="bg-surface text-white">Desenvolvimento Web</option>
+                            <option class="bg-surface text-white">Inteligência Artificial</option>
+                            <option class="bg-surface text-white">Consultoria Estratégica</option>
+                            <option class="bg-surface text-white">Cyber Security</option>
+                            <option class="bg-surface text-white">Outro</option>
+                        </select>
                     </div>
+
                     <div class="space-y-2">
-                        <label for="contato-email" class="text-xs font-bold uppercase tracking-widest text-muted">Email</label>
-                        <input id="contato-email" type="email" name="email" required class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary text-white" placeholder="nome@suaempresa.com.br">
+                        <label for="contato-mensagem" class="text-xs font-bold uppercase tracking-widest text-muted">Sua Mensagem</label>
+                        <textarea id="contato-mensagem" name="mensagem" required toolparamdescription="Descrição do projeto, dúvida ou necessidade do solicitante." class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary min-h-[150px] text-white" placeholder="Conte-nos brevemente sobre seu projeto..."></textarea>
                     </div>
-                </div>
 
-                <div class="space-y-2">
-                    <label for="contato-servico" class="text-xs font-bold uppercase tracking-widest text-muted">Serviço de Interesse</label>
-                    <select id="contato-servico" name="servico" class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary appearance-none text-white">
-                        <option class="bg-surface text-white">Desenvolvimento Web</option>
-                        <option class="bg-surface text-white">Inteligência Artificial</option>
-                        <option class="bg-surface text-white">Consultoria Estratégica</option>
-                        <option class="bg-surface text-white">Cyber Security</option>
-                        <option class="bg-surface text-white">Outro</option>
-                    </select>
-                </div>
+                    <div class="flex items-center gap-3">
+                        <input type="checkbox" name="aceite_novidades" id="aceite_novidades" value="1" toolparamdescription="Consentimento opcional para receber novidades por e-mail e WhatsApp." class="w-5 h-5 rounded border-white/10 bg-white/5 text-primary focus:ring-primary focus:ring-offset-background" checked>
+                        <label for="aceite_novidades" class="text-sm text-muted">
+                            Aceito receber novidades via email e WhatsApp
+                        </label>
+                    </div>
 
-                <div class="space-y-2">
-                    <label for="contato-mensagem" class="text-xs font-bold uppercase tracking-widest text-muted">Sua Mensagem</label>
-                    <textarea id="contato-mensagem" name="mensagem" required class="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-4 focus:ring-primary focus:border-primary min-h-[150px] text-white" placeholder="Conte-nos brevemente sobre seu projeto..."></textarea>
-                </div>
-
-                <div class="flex items-center gap-3">
-                    <input type="checkbox" name="aceite_novidades" id="aceite_novidades" value="1" class="w-5 h-5 rounded border-white/10 bg-white/5 text-primary focus:ring-primary focus:ring-offset-background" checked>
-                    <label for="aceite_novidades" class="text-sm text-muted">
-                        Aceito receber novidades via email e WhatsApp
-                    </label>
-                </div>
-
-                <button type="submit" class="w-full bg-primary hover:bg-red-700 text-white font-black py-5 rounded-2xl transition-all shadow-xl shadow-primary/30 text-lg uppercase tracking-widest mt-4">
-                    Enviar Solicitação
-                </button>
-            </form>
+                    <button type="submit" class="w-full bg-primary hover:bg-red-700 text-white font-black py-5 rounded-2xl transition-all shadow-xl shadow-primary/30 text-lg uppercase tracking-widest mt-4">
+                        Enviar Solicitação
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 </div>

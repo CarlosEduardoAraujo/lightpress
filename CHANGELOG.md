@@ -7,6 +7,30 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Agentic Browsing: Manifesto ARD (`/.well-known/ard.json`) e WebMCP Declarativo/Imperativo — 2026-12-17
+
+#### Adicionado
+- **Serviço e Rota do Manifesto ARD (`core/AgentDiscovery.php`, `public/index.php`):**
+  - Implementada a classe `LightPress\Core\AgentDiscovery` para gerar o manifesto JSON-LD conforme a especificação **Agentic Resource Discovery (ARD v0.91+)** (`@context`, `entries` com identificadores `urn:air:<host>:...`, `type`, `url`, `capabilities`, `description` e 2–3 `representativeQueries`) cobrindo `/api/search.php`, `/llms.txt` (quando habilitado), `/feed.xml` e `/sitemap.xml`.
+  - Registrada a rota pública `GET /.well-known/ard.json` em `public/index.php` com cache em `ObjectCache` (`ard_manifest_json`), `Cache-Control: public, max-age=300, s-maxage=3600` e `X-Accel-Expires: 3600`.
+  - Adicionado `AgentDiscovery::renderHeadTags()` emitindo `<link rel="ard" href="/.well-known/ard.json">` e `<script src="/assets/js/webmcp.js?v=..." defer>` nos cabeçalhos de todos os temas (`suainternet`, `portal-noticias`, `empresa` e `templates/`).
+- **WebMCP Imperativo CSP-Safe (`public/assets/js/webmcp.js`):**
+  - Criado script externo desacoplado compatível com `script-src 'self'`, utilizando `document.modelContext.registerTool()` (Chrome 150+) com fallback para `navigator.modelContext` e `annotations.readOnlyHint: true`.
+  - Registradas as ferramentas globais `search_site_articles` (via `GET /api/search.php`) e `get_article_markdown` (condicional à presença de `<link rel="alternate" type="text/markdown">`), além das ferramentas utilitárias `generate_secure_password` (`/gerador-de-senhas-seguras/`) e `improve_prompt` (`/melhorador-de-prompts/`).
+- **Controles no Painel Admin (`public/admin/settings.php`):**
+  - Adicionados os toggles `ard_manifest_enabled` e `webmcp_enabled` no card **Web Agêntica**, com invalidação de `ard_manifest_json` e purga de `/.well-known/ard.json` ao salvar.
+- **Suíte de Testes e CI (`bin/test-agentic-browsing.php`, `.github/workflows/ci.yml`):**
+  - Criada a suíte `bin/test-agentic-browsing.php` (**20/20** asserções aprovadas) validando o manifesto ARD, diretivas Nginx/robots.txt, ausência de colisões de `toolname`, schemas WebMCP limpos em todos os temas e sincronização dos assets JS; integrada ao pipeline de CI.
+
+#### Alterado
+- **Liberação de `/.well-known/` no Nginx (`nginx/lightpress.conf`, `nginx/speedracing-tunnel.conf`) e `robots.txt` (`public/robots.txt`):**
+  - Adicionado bloco `location ^~ /.well-known/` antes de `location ~ /\.` nos arquivos do Nginx para evitar bloqueio `403` do manifesto ARD sem expor outros arquivos ocultos.
+  - Adicionados `Allow: /.well-known/ard.json` e `Agentmap: https://www.speedracing.com.br/.well-known/ard.json` em `public/robots.txt`.
+- **WebMCP Declarativo e Correção de Schemas nos Formulários (`templates/header.php`, `themes/portal-noticias/`, `themes/suainternet/`):**
+  - Anotados os formulários de busca com `toolname="search_articles"`, `tooldescription`, `toolautosubmit` e `toolparamdescription` em `q`; substituído o formulário duplicado do drawer mobile por `<div role="search" data-mobile-search>` tratado via `app.js` (sincronizado em `themes/portal-noticias/assets/js/app.js` e `public/assets/themes/portal-noticias/js/app.js`), eliminando colisão de `toolname` na mesma página.
+  - Anotados os formulários de newsletter (`subscribe_newsletter` em `footer.php` e `subscribe_newsletter_sidebar` em `blog.php` / `post.php`) e os 5 formulários de contato/orçamento do tema `suainternet` (`request_contact`, `request_bot_automation_quote`, `request_lightpress_migration_quote`, `request_cwv_speed_audit`, `request_techlab_chat_quote`) com `toolparamdescription` em todos os campos visíveis.
+  - Movido o honeypot `website` para fora de `<form>` (containers `[data-newsletter-wrap]` / `[data-contact-wrap]`) e migrados os campos ocultos/temporais (`servico`, `form_load_time`) para atributos `data-*`, mantendo schemas WebMCP limpos; atualizado `suainternet.js` (e sincronizado com `public/assets/themes/suainternet/js/suainternet.js`) com suporte a `e.agentInvoked` e `e.respondWith(...)`.
+
 ### Roteamento de Rotas Virtuais `/api/` no Nginx e Resposta `405` JSON no `api-publisher` — 2026-12-16
 
 #### Corrigido

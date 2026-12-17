@@ -87,6 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $llmsTxtPostsLimit = (int)($_POST['llms_txt_posts_limit'] ?? 20);
             $llmsTxtPostsLimit = max(5, min(50, $llmsTxtPostsLimit));
             $markdownArticlesEnabled = isset($_POST['markdown_articles_enabled']) ? '1' : '0';
+            $ardManifestEnabled = isset($_POST['ard_manifest_enabled']) ? '1' : '0';
+            $webmcpEnabled = isset($_POST['webmcp_enabled']) ? '1' : '0';
             $websubEnabled = isset($_POST['websub_enabled']) ? '1' : '0';
             $rawWebsubHub = trim(Security::getSafeString($_POST, 'websub_hub_url', WebSubService::DEFAULT_HUB_URL));
             if ($rawWebsubHub === '') {
@@ -104,6 +106,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'llms_txt_intro' => $llmsTxtIntro,
                     'llms_txt_posts_limit' => (string)$llmsTxtPostsLimit,
                     'markdown_articles_enabled' => $markdownArticlesEnabled,
+                    'ard_manifest_enabled' => $ardManifestEnabled,
+                    'webmcp_enabled' => $webmcpEnabled,
                     'websub_enabled' => $websubEnabled,
                     'websub_hub_url' => $rawWebsubHub,
                 ]);
@@ -111,11 +115,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Aplicar imediatamente à configuração global em tempo de execução
                 Settings::applyToConfig($config);
                 ObjectCache::delete('llms_txt_content', 'posts');
+                ObjectCache::delete('ard_manifest_json', 'posts');
 
                 // Expurgar cache do Nginx para propagar mudanças instantaneamente
                 try {
                     $cacheManager = new CacheManager($config);
-                    $cacheManager->purgeUrls(['/', '/feed.xml', '/feed/', '/sitemap.xml', '/llms.txt']);
+                    $cacheManager->purgeUrls(['/', '/feed.xml', '/feed/', '/sitemap.xml', '/llms.txt', '/.well-known/ard.json']);
                 } catch (\Throwable) {
                     // Silencioso em ambiente de desenvolvimento
                 }
@@ -138,6 +143,8 @@ $currentLlmsEnabled = Settings::get('llms_txt_enabled', '1') === '1';
 $currentLlmsIntro = Settings::get('llms_txt_intro', '');
 $currentLlmsLimit = max(5, min(50, (int)Settings::get('llms_txt_posts_limit', '20')));
 $currentMarkdownEnabled = Settings::get('markdown_articles_enabled', '1') === '1';
+$currentArdEnabled = Settings::get('ard_manifest_enabled', '1') === '1';
+$currentWebmcpEnabled = Settings::get('webmcp_enabled', '1') === '1';
 $currentWebsubEnabled = WebSubService::isEnabled();
 $currentWebsubHubUrl = WebSubService::getHubUrl();
 $websubLastStatus = WebSubService::readStatus();
@@ -617,13 +624,33 @@ require __DIR__ . '/header.php';
                     <p class="form-hint">Quantidade de artigos publicados mais recentes exibidos no índice (mínimo 5, máximo 50).</p>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 0;">
+                <div class="form-group">
                     <label style="display: flex; align-items: center; gap: 0.6rem; font-weight: 600; cursor: pointer;">
                         <input type="checkbox" name="markdown_articles_enabled" value="1" <?= $currentMarkdownEnabled ? 'checked' : '' ?>>
                         Habilitar versão Markdown <code>/{slug}.md</code> nos artigos e páginas
                     </label>
                     <p class="form-hint">
                         Atenção: arquivos <code>/{slug}.md</code> utilizam TTL de 1 a 10 dias no FastCGI Cache do Nginx. Caso desative este recurso, execute uma <strong>Purga Global</strong> em <a href="/admin/system.php">Sistema &amp; Cache</a> para remover versões <code>.md</code> já cacheadas.
+                    </p>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 0.6rem; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" name="ard_manifest_enabled" value="1" <?= $currentArdEnabled ? 'checked' : '' ?>>
+                        Habilitar manifesto ARD (<code>/.well-known/ard.json</code> e <code>rel="ard"</code>)
+                    </label>
+                    <p class="form-hint">
+                        Manifesto Agentic Resource Discovery v0.91+: <a href="/.well-known/ard.json" target="_blank" rel="noopener"><code>/.well-known/ard.json</code></a>.
+                    </p>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label style="display: flex; align-items: center; gap: 0.6rem; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" name="webmcp_enabled" value="1" <?= $currentWebmcpEnabled ? 'checked' : '' ?>>
+                        Habilitar ferramentas imperativas WebMCP no navegador (<code>/assets/js/webmcp.js</code>)
+                    </label>
+                    <p class="form-hint">
+                        Expõe ferramentas via <code>document.modelContext</code> / <code>navigator.modelContext</code> para agentes compatíveis no navegador.
                     </p>
                 </div>
             </div>
