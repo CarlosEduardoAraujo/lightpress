@@ -192,7 +192,9 @@ class PostService
      *   content_json?: string|array<mixed>,
      *   seo_title?: ?string,
      *   seo_description?: ?string,
-     *   focus_keyword?: ?string
+     *   focus_keyword?: ?string,
+     *   discover_title?: ?string,
+     *   key_takeaways?: string|array<mixed>|null
      * } $data
      * @param int $userId ID do autor
      * @param int|null $createdRevId ID da revisão inicial criada (retorno por referência)

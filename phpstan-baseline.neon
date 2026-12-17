@@ -97,12 +97,6 @@ parameters:
 			path: core/BlockCompiler.php
 
 		-
-			message: '#^Parameter \#1 \$array of function array_intersect expects array, list\<string\>\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: core/BlockCompiler.php
-
-		-
 			message: '#^Method LightPress\\Core\\CacheManager\:\:__construct\(\) has parameter \$config with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -265,19 +259,7 @@ parameters:
 			path: core/ImageProcessor.php
 
 		-
-			message: '#^Offset ''format'' on array\{key\: string, url\: string, width\: int, format\: string\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: core/ImageProcessor.php
-
-		-
 			message: '#^Offset ''media_id'' on array\{url\?\: string, path\?\: string, id\?\: string\|null, featured_image\?\: string, featured_media_id\?\: string\|null\} on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: core/ImageProcessor.php
-
-		-
-			message: '#^Offset ''url'' on array\{key\: string, url\: string, width\: int, format\: string\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
 			path: core/ImageProcessor.php

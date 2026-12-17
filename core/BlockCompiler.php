@@ -512,9 +512,6 @@ class BlockCompiler
         // 7b. Podar blocos <details> de FAQ sem pergunta (<summary>) ou resposta válida
         $detailsNodes = iterator_to_array($root->getElementsByTagName('details'));
         foreach (array_reverse($detailsNodes) as $det) {
-            if (!$det instanceof \DOMElement) {
-                continue;
-            }
             $summaries = $det->getElementsByTagName('summary');
             $summaryEl = $summaries->length > 0 ? $summaries->item(0) : null;
             if (!$summaryEl instanceof \DOMElement || self::isElementEmptyOfContentAndMedia($summaryEl)) {
@@ -877,6 +874,8 @@ class BlockCompiler
 
     /**
      * Compila bloco de Pergunta & Resposta (FAQ) em HTML5 nativo (<details>/<summary>).
+     *
+     * @param array<string, mixed> $block
      */
     private static function compileFaq(array $block): string
     {
@@ -1318,9 +1317,6 @@ class BlockCompiler
 
         $faqs = [];
         foreach ($root->getElementsByTagName('details') as $details) {
-            if (!$details instanceof \DOMElement) {
-                continue;
-            }
             $summaries = $details->getElementsByTagName('summary');
             $summaryEl = $summaries->length > 0 ? $summaries->item(0) : null;
             if (!$summaryEl instanceof \DOMElement) {

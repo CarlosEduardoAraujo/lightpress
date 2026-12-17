@@ -7,6 +7,22 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Correção de Análise Estática (PHPStan Nível 8) e Atualização do Workflow CI — 2026-12-17
+
+#### Corrigido
+- **Conformidade Estática em `core/` (`core/AgentDiscovery.php`, `core/BlockCompiler.php`, `core/ImageProcessor.php`, `core/MarkdownExporter.php`, `core/PostService.php`):**
+  - `AgentDiscovery::generateArdManifest()`: removida a comparação redundante `|| $host === ''` após `!is_string($host)` em `preg_replace('/[^a-z0-9.-]/', '-', $rawHost)`.
+  - `BlockCompiler`: adicionado `@param array<string, mixed> $block` em `compileFaq()` e removidos `instanceof \DOMElement` redundantes em `pruneEmptyDomNodes()` e `extractFaqsFromHtml()` (preservando os de `$summaryEl`).
+  - `ImageProcessor`: removidos fallbacks `?? ''` e casts redundantes em `hasAvifVariant()` e `collectVariantsByWidth()`, além de adicionada guarda `$maxTargetW <= 0` e validação `$outW < 1 || $outH < 1` antes de `imagecreatetruecolor()` em `cropAspectWithoutUpscale()`.
+  - `MarkdownExporter::renderTable()`: removida a verificação inalcançável `if ($colCount === 0)`.
+  - `PostService::createPost()`: adicionados `discover_title?: ?string` e `key_takeaways?: string|array<mixed>|null` ao `@param` de `$data`.
+- **Limpeza da Baseline (`phpstan-baseline.neon`):**
+  - Removidas a entrada obsoleta de `core/BlockCompiler.php` (`array_intersect ... list<string>|false given`) e as duas entradas de `core/ImageProcessor.php` (`Offset 'format'` e `Offset 'url'` em `nullCoalesce.offset`).
+
+#### Alterado
+- **Workflow GitHub Actions (`.github/workflows/ci.yml`):**
+  - Atualizado `actions/checkout@v4` para `actions/checkout@v6` (runtime Node.js 24), eliminando o aviso de depreciação do Node.js 20 nos jobs `PHP 8.4` e `PHP 8.5`.
+
 ### Preload Responsivo de Imagem LCP (`imagesrcset` / `imagesizes`) — 2026-12-17
 
 #### Corrigido

@@ -41,7 +41,7 @@ final class AgentDiscovery
         $parsedHost = parse_url($origin, PHP_URL_HOST);
         $rawHost = is_string($parsedHost) && $parsedHost !== '' ? strtolower($parsedHost) : 'localhost';
         $host = preg_replace('/[^a-z0-9.-]/', '-', $rawHost);
-        if (!is_string($host) || $host === '') {
+        if (!is_string($host)) {
             $host = 'localhost';
         }
 

@@ -136,7 +136,7 @@ class ImageProcessor
             if ($manifest !== null) {
                 $variants = self::extractManifestVariants($manifest);
                 foreach ($variants as $v) {
-                    if (strtolower((string)($v['format'] ?? '')) === 'avif' || str_ends_with(strtolower((string)($v['url'] ?? '')), '.avif')) {
+                    if (strtolower($v['format']) === 'avif' || str_ends_with(strtolower($v['url']), '.avif')) {
                         $exists = true;
                         break;
                     }
@@ -282,11 +282,11 @@ class ImageProcessor
         $manifest = self::getManifestForPath(self::descriptionPath($imageUrl), $mediaId);
         if ($manifest !== null) {
             foreach (self::extractManifestVariants($manifest) as $v) {
-                $w = (int)($v['width'] ?? 0);
+                $w = $v['width'];
                 if ($w <= 0) {
                     continue;
                 }
-                $fmt = strtolower((string)($v['format'] ?? ''));
+                $fmt = strtolower($v['format']);
                 if ($fmt === 'avif' && !isset($avifByWidth[$w])) {
                     $avifByWidth[$w] = $v['url'];
                 } elseif ($fmt === 'webp' && !isset($webpByWidth[$w])) {
@@ -1596,7 +1596,7 @@ class ImageProcessor
      */
     private function cropAspectWithoutUpscale(\GdImage $source, int $origW, int $origH, int $ratioW, int $ratioH, int $maxTargetW): ?\GdImage
     {
-        if ($origW <= 0 || $origH <= 0 || $ratioW <= 0 || $ratioH <= 0) {
+        if ($origW <= 0 || $origH <= 0 || $ratioW <= 0 || $ratioH <= 0 || $maxTargetW <= 0) {
             return null;
         }
 
@@ -1629,6 +1629,10 @@ class ImageProcessor
 
         // Requisito mínimo do Google Article Structured Data: >= 50.000 pixels
         if (($outW * $outH) < 50000) {
+            return null;
+        }
+
+        if ($outW < 1 || $outH < 1) {
             return null;
         }
 

@@ -597,9 +597,6 @@ class MarkdownExporter
         }
 
         $colCount = max(array_map(static fn(array $r): int => count($r['cells']), $rows));
-        if ($colCount === 0) {
-            return '';
-        }
 
         $lines = [];
         foreach ($rows as $idx => $row) {
