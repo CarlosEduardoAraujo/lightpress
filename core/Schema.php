@@ -733,17 +733,23 @@ class Schema
 
         try {
             if ($driver === 'sqlite') {
-                $userCols = array_column($pdo->query("PRAGMA table_info(users)")->fetchAll(PDO::FETCH_ASSOC), 'name');
-                foreach (['job_title', 'social_x', 'social_linkedin', 'social_instagram'] as $col) {
-                    if (!in_array($col, $userCols, true)) {
-                        $pdo->exec("ALTER TABLE users ADD COLUMN {$col} TEXT NULL;");
+                $stmtUsers = $pdo->query("PRAGMA table_info(users)");
+                if ($stmtUsers !== false) {
+                    $userCols = array_column($stmtUsers->fetchAll(PDO::FETCH_ASSOC), 'name');
+                    foreach (['job_title', 'social_x', 'social_linkedin', 'social_instagram'] as $col) {
+                        if (!in_array($col, $userCols, true)) {
+                            $pdo->exec("ALTER TABLE users ADD COLUMN {$col} TEXT NULL;");
+                        }
                     }
                 }
 
-                $postCols = array_column($pdo->query("PRAGMA table_info(posts)")->fetchAll(PDO::FETCH_ASSOC), 'name');
-                foreach (['discover_title', 'key_takeaways'] as $col) {
-                    if (!in_array($col, $postCols, true)) {
-                        $pdo->exec("ALTER TABLE posts ADD COLUMN {$col} TEXT NULL;");
+                $stmtPosts = $pdo->query("PRAGMA table_info(posts)");
+                if ($stmtPosts !== false) {
+                    $postCols = array_column($stmtPosts->fetchAll(PDO::FETCH_ASSOC), 'name');
+                    foreach (['discover_title', 'key_takeaways'] as $col) {
+                        if (!in_array($col, $postCols, true)) {
+                            $pdo->exec("ALTER TABLE posts ADD COLUMN {$col} TEXT NULL;");
+                        }
                     }
                 }
             } else {
@@ -754,8 +760,8 @@ class Schema
                     'social_instagram' => 'VARCHAR(255) NULL AFTER social_linkedin',
                 ];
                 foreach ($userSpecs as $col => $def) {
-                    $exists = $pdo->query("SHOW COLUMNS FROM users LIKE '{$col}'")->fetch();
-                    if (!$exists) {
+                    $stmt = $pdo->query("SHOW COLUMNS FROM users LIKE '{$col}'");
+                    if ($stmt !== false && !$stmt->fetch()) {
                         $pdo->exec("ALTER TABLE users ADD COLUMN `{$col}` {$def}");
                     }
                 }
@@ -765,8 +771,8 @@ class Schema
                     'key_takeaways' => 'TEXT NULL AFTER discover_title',
                 ];
                 foreach ($postSpecs as $col => $def) {
-                    $exists = $pdo->query("SHOW COLUMNS FROM posts LIKE '{$col}'")->fetch();
-                    if (!$exists) {
+                    $stmt = $pdo->query("SHOW COLUMNS FROM posts LIKE '{$col}'");
+                    if ($stmt !== false && !$stmt->fetch()) {
                         $pdo->exec("ALTER TABLE posts ADD COLUMN `{$col}` {$def}");
                     }
                 }
@@ -791,10 +797,13 @@ class Schema
 
         try {
             if ($driver === 'sqlite') {
-                $pageCols = array_column($pdo->query("PRAGMA table_info(pages)")->fetchAll(PDO::FETCH_ASSOC), 'name');
-                foreach (['focus_keyword', 'discover_title'] as $col) {
-                    if (!in_array($col, $pageCols, true)) {
-                        $pdo->exec("ALTER TABLE pages ADD COLUMN {$col} TEXT NULL;");
+                $stmtPages = $pdo->query("PRAGMA table_info(pages)");
+                if ($stmtPages !== false) {
+                    $pageCols = array_column($stmtPages->fetchAll(PDO::FETCH_ASSOC), 'name');
+                    foreach (['focus_keyword', 'discover_title'] as $col) {
+                        if (!in_array($col, $pageCols, true)) {
+                            $pdo->exec("ALTER TABLE pages ADD COLUMN {$col} TEXT NULL;");
+                        }
                     }
                 }
             } else {
@@ -803,8 +812,8 @@ class Schema
                     'discover_title' => 'VARCHAR(255) NULL AFTER focus_keyword',
                 ];
                 foreach ($pageSpecs as $col => $def) {
-                    $exists = $pdo->query("SHOW COLUMNS FROM pages LIKE '{$col}'")->fetch();
-                    if (!$exists) {
+                    $stmt = $pdo->query("SHOW COLUMNS FROM pages LIKE '{$col}'");
+                    if ($stmt !== false && !$stmt->fetch()) {
                         $pdo->exec("ALTER TABLE pages ADD COLUMN `{$col}` {$def}");
                     }
                 }

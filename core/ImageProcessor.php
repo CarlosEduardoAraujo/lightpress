@@ -1632,10 +1632,6 @@ class ImageProcessor
             return null;
         }
 
-        if ($outW < 1 || $outH < 1) {
-            return null;
-        }
-
         $dest = imagecreatetruecolor($outW, $outH);
         imagealphablending($dest, false);
         imagesavealpha($dest, true);
