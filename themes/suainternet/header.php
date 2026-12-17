@@ -251,20 +251,12 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     }
     ?>
 
-    <?php if (!empty($post['featured_image'])):
-        $heroPreloadImg = (string)$post['featured_image'];
-        $hasHeroAvif = ImageProcessor::hasAvifVariant($heroPreloadImg, $post['featured_media_id'] ?? null);
-        $heroPreloadUrl = $hasHeroAvif ? ImageProcessor::toAvifUrl($heroPreloadImg) : ImageProcessor::toWebpUrl($heroPreloadImg);
-        $heroPreloadType = $hasHeroAvif ? 'image/avif' : 'image/webp';
-    ?>
-        <link rel="preload" as="image" href="<?= Security::e($heroPreloadUrl) ?>" type="<?= $heroPreloadType ?>" fetchpriority="high">
+    <?php if (!empty($post['featured_image'])): ?>
+        <?= ImageProcessor::renderHeroPreload((string)$post['featured_image'], !empty($post['featured_media_id']) ? (string)$post['featured_media_id'] : null) ?>
     <?php elseif (($seoContext['type'] ?? '') === 'home' && ($currentPage ?? 1) === 1):
         $homeHeroImg = BlockCompiler::sanitizeImageUrl((string)ThemeManager::option('hero_image', '/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg')) ?: '/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg';
-        $hasHomeHeroAvif = ImageProcessor::hasAvifVariant($homeHeroImg, null);
-        $homeHeroPreloadUrl = $hasHomeHeroAvif ? ImageProcessor::toAvifUrl($homeHeroImg) : ImageProcessor::toWebpUrl($homeHeroImg);
-        $homeHeroPreloadType = $hasHomeHeroAvif ? 'image/avif' : 'image/webp';
     ?>
-        <link rel="preload" as="image" href="<?= Security::e($homeHeroPreloadUrl) ?>" type="<?= $homeHeroPreloadType ?>" fetchpriority="high">
+        <?= ImageProcessor::renderHeroPreload($homeHeroImg, null) ?>
     <?php endif; ?>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -7,6 +7,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Preload Responsivo de Imagem LCP (`imagesrcset` / `imagesizes`) — 2026-12-17
+
+#### Corrigido
+- **Paridade entre `<link rel="preload" as="image">` e `<picture>` (`core/ImageProcessor.php`, `themes/portal-noticias/header.php`, `templates/header.php`, `themes/suainternet/header.php`, `bin/test-render-picture-seo.php`):**
+  - Extraída a coleta de variantes para `ImageProcessor::collectVariantsByWidth()` / `formatSrcsetList()` e adicionado `ImageProcessor::renderHeroPreload()`, emitindo `imagesrcset` e `imagesizes` idênticos aos `<source>` de `ImageProcessor::renderPicture()` quando há múltiplas resoluções no manifesto (com fallback para `href=` único).
+  - Eliminados o *double-download* da variante `1920w` e o aviso `"was preloaded using link preload but not used"` no Console quando o navegador seleciona variantes `1024w`/`300w`; adicionados testes de regressão em `bin/test-render-picture-seo.php` (**11/11** aprovados).
+
 ### Agentic Browsing: Manifesto ARD (`/.well-known/ard.json`) e WebMCP Declarativo/Imperativo — 2026-12-17
 
 #### Adicionado

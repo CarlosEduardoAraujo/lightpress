@@ -210,6 +210,73 @@ class ImageProcessor
         $imgTag = '<img ' . implode(' ', $attrStrings) . '>';
 
         // Coletar variantes por formato a partir do manifesto para <source> separados (AVIF / WebP)
+        $variants = self::collectVariantsByWidth($imageUrl, $mediaId);
+        $avifByWidth = $variants['avif'];
+        $webpByWidth = $variants['webp'];
+
+        $sourcesHtml = '';
+        $effectiveSizes = $sizesAttr !== '' ? $sizesAttr : '(max-width: 1024px) 100vw, 1024px';
+
+        $hasAvif = self::hasAvifVariant($imageUrl, $mediaId);
+        if (count($avifByWidth) >= 2) {
+            $sourcesHtml .= '<source srcset="' . self::formatSrcsetList($avifByWidth) . '" sizes="' . Security::e($effectiveSizes) . '" type="image/avif">';
+        } elseif ($hasAvif && $avifUrl !== $webpUrl) {
+            $sourcesHtml .= '<source srcset="' . Security::e($avifUrl) . '" type="image/avif">';
+        }
+
+        if (count($webpByWidth) >= 2) {
+            $sourcesHtml .= '<source srcset="' . self::formatSrcsetList($webpByWidth) . '" sizes="' . Security::e($effectiveSizes) . '" type="image/webp">';
+        }
+
+        if ($sourcesHtml !== '') {
+            $picClassAttr = ($pictureClass !== '') ? ' class="' . Security::e($pictureClass) . '"' : '';
+            return '<picture' . $picClassAttr . '>' . $sourcesHtml . $imgTag . '</picture>';
+        }
+
+        return $imgTag;
+    }
+
+    /**
+     * Renderiza a tag <link rel="preload" as="image"> alinhada ao <picture> de renderPicture(),
+     * usando imagesrcset/imagesizes quando há variantes responsivas para evitar double-download
+     * e avisos de preload não utilizado no console do navegador.
+     */
+    public static function renderHeroPreload(string $imageUrl, ?string $mediaId = null, string $sizes = ''): string
+    {
+        if (trim($imageUrl) === '') {
+            return '';
+        }
+
+        $effectiveSizes = $sizes !== '' ? $sizes : '(max-width: 1024px) 100vw, 1024px';
+        $variants = self::collectVariantsByWidth($imageUrl, $mediaId);
+        $avifByWidth = $variants['avif'];
+        $webpByWidth = $variants['webp'];
+        $hasAvif = self::hasAvifVariant($imageUrl, $mediaId);
+        $avifUrl = self::toAvifUrl($imageUrl);
+        $webpUrl = self::toWebpUrl($imageUrl);
+
+        if (count($avifByWidth) >= 2) {
+            return '<link rel="preload" as="image" imagesrcset="' . self::formatSrcsetList($avifByWidth) . '" imagesizes="' . Security::e($effectiveSizes) . '" type="image/avif" fetchpriority="high">';
+        }
+
+        if ($hasAvif && $avifUrl !== $webpUrl) {
+            return '<link rel="preload" as="image" href="' . Security::e($avifUrl) . '" type="image/avif" fetchpriority="high">';
+        }
+
+        if (count($webpByWidth) >= 2) {
+            return '<link rel="preload" as="image" imagesrcset="' . self::formatSrcsetList($webpByWidth) . '" imagesizes="' . Security::e($effectiveSizes) . '" type="image/webp" fetchpriority="high">';
+        }
+
+        return '<link rel="preload" as="image" href="' . Security::e($webpUrl) . '" type="image/webp" fetchpriority="high">';
+    }
+
+    /**
+     * Coleta URLs de variantes por largura e formato ('avif' e 'webp') a partir do manifesto.
+     *
+     * @return array{avif: array<int, string>, webp: array<int, string>}
+     */
+    private static function collectVariantsByWidth(string $imageUrl, ?string $mediaId = null): array
+    {
         $avifByWidth = [];
         $webpByWidth = [];
         $manifest = self::getManifestForPath(self::descriptionPath($imageUrl), $mediaId);
@@ -228,36 +295,24 @@ class ImageProcessor
             }
         }
 
-        $sourcesHtml = '';
-        $effectiveSizes = $sizesAttr !== '' ? $sizesAttr : '(max-width: 1024px) 100vw, 1024px';
+        ksort($avifByWidth, SORT_NUMERIC);
+        ksort($webpByWidth, SORT_NUMERIC);
 
-        $hasAvif = self::hasAvifVariant($imageUrl, $mediaId);
-        if (count($avifByWidth) >= 2) {
-            ksort($avifByWidth, SORT_NUMERIC);
-            $parts = [];
-            foreach ($avifByWidth as $w => $u) {
-                $parts[] = Security::e($u) . " {$w}w";
-            }
-            $sourcesHtml .= '<source srcset="' . implode(', ', $parts) . '" sizes="' . Security::e($effectiveSizes) . '" type="image/avif">';
-        } elseif ($hasAvif && $avifUrl !== $webpUrl) {
-            $sourcesHtml .= '<source srcset="' . Security::e($avifUrl) . '" type="image/avif">';
+        return ['avif' => $avifByWidth, 'webp' => $webpByWidth];
+    }
+
+    /**
+     * Formata um mapa largura => URL em uma string srcset segura para HTML.
+     *
+     * @param array<int, string> $byWidth
+     */
+    private static function formatSrcsetList(array $byWidth): string
+    {
+        $parts = [];
+        foreach ($byWidth as $w => $u) {
+            $parts[] = Security::e($u) . " {$w}w";
         }
-
-        if (count($webpByWidth) >= 2) {
-            ksort($webpByWidth, SORT_NUMERIC);
-            $parts = [];
-            foreach ($webpByWidth as $w => $u) {
-                $parts[] = Security::e($u) . " {$w}w";
-            }
-            $sourcesHtml .= '<source srcset="' . implode(', ', $parts) . '" sizes="' . Security::e($effectiveSizes) . '" type="image/webp">';
-        }
-
-        if ($sourcesHtml !== '') {
-            $picClassAttr = ($pictureClass !== '') ? ' class="' . Security::e($pictureClass) . '"' : '';
-            return '<picture' . $picClassAttr . '>' . $sourcesHtml . $imgTag . '</picture>';
-        }
-
-        return $imgTag;
+        return implode(', ', $parts);
     }
 
     /**

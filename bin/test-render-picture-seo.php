@@ -126,6 +126,52 @@ assertTest(
     str_contains($metaTagsImgNoAvif, '<meta name="thumbnail" content="https://speedracing.com.br/uploads/test-no-avif.webp">')
 );
 
+// 6. Testes de ImageProcessor::renderHeroPreload() alinhado a renderPicture()
+$preloadNoAvif = ImageProcessor::renderHeroPreload('/uploads/test-no-avif.jpg');
+assertTest(
+    "renderHeroPreload() usa fallback href=.webp quando AVIF não existe",
+    str_contains($preloadNoAvif, 'rel="preload"') && str_contains($preloadNoAvif, 'href="/uploads/test-no-avif.webp"') && str_contains($preloadNoAvif, 'type="image/webp"')
+);
+
+$dummyThumbAvif = $tempDir . '/dummy-multi-thumb.avif';
+$dummyIntAvif = $tempDir . '/dummy-multi-1024.avif';
+$dummyFullAvif = $tempDir . '/dummy-multi.avif';
+@file_put_contents($dummyThumbAvif, 'avif');
+@file_put_contents($dummyIntAvif, 'avif');
+@file_put_contents($dummyFullAvif, 'avif');
+
+$db = \LightPress\Core\Database::getConnection();
+$manifestJson = json_encode([
+    'variants' => [
+        ['format' => 'avif', 'width' => 300, 'url' => '/uploads/dummy-multi-thumb.avif'],
+        ['format' => 'avif', 'width' => 1024, 'url' => '/uploads/dummy-multi-1024.avif'],
+        ['format' => 'avif', 'width' => 1920, 'url' => '/uploads/dummy-multi.avif'],
+        ['format' => 'webp', 'width' => 1024, 'url' => '/uploads/dummy-multi-1024.webp'],
+    ],
+], JSON_UNESCAPED_SLASHES);
+
+$mediaIdTest = 'test' . bin2hex(random_bytes(4));
+$stmtIns = $db->prepare("INSERT INTO media (id, user_id, original_name, mime_type, file_size, variants_manifest, is_finalized) VALUES (?, 1, 'dummy-multi.jpg', 'image/jpeg', 1234, ?, 1)");
+$stmtIns->execute([$mediaIdTest, $manifestJson]);
+
+ImageProcessor::clearMemoryCache();
+$preloadMulti = ImageProcessor::renderHeroPreload('/uploads/dummy-multi.webp', $mediaIdTest);
+$pictureMulti = ImageProcessor::renderPicture('/uploads/dummy-multi.webp', 'Teste Multi', ['loading' => 'eager'], $mediaIdTest);
+
+assertTest(
+    "renderHeroPreload() emite imagesrcset e imagesizes idênticos ao <source type='image/avif'> de renderPicture()",
+    str_contains($preloadMulti, 'imagesrcset="/uploads/dummy-multi-thumb.avif 300w, /uploads/dummy-multi-1024.avif 1024w, /uploads/dummy-multi.avif 1920w"')
+    && str_contains($preloadMulti, 'imagesizes="(max-width: 1024px) 100vw, 1024px"')
+    && str_contains($preloadMulti, 'type="image/avif"')
+    && !str_contains($preloadMulti, ' href=')
+    && str_contains($pictureMulti, 'srcset="/uploads/dummy-multi-thumb.avif 300w, /uploads/dummy-multi-1024.avif 1024w, /uploads/dummy-multi.avif 1920w"')
+);
+
+$db->prepare("DELETE FROM media WHERE id = ?")->execute([$mediaIdTest]);
+@unlink($dummyThumbAvif);
+@unlink($dummyIntAvif);
+@unlink($dummyFullAvif);
+
 echo "\n========================================================\n";
 echo "Total de Testes: " . ($passed + $failed) . "\n";
 echo "Aprovados:       {$passed}\n";

@@ -137,20 +137,10 @@ if (empty($trendingTags)) {
     <?php endif; ?>
 
     <!-- Pré-carregamento Prioritário da Imagem LCP (Elimina atraso de descoberta) -->
-    <?php if (!empty($post['featured_image'])): 
-        $heroPreloadImg = $post['featured_image'];
-        $hasHeroAvif = ImageProcessor::hasAvifVariant($heroPreloadImg, $post['featured_media_id'] ?? null);
-        $heroPreloadUrl = $hasHeroAvif ? ImageProcessor::toAvifUrl($heroPreloadImg) : ImageProcessor::toWebpUrl($heroPreloadImg);
-        $heroPreloadType = $hasHeroAvif ? 'image/avif' : 'image/webp';
-    ?>
-        <link rel="preload" as="image" href="<?= Security::e($heroPreloadUrl) ?>" type="<?= $heroPreloadType ?>" fetchpriority="high">
-    <?php elseif (!empty($featuredPosts[0]['featured_image']) && ($currentPage ?? 1) === 1): 
-        $heroPreloadImg = $featuredPosts[0]['featured_image'];
-        $hasHeroAvif = ImageProcessor::hasAvifVariant($heroPreloadImg, $featuredPosts[0]['featured_media_id'] ?? null);
-        $heroPreloadUrl = $hasHeroAvif ? ImageProcessor::toAvifUrl($heroPreloadImg) : ImageProcessor::toWebpUrl($heroPreloadImg);
-        $heroPreloadType = $hasHeroAvif ? 'image/avif' : 'image/webp';
-    ?>
-        <link rel="preload" as="image" href="<?= Security::e($heroPreloadUrl) ?>" type="<?= $heroPreloadType ?>" fetchpriority="high">
+    <?php if (!empty($post['featured_image'])): ?>
+        <?= ImageProcessor::renderHeroPreload((string)$post['featured_image'], !empty($post['featured_media_id']) ? (string)$post['featured_media_id'] : null) ?>
+    <?php elseif (!empty($featuredPosts[0]['featured_image']) && ($currentPage ?? 1) === 1): ?>
+        <?= ImageProcessor::renderHeroPreload((string)$featuredPosts[0]['featured_image'], !empty($featuredPosts[0]['featured_media_id']) ? (string)$featuredPosts[0]['featured_media_id'] : null) ?>
     <?php endif; ?>
 
     <!-- Script Anti-Flash de Tema (deferido para eliminar bloqueio de renderização) -->
