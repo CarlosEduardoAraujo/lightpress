@@ -314,7 +314,6 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
             <nav class="hidden md:flex items-center gap-6" aria-label="Navegação Principal">
                 <?php foreach ($links as $name => $data):
                     $url = $data['url'];
-                    $hasSubmenu = isset($data['submenu']);
                     $hasBadge = !empty($data['badge']);
                     $isActive = $isNavItemActive($name, $url);
                     $activeClass = $isActive ? 'text-primary font-bold' : 'text-slate-300';
@@ -327,12 +326,12 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
                                     <?= Security::e($data['badge']) ?>
                                 </span>
                             <?php endif; ?>
-                            <?php if ($hasSubmenu): ?>
+                            <?php if (isset($data['submenu'])): ?>
                                 <?= Icon::svg('chevron_down', 'w-3.5 h-3.5 transition-transform group-hover:rotate-180', 14) ?>
                             <?php endif; ?>
                         </a>
 
-                        <?php if ($hasSubmenu): ?>
+                        <?php if (isset($data['submenu'])): ?>
                             <div class="absolute top-full left-0 pt-2 w-64 opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-300 z-[60]">
                                 <div class="glass-card rounded-xl border border-white/10 p-2 shadow-2xl flex flex-col gap-1">
                                     <?php foreach ($data['submenu'] as $subName => $subItem):

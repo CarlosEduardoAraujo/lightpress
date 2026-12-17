@@ -961,12 +961,6 @@ parameters:
 			path: themes/empresa/page.php
 
 		-
-			message: '#^Variable \$post might not be defined\.$#'
-			identifier: variable.undefined
-			count: 3
-			path: themes/empresa/post.php
-
-		-
 			message: '#^Variable \$currentPage might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
@@ -1111,21 +1105,9 @@ parameters:
 			path: themes/portal-noticias/post.php
 
 		-
-			message: '#^Parameter \#2 \$timestamp of function date expects int\|null, int\|false given\.$#'
-			identifier: argument.type
-			count: 5
-			path: themes/portal-noticias/post.php
-
-		-
 			message: '#^Variable \$config might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
-			path: themes/portal-noticias/post.php
-
-		-
-			message: '#^Variable \$post might not be defined\.$#'
-			identifier: variable.undefined
-			count: 12
 			path: themes/portal-noticias/post.php
 
 		-

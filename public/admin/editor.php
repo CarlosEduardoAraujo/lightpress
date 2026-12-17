@@ -369,14 +369,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $statusVal = 'pending_review';
                         }
 
-                        // Se a data de publicação for removida e a matéria estiver publicada ou agendada, reverte status para draft
-                        if (empty($publishedAtVal) && in_array($statusVal, ['published', 'scheduled'], true)) {
-                            $statusVal = 'draft';
-                            $wasPublished = true;
-                            $prevSlug = $current['slug'];
-                            $prevCat = $current['category'];
-                        }
-
                         $newVersion = (int)$current['version'] + 1;
 
                         $stmt = Database::query(

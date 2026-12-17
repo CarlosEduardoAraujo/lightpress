@@ -1673,6 +1673,7 @@ $router->setNotFound(function () use ($config): void {
     if (!headers_sent()) {
         http_response_code(404);
     }
+    $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
     $seoContext = ['type' => '404'];
     $template404 = ThemeManager::getTemplateFile('404.php');
     if (file_exists($template404)) {
