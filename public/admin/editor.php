@@ -244,7 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $postId, $currentUser, $knownVersion, $knownRevisionId, $action, $title, $slug, $summary,
                         $category, $tags, $featuredImage, $cleanJson, $cleanHtml,
                         $seoTitle, $seoDesc, $focusKeyword, $discoverTitle, $keyTakeawaysNormalized, $publishedAt, $publishedAtRaw, &$message,
-                        &$wasPublished, &$prevSlug, &$prevCat, &$cleanSlug
+                        &$cleanSlug
                     ): void {
                         // 1. Bloqueia e relê a linha atualizada do banco
                         $current = Database::fetchOne("SELECT * FROM posts WHERE id = ?" . (Database::getDriver() === 'mysql' ? ' FOR UPDATE' : ''), [$postId]);

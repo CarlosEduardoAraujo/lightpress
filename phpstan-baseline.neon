@@ -799,12 +799,6 @@ parameters:
 			path: public/admin/dashboard.php
 
 		-
-			message: '#^Call to function in_array\(\) with arguments mixed, array\{''published'', ''scheduled''\} and true will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: public/admin/editor.php
-
-		-
 			message: '#^If condition is always false\.$#'
 			identifier: if.alwaysFalse
 			count: 1
