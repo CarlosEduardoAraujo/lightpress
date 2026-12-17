@@ -175,14 +175,14 @@ Settings::init($originalGlobalConfig['security']['encryption_key'] ?? null);
 // -------------------------------------------------------------
 echo "\n[3] Testando Persistência de Chaves Sensíveis (redis_cache_pro_settings)\n";
 
-$origRedisSettings = Database::fetchValue("SELECT value FROM settings WHERE key = 'redis_cache_pro_settings'");
+$origRedisSettings = Database::fetchValue("SELECT `value` FROM `settings` WHERE `key` = 'redis_cache_pro_settings'");
 
 try {
     Settings::init('chave-teste-banco-dados-123456');
     Settings::set('redis_cache_pro_settings', $payloadOriginal);
 
-    // Consulta direta no SQLite para verificar se gravou CIFRADO no banco
-    $rawDbValue = (string)Database::fetchValue("SELECT value FROM settings WHERE key = 'redis_cache_pro_settings'");
+    // Consulta direta para verificar se gravou CIFRADO no banco
+    $rawDbValue = (string)Database::fetchValue("SELECT `value` FROM `settings` WHERE `key` = 'redis_cache_pro_settings'");
     assertTest(
         "Valor de 'redis_cache_pro_settings' está fisicamente cifrado no banco (enc:...)",
         str_starts_with($rawDbValue, 'enc:')
@@ -204,9 +204,9 @@ try {
     );
 } finally {
     if ($origRedisSettings !== null && $origRedisSettings !== false) {
-        Database::query("UPDATE settings SET value = ? WHERE key = 'redis_cache_pro_settings'", [(string)$origRedisSettings]);
+        Database::query("UPDATE `settings` SET `value` = ? WHERE `key` = 'redis_cache_pro_settings'", [(string)$origRedisSettings]);
     } else {
-        Database::query("DELETE FROM settings WHERE key = 'redis_cache_pro_settings'");
+        Database::query("DELETE FROM `settings` WHERE `key` = 'redis_cache_pro_settings'");
     }
     Settings::flushCache();
     Settings::init($originalGlobalConfig['security']['encryption_key'] ?? null);

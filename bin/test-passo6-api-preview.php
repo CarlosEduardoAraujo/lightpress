@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 require __DIR__ . '/../core/bootstrap.php';
+require_once dirname(__DIR__) . '/plugins/api-publisher/api-publisher.php';
 
 use LightPress\Core\Database;
 use LightPress\Core\Security;
