@@ -114,9 +114,10 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title><?= Security::e($pageTitle ?? ($config['app']['name'] ?? 'SpeedRacing') . ' - Automobilismo e Velocidade') ?></title>
-    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?>" href="/feed.xml">
+    <?php $rssOrigin = rtrim((string)($config['app']['canonical_origin'] ?? ''), '/'); ?>
+    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?>" href="<?= Security::e($rssOrigin) ?>/feed.xml">
     <?php if (!empty($category['slug'])): ?>
-    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($category['name']) ?> - <?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?>" href="/categoria/<?= Security::e($category['slug']) ?>/feed.xml">
+    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($category['name']) ?> - <?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?>" href="<?= Security::e($rssOrigin) ?>/categoria/<?= Security::e($category['slug']) ?>/feed.xml">
     <?php endif; ?>
     <?php
     $mdSlug = $post['slug'] ?? ($page['slug'] ?? '');

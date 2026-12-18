@@ -29,7 +29,8 @@ $headerCtaLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('header
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title><?= Security::e($pageTitle ?? $siteName) ?></title>
 
-    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($siteName) ?>" href="/feed.xml">
+    <?php $rssOrigin = rtrim((string)($config['app']['canonical_origin'] ?? ''), '/'); ?>
+    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($siteName) ?>" href="<?= Security::e($rssOrigin) ?>/feed.xml">
     <?php
     $mdSlug = $post['slug'] ?? ($page['slug'] ?? '');
     $mdTitle = $post['title'] ?? ($page['title'] ?? '');

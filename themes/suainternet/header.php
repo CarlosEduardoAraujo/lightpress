@@ -72,7 +72,8 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= Security::e($pageTitle ?? $brandName) ?></title>
 
-    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($brandName) ?>" href="/feed.xml">
+    <?php $rssOrigin = rtrim((string)($config['app']['canonical_origin'] ?? ''), '/'); ?>
+    <link rel="alternate" type="application/rss+xml" title="Feed RSS - <?= Security::e($brandName) ?>" href="<?= Security::e($rssOrigin) ?>/feed.xml">
     <?php
     $mdSlug = $post['slug'] ?? ($page['slug'] ?? '');
     $mdTitle = $post['title'] ?? ($page['title'] ?? '');

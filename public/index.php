@@ -1226,17 +1226,13 @@ $router->get('/categoria/{slug}/feed/', static function (array $params) use ($ro
 
 // Rota 6c: Google News XML Sitemap (/sitemap-news.xml - Janela estrita de 48 horas)
 $router->get('/sitemap-news.xml', function () use ($config): void {
-    if (!headers_sent()) {
-        header('X-Accel-Expires: 300'); // 5 minutos de cache FastCGI
-        header('Content-Type: application/xml; charset=utf-8');
-    }
     $nowUtc = gmdate('Y-m-d H:i:s');
     $twoDaysAgoUtc = gmdate('Y-m-d H:i:s', time() - 172800); // 48 horas obrigatórias pelo Googlebot-News
     $canonicalOrigin = rtrim($config['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
 
     $posts = ObjectCache::remember('sitemap_news_posts', 300, function () use ($nowUtc, $twoDaysAgoUtc): array {
         return Database::fetchAll(
-            "SELECT slug, title, featured_image, published_at 
+            "SELECT slug, title, featured_image, published_at, updated_at 
              FROM posts 
              WHERE status = 'published' 
                AND published_at <= ? 
@@ -1245,6 +1241,47 @@ $router->get('/sitemap-news.xml', function () use ($config): void {
             [$nowUtc, $twoDaysAgoUtc]
         );
     }, 'posts');
+
+    $lastBuildTs = 0;
+    $etagSeedParts = [$canonicalOrigin . '/sitemap-news.xml', (string)count($posts)];
+    foreach ($posts as $p) {
+        $pubTs = !empty($p['published_at']) ? (int)strtotime((string)$p['published_at']) : 0;
+        $updTs = !empty($p['updated_at']) ? (int)strtotime((string)$p['updated_at']) : 0;
+        $itemTs = max($pubTs, $updTs);
+        if ($itemTs > $lastBuildTs) {
+            $lastBuildTs = $itemTs;
+        }
+        $etagSeedParts[] = ($p['slug'] ?? '') . ':' . $itemTs;
+    }
+    if ($lastBuildTs <= 0) {
+        $lastBuildTs = time();
+    }
+
+    $lastModifiedHttp = gmdate('D, d M Y H:i:s', $lastBuildTs) . ' GMT';
+    $etag = '"' . md5(implode('|', $etagSeedParts)) . '"';
+
+    if (!headers_sent()) {
+        header('X-Accel-Expires: 300'); // 5 minutos de cache FastCGI
+        header('Cache-Control: no-cache, must-revalidate, max-age=0');
+        header('Last-Modified: ' . $lastModifiedHttp);
+        header('ETag: ' . $etag);
+        header('Content-Type: application/xml; charset=utf-8');
+
+        $ifNoneMatch = trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+        $ifModifiedSince = trim((string)($_SERVER['HTTP_IF_MODIFIED_SINCE'] ?? ''));
+        $etagMatched = ($ifNoneMatch !== '' && ($ifNoneMatch === $etag || $ifNoneMatch === 'W/' . $etag));
+        $imsMatched = false;
+        if ($ifModifiedSince !== '') {
+            $imsTs = strtotime($ifModifiedSince);
+            if ($imsTs !== false && $imsTs >= $lastBuildTs) {
+                $imsMatched = true;
+            }
+        }
+        if ($etagMatched || ($ifNoneMatch === '' && $imsMatched)) {
+            http_response_code(304);
+            return;
+        }
+    }
 
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     ?>
