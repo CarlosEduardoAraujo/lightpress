@@ -234,6 +234,18 @@ class Router
             return null;
         }
 
+        // Canonicalização de Feeds RSS: /feed e /feed/ -> /feed.xml (301 direto, sem cadeia)
+        if ($path === '/feed' || $path === '/feed/') {
+            $this->redirect('/feed.xml', 301);
+            return null;
+        }
+
+        // Canonicalização de Feeds RSS de Categoria: /categoria/{slug}/feed e /feed/ -> /categoria/{slug}/feed.xml (301 direto)
+        if (preg_match('~^/categoria/([^/]+)/feed/?$~', $path, $matches)) {
+            $this->redirect('/categoria/' . $matches[1] . '/feed.xml', 301);
+            return null;
+        }
+
         // Canonicalização de barra final para rotas públicas amigáveis (apenas requisições GET e fora de /api/)
         if ($method === 'GET' && !str_starts_with($path, '/api/') && $path !== '/' && !str_ends_with($path, '/') && !preg_match('~\.[a-zA-Z0-9]+$~', $path)) {
             // Prevenir bypasses de Open Redirect via backslash ou barras duplas antes da canonicalização

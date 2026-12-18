@@ -102,7 +102,14 @@ final class MarkdownParser
                 }
             }
 
-            // 6. Parágrafo padrão
+            // 6. Tabela Markdown (GFM: cabeçalho + separador |---|)
+            $tableHtml = self::parseTableBlock($block);
+            if ($tableHtml !== null) {
+                $htmlBlocks[] = $tableHtml;
+                continue;
+            }
+
+            // 7. Parágrafo padrão
             // Se houver quebras de linha simples internas dentro do parágrafo, transforma em espaço ou <br>
             $lines = explode("\n", $block);
             $paragraphContent = self::parseInline(implode(' ', array_map('trim', $lines)));
@@ -110,6 +117,85 @@ final class MarkdownParser
         }
 
         return implode("\n", $htmlBlocks);
+    }
+
+    /**
+     * Converte um bloco de tabela Markdown GFM em HTML semântico (<table>, <thead>, <tbody>).
+     * Retorna null caso o bloco não seja uma tabela válida.
+     */
+    private static function parseTableBlock(string $block): ?string
+    {
+        $lines = array_values(array_filter(
+            array_map('trim', explode("\n", $block)),
+            static fn(string $line): bool => $line !== ''
+        ));
+
+        if (count($lines) < 2) {
+            return null;
+        }
+
+        $headerLine = $lines[0];
+        $separatorLine = $lines[1];
+
+        if (!str_contains($headerLine, '|')) {
+            return null;
+        }
+
+        // Valida linha separadora GFM (ex: | --- | :---: | ---: | ou --- | ---)
+        if (!preg_match('/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/', $separatorLine)) {
+            return null;
+        }
+
+        $splitRow = static function (string $row): array {
+            $trimmed = trim($row);
+            if (str_starts_with($trimmed, '|')) {
+                $trimmed = substr($trimmed, 1);
+            }
+            if (str_ends_with($trimmed, '|') && !str_ends_with($trimmed, '\|')) {
+                $trimmed = substr($trimmed, 0, -1);
+            }
+            $cells = preg_split('/(?<!\\\\)\|/', $trimmed);
+            if (!is_array($cells)) {
+                return [];
+            }
+            return array_map(
+                static fn(string $cell): string => str_replace('\|', '|', trim($cell)),
+                $cells
+            );
+        };
+
+        $headers = $splitRow($headerLine);
+        if (empty($headers)) {
+            return null;
+        }
+
+        $colCount = count($headers);
+        $theadCells = [];
+        foreach ($headers as $cell) {
+            $theadCells[] = '<th scope="col">' . self::parseInline($cell) . '</th>';
+        }
+
+        $tbodyRows = [];
+        for ($i = 2; $i < count($lines); $i++) {
+            $rowCells = $splitRow($lines[$i]);
+            if (empty($rowCells)) {
+                continue;
+            }
+            $tdHtml = [];
+            for ($c = 0; $c < $colCount; $c++) {
+                $value = $rowCells[$c] ?? '';
+                $tdHtml[] = '<td>' . self::parseInline($value) . '</td>';
+            }
+            $tbodyRows[] = '<tr>' . implode('', $tdHtml) . '</tr>';
+        }
+
+        $html = '<table><thead><tr>' . implode('', $theadCells) . '</tr></thead>';
+        if (!empty($tbodyRows)) {
+            $html .= '<tbody>' . implode('', $tbodyRows) . '</tbody>';
+        }
+        $html .= '</table>';
+
+        return $html;
     }
 
     /**

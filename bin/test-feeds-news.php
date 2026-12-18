@@ -97,11 +97,11 @@ if (!$userId) {
     $userId = (int)Database::fetchValue("SELECT id FROM users WHERE username = 'reporter_test'");
 }
 
-// Matéria recente (dentro das 48h)
+// Matéria recente (dentro das 48h) com links e imagem relativos no corpo
 Database::query("DELETE FROM posts WHERE slug = 'materia-recente-teste'");
 Database::query(
     "INSERT INTO posts (user_id, slug, title, summary, content_json, content_html, category, status, featured_image, published_at, updated_at)
-     VALUES (?, 'materia-recente-teste', 'Matéria Recente Teste', 'Resumo da matéria recente', '[]', '<p>Texto da matéria recente</p>', ?, 'published', '/uploads/2026/11/foto-teste.webp', ?, ?)",
+     VALUES (?, 'materia-recente-teste', 'Matéria Recente Teste', 'Resumo da matéria recente', '[]', '<p>Texto com <a href=\"/outra-materia/\">link interno</a> e <img src=\"/uploads/2026/11/inline.webp\" srcset=\"/uploads/2026/11/inline-600.webp 600w, /uploads/2026/11/inline.webp 1200w\" alt=\"Inline\"></p>', ?, 'published', '/uploads/2026/11/foto-teste.webp', ?, ?)",
     [$userId, $testCatSlug, $recentPostTime, $recentPostTime]
 );
 
@@ -139,26 +139,28 @@ assertTest("/feed.xml contém <dc:creator>", str_contains($body, '<dc:creator>')
 assertTest("/feed.xml contém <content:encoded>", str_contains($body, '<content:encoded>'));
 assertTest("/feed.xml contém <atom:link rel=\"hub\"> para PubSubHubbub", str_contains($body, 'href="https://pubsubhubbub.appspot.com/" rel="hub"'));
 assertTest("/feed.xml contém <atom:link rel=\"self\">", str_contains($body, 'rel="self" type="application/rss+xml"'));
+assertTest("/feed.xml contém <lastBuildDate> válido", isset($xmlFeed->channel->lastBuildDate) && strtotime((string)$xmlFeed->channel->lastBuildDate) !== false);
+
+$testOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'http://localhost:8080'), '/');
+assertTest("/feed.xml converte href relativo em URL absoluta no content:encoded", str_contains($body, 'href="' . $testOrigin . '/outra-materia/"'));
+assertTest("/feed.xml converte src relativo em URL absoluta no content:encoded", str_contains($body, 'src="' . $testOrigin . '/uploads/2026/11/inline.webp"'));
+assertTest("/feed.xml converte srcset relativo em URLs absolutas no content:encoded", str_contains($body, 'srcset="' . $testOrigin . '/uploads/2026/11/inline-600.webp 600w, ' . $testOrigin . '/uploads/2026/11/inline.webp 1200w"'));
 
 // -------------------------------------------------------------
-// 2b. Testar Feed RSS Geral na URL Canônica (/feed/) - ARCH-01
+// 2b. Testar Redirecionamento Canônico (/feed/ -> /feed.xml)
 // -------------------------------------------------------------
-echo "\n[1b] Testando Feed RSS Geral na URL Canônica (/feed/ - ARCH-01)\n";
+echo "\n[1b] Testando Redirecionamento Canônico de /feed/ para /feed.xml\n";
 $resFeedSlash = captureRoute('GET', '/feed/');
-assertTest("Rota /feed/ responde com status 200 (não sombreada por /{slug}/)", $resFeedSlash['status'] === 200);
-
-$xmlFeedSlash = @simplexml_load_string($resFeedSlash['body']);
-assertTest("/feed/ retorna XML válido", $xmlFeedSlash !== false);
-assertTest("/feed/ declara versão 2.0", (string)($xmlFeedSlash['version'] ?? '') === '2.0');
-assertTest("/feed/ contém título da matéria recente", str_contains($resFeedSlash['body'], 'Matéria Recente Teste'));
+assertTest("Rota /feed/ responde com redirecionamento canônico 301", $resFeedSlash['status'] === 301);
+assertTest("Redirecionamento de /feed/ aponta para /feed.xml", ($resFeedSlash['redirect']['url'] ?? '') === '/feed.xml');
 
 // -------------------------------------------------------------
-// 2c. Testar Redirecionamento Canônico (/feed -> /feed/) - ARCH-01
+// 2c. Testar Redirecionamento Canônico (/feed -> /feed.xml) sem cadeia
 // -------------------------------------------------------------
-echo "\n[1c] Testando Redirecionamento Canônico de /feed para /feed/ (ARCH-01)\n";
+echo "\n[1c] Testando Redirecionamento Canônico direto de /feed para /feed.xml\n";
 $resFeedNoSlash = captureRoute('GET', '/feed');
 assertTest("Rota /feed responde com redirecionamento canônico 301", $resFeedNoSlash['status'] === 301);
-assertTest("Redirecionamento de /feed aponta para /feed/", ($resFeedNoSlash['redirect']['url'] ?? '') === '/feed/');
+assertTest("Redirecionamento de /feed aponta diretamente para /feed.xml", ($resFeedNoSlash['redirect']['url'] ?? '') === '/feed.xml');
 
 // -------------------------------------------------------------
 // 2d. Testar Rotas Administrativas (/admin/ e /admin - ARCH-01)
@@ -187,6 +189,23 @@ assertTest("Feed de categoria inclui <atom:link rel=\"hub\">", str_contains($res
 
 $resCat404 = captureRoute('GET', "/categoria/categoria-inexistente-xyz/feed.xml");
 assertTest("Feed de categoria inexistente retorna HTTP 404", $resCat404['status'] === 404);
+
+$resCatFeedSlash = captureRoute('GET', "/categoria/{$testCatSlug}/feed/");
+assertTest("Rota /categoria/{slug}/feed/ responde com 301 para /feed.xml", $resCatFeedSlash['status'] === 301 && ($resCatFeedSlash['redirect']['url'] ?? '') === "/categoria/{$testCatSlug}/feed.xml");
+
+$resCatFeedNoSlash = captureRoute('GET', "/categoria/{$testCatSlug}/feed");
+assertTest("Rota /categoria/{slug}/feed responde com 301 direto para /feed.xml", $resCatFeedNoSlash['status'] === 301 && ($resCatFeedNoSlash['redirect']['url'] ?? '') === "/categoria/{$testCatSlug}/feed.xml");
+
+// -------------------------------------------------------------
+// 3b. Testar Tabelas Markdown GFM no ApiPublisher\MarkdownParser
+// -------------------------------------------------------------
+echo "\n[2b] Testando Conversão de Tabelas Markdown GFM\n";
+require_once __DIR__ . '/../plugins/api-publisher/src/MarkdownParser.php';
+$mdTable = "| Superpoder | Pilotos | Efeito |\n| --- | :---: | ---: |\n| **Boost** | Di Grassi | +50 kW |\n| *Freeze* | Câmara | [Detalhes](/regras/) |";
+$parsedTable = \LightPress\Plugin\ApiPublisher\MarkdownParser::parse($mdTable);
+assertTest("MarkdownParser converte tabela GFM em <table><thead><tbody>", str_contains($parsedTable, '<table><thead><tr>') && str_contains($parsedTable, '<tbody><tr>'));
+assertTest("MarkdownParser gera células <th scope=\"col\"> e <td>", str_contains($parsedTable, '<th scope="col">Superpoder</th>') && str_contains($parsedTable, '<td><strong>Boost</strong></td>'));
+assertTest("MarkdownParser preserva formatação inline e links nas células", str_contains($parsedTable, '<td><em>Freeze</em></td>') && str_contains($parsedTable, '<a href="/regras/">Detalhes</a>'));
 
 // -------------------------------------------------------------
 // 4. Testar Google News XML Sitemap (/sitemap-news.xml)

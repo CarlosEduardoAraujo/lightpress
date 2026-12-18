@@ -151,13 +151,28 @@ class PostService
                 $jobId = $item['jobId'];
                 $affectedUrls = $item['affectedUrls'];
 
+                $purgeOk = true;
                 try {
                     $purgeResults = $cacheManager->purgeUrls($affectedUrls);
-                    if ($jobId > 0 && (empty($purgeResults) || !in_array(false, $purgeResults, true))) {
+                    $purgeOk = empty($purgeResults) || !in_array(false, $purgeResults, true);
+                    if ($jobId > 0 && $purgeOk) {
                         $cacheManager->completePurgeJob($jobId);
+                    } elseif (!$purgeOk) {
+                        $failedUrls = array_keys(array_filter($purgeResults, static fn(bool $ok): bool => !$ok));
+                        error_log(sprintf(
+                            '[WebSub Warning] Purga de cache incompleta ao promover post #%d (%s). Ping WebSub mantido; URLs com falha: %s',
+                            (int)$p['id'],
+                            (string)($p['slug'] ?? ''),
+                            implode(', ', $failedUrls)
+                        ));
                     }
                 } catch (\Throwable $e) {
+                    $purgeOk = false;
                     error_log("[PostService Cache Purge Error] promoteScheduledPosts: " . $e->getMessage());
+                    error_log(sprintf(
+                        '[WebSub Warning] Exceção na purga de cache ao promover post #%d. Ping WebSub mantido.',
+                        (int)$p['id']
+                    ));
                 }
 
                 // Disparo de hook para plugins (ex: Webhook Sender) quando a matéria agendada atinge o horário e é publicada
@@ -578,11 +593,27 @@ class PostService
                 if (!empty($affectedUrls)) {
                     try {
                         $purgeResults = $this->cacheManager->purgeUrls($affectedUrls);
-                        if ($jobId > 0 && (empty($purgeResults) || !in_array(false, $purgeResults, true))) {
+                        $purgeOk = empty($purgeResults) || !in_array(false, $purgeResults, true);
+                        if ($jobId > 0 && $purgeOk) {
                             $this->cacheManager->completePurgeJob($jobId);
+                        } elseif (!$purgeOk && $isNowPublished) {
+                            $failedUrls = array_keys(array_filter($purgeResults, static fn(bool $ok): bool => !$ok));
+                            error_log(sprintf(
+                                '[WebSub Warning] Purga de cache incompleta ao publicar post #%d (%s). Ping WebSub mantido; URLs com falha: %s',
+                                $postId,
+                                $resolvedSlug,
+                                implode(', ', $failedUrls)
+                            ));
                         }
                     } catch (\Throwable $e) {
                         error_log("[PostService Cache Purge Error] " . $e->getMessage());
+                        if ($isNowPublished) {
+                            error_log(sprintf(
+                                '[WebSub Warning] Exceção na purga de cache ao publicar post #%d (%s). Ping WebSub mantido.',
+                                $postId,
+                                $resolvedSlug
+                            ));
+                        }
                     }
                 }
 

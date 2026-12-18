@@ -7,6 +7,27 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Auditoria de Feeds RSS, WebSub e Tabelas Markdown GFM — 2026-12-18
+
+#### Corrigido
+- **Canonicalização `301` direta dos feeds RSS (`core/Router.php`, `public/index.php`):**
+  - As rotas `/feed` e `/feed/` agora redirecionam com HTTP `301` diretamente para `/feed.xml` (sem cadeia dupla de redirect).
+  - As rotas `/categoria/{slug}/feed` e `/categoria/{slug}/feed/` agora redirecionam com HTTP `301` diretamente para `/categoria/{slug}/feed.xml`.
+- **Headers HTTP de frescor e validação condicional em `/feed.xml` (`public/index.php`):**
+  - `$renderRssFeed` agora envia `Cache-Control: no-cache, must-revalidate, max-age=0`, `Last-Modified` (GMT baseado no maior timestamp entre `published_at` e `updated_at`) e `ETag`, além de responder `304 Not Modified` quando `If-None-Match` ou `If-Modified-Since` coincidirem (mantendo `X-Accel-Expires: 300` para o FastCGI Cache interno).
+- **Tags e metadados completos no RSS 2.0 (`public/index.php`):**
+  - Adicionado `<lastBuildDate>` (RFC 2822 GMT) no `<channel>` e selecionada a coluna `p.updated_at` nas queries de feed geral e por categoria.
+  - Resolvidos `length` (bytes reais via `filesize()`) em `<enclosure>` e `width`/`height` (via `getimagesize()`) em `<media:content>` para arquivos locais em `/uploads/` e `public/`, com cache em memória por requisição (omitindo `width`/`height` quando indisponíveis em vez de emitir `0`).
+  - Convertidas URLs relativas à raiz (`href="/..."`, `src="/..."` e `srcset="/..."`) em URLs absolutas com `$canonicalOrigin` dentro de `<content:encoded>`, preservando URLs absolutas e protocolo-relativas (`//...`).
+- **Logs de aviso em falhas de purga antes do WebSub (`core/PostService.php`, `public/admin/dashboard.php`):**
+  - Em `publishOrUpdate()`, `promoteScheduledPosts()` e no *bulk publish* do painel, falhas ou exceções em `purgeUrls()` passam a registrar `[WebSub Warning]` com as URLs afetadas, **mantendo** o disparo do ping WebSub.
+- **Suporte a tabelas Markdown GFM no `api-publisher` (`plugins/api-publisher/src/MarkdownParser.php`):**
+  - Adicionado `MarkdownParser::parseTableBlock()` para converter tabelas Markdown (`| col | col |` + separador `| --- | --- |`) em HTML semântico (`<table>`, `<thead>`, `<tbody>`, `<th scope="col">`, `<td>`), preservando formatação inline e links nas células.
+
+#### Testes
+- Atualizada a suíte `bin/test-feeds-news.php` (**48/48** aprovados) cobrindo redirects `301` diretos de `/feed`, `/feed/` e `/categoria/{slug}/feed{,/}`, `<lastBuildDate>`, URLs absolutas (`href`, `src`, `srcset`) em `<content:encoded>` e conversão de tabelas GFM em `MarkdownParser::parse()`.
+- Validadas as suítes `bin/test-websub.php`, `bin/test-after-commit.php` e `bin/test-cache-purge-results.php` (todas aprovadas).
+
 ### Correção de Análise Estática (PHPStan Nível 8) e Atualização do Workflow CI — 2026-12-17
 
 #### Corrigido

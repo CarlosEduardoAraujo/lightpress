@@ -924,7 +924,7 @@ $authorPageHandler = function (array $params) use ($config): void {
 $router->get('/autor/{username}/', $authorPageHandler);
 $router->get('/autor/{username}/page/{page}/', $authorPageHandler);
 
-// Helper para renderização padronizada de Feeds RSS 2.0 com suporte nativo ao Google News
+// Helper para renderização padronizada de Feeds RSS 2.0 com suporte nativo ao Google News e WebSub
 $renderRssFeed = function (
     string $title,
     string $channelLink,
@@ -934,17 +934,141 @@ $renderRssFeed = function (
 ) use ($config): void {
     $websubEnabled = WebSubService::isEnabled();
     $websubHubUrl = $websubEnabled ? WebSubService::getHubUrl() : '';
+    $canonicalOrigin = rtrim($config['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
+    $uploadDir = rtrim((string)($config['media']['upload_dir'] ?? (dirname(__DIR__) . '/public/uploads')), '/\\');
+    $publicDir = __DIR__;
+
+    // Calcula o timestamp mais recente (entre updated_at e published_at) para <lastBuildDate>, Last-Modified e ETag
+    $lastBuildTs = 0;
+    $etagSeedParts = [$feedSelfUrl, (string)count($posts)];
+    foreach ($posts as $item) {
+        $pubTs = !empty($item['published_at']) ? (int)strtotime((string)$item['published_at']) : 0;
+        $updTs = !empty($item['updated_at']) ? (int)strtotime((string)$item['updated_at']) : 0;
+        $itemTs = max($pubTs, $updTs);
+        if ($itemTs > $lastBuildTs) {
+            $lastBuildTs = $itemTs;
+        }
+        $etagSeedParts[] = ($item['slug'] ?? '') . ':' . $itemTs;
+    }
+    if ($lastBuildTs <= 0) {
+        $lastBuildTs = time();
+    }
+
+    $lastModifiedHttp = gmdate('D, d M Y H:i:s', $lastBuildTs) . ' GMT';
+    $etag = '"' . md5(implode('|', $etagSeedParts)) . '"';
+
     if (!headers_sent()) {
         header('X-Accel-Expires: 300'); // 5 minutos de cache FastCGI para Feed RSS (LP-09)
+        header('Cache-Control: no-cache, must-revalidate, max-age=0');
+        header('Last-Modified: ' . $lastModifiedHttp);
+        header('ETag: ' . $etag);
         header('Content-Type: application/rss+xml; charset=utf-8');
         if ($websubEnabled && $websubHubUrl !== '') {
             header('Link: <' . $websubHubUrl . '>; rel="hub", <' . $feedSelfUrl . '>; rel="self"', false);
         }
-    }
-    $canonicalOrigin = rtrim($config['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
 
-    $escapeCdata = function (string $text): string {
+        // Suporte a validação condicional (HTTP 304 Not Modified)
+        $ifNoneMatch = trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+        $ifModifiedSince = trim((string)($_SERVER['HTTP_IF_MODIFIED_SINCE'] ?? ''));
+        $etagMatched = ($ifNoneMatch !== '' && ($ifNoneMatch === $etag || $ifNoneMatch === 'W/' . $etag));
+        $imsMatched = false;
+        if ($ifModifiedSince !== '') {
+            $imsTs = strtotime($ifModifiedSince);
+            if ($imsTs !== false && $imsTs >= $lastBuildTs) {
+                $imsMatched = true;
+            }
+        }
+        if ($etagMatched || ($ifNoneMatch === '' && $imsMatched)) {
+            http_response_code(304);
+            return;
+        }
+    }
+
+    $escapeCdata = static function (string $text): string {
         return str_replace(']]>', ']]]]><![CDATA[>', $text);
+    };
+
+    // Converte URLs relativas à raiz (href="/...", src="/...", srcset="/...") em URLs absolutas dentro do content:encoded
+    $absolutizeContentUrls = static function (string $html) use ($canonicalOrigin): string {
+        if ($html === '' || $canonicalOrigin === '') {
+            return $html;
+        }
+
+        // href="/..." e src="/..." (preserva protocolo-relativo "//...")
+        $html = preg_replace(
+            '~\b(href|src)=(["\'])/(?!/)([^"\']*)\2~i',
+            '$1=$2' . $canonicalOrigin . '/$3$2',
+            $html
+        ) ?? $html;
+
+        // srcset="/a.webp 800w, /b.webp 1200w"
+        $html = preg_replace_callback(
+            '~\bsrcset=(["\'])([^"\']+)\1~i',
+            static function (array $m) use ($canonicalOrigin): string {
+                $quote = $m[1];
+                $candidates = explode(',', $m[2]);
+                $rebuilt = [];
+                foreach ($candidates as $cand) {
+                    $trimmed = trim($cand);
+                    if ($trimmed === '') {
+                        continue;
+                    }
+                    if (str_starts_with($trimmed, '/') && !str_starts_with($trimmed, '//')) {
+                        $trimmed = $canonicalOrigin . $trimmed;
+                    }
+                    $rebuilt[] = $trimmed;
+                }
+                return 'srcset=' . $quote . implode(', ', $rebuilt) . $quote;
+            },
+            $html
+        ) ?? $html;
+
+        return $html;
+    };
+
+    // Resolve metadados reais (bytes, width, height) da imagem destacada local
+    $mediaMetaCache = [];
+    $resolveMediaMeta = static function (string $imgUrl) use ($canonicalOrigin, $uploadDir, $publicDir, &$mediaMetaCache): array {
+        if (isset($mediaMetaCache[$imgUrl])) {
+            return $mediaMetaCache[$imgUrl];
+        }
+
+        $meta = ['length' => 0, 'width' => 0, 'height' => 0];
+        $path = parse_url($imgUrl, PHP_URL_PATH);
+        $host = parse_url($imgUrl, PHP_URL_HOST);
+        $originHost = parse_url($canonicalOrigin, PHP_URL_HOST);
+
+        if (is_string($path) && $path !== '' && (!is_string($host) || $host === '' || strcasecmp($host, (string)$originHost) === 0)) {
+            $localFile = null;
+            if (str_starts_with($path, '/uploads/')) {
+                $rel = substr($path, strlen('/uploads/'));
+                $candidate = $uploadDir . '/' . ltrim($rel, '/\\');
+                if (is_file($candidate)) {
+                    $localFile = $candidate;
+                }
+            }
+            if ($localFile === null) {
+                $candidate = $publicDir . '/' . ltrim($path, '/\\');
+                if (is_file($candidate)) {
+                    $localFile = $candidate;
+                }
+            }
+
+            if ($localFile !== null) {
+                $size = @filesize($localFile);
+                if (is_int($size) && $size > 0) {
+                    $meta['length'] = $size;
+                }
+                $info = @getimagesize($localFile);
+                if (is_array($info) && !empty($info[0]) && !empty($info[1])) {
+                    $meta['width'] = (int)$info[0];
+                    $meta['height'] = (int)$info[1];
+                }
+            }
+        }
+
+        $mediaMetaCache[$imgUrl] = $meta;
+        return $meta;
     };
 
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
@@ -959,6 +1083,7 @@ $renderRssFeed = function (
     <link><?= Security::e($channelLink) ?></link>
     <description><?= Security::e($description) ?></description>
     <language>pt-BR</language>
+    <lastBuildDate><?= gmdate(DATE_RSS, $lastBuildTs) ?></lastBuildDate>
     <?php if (!empty($config['app']['favicon'])): ?>
     <image>
       <url><?= Security::e(str_starts_with($config['app']['favicon'], 'http') ? $config['app']['favicon'] : "{$canonicalOrigin}{$config['app']['favicon']}") ?></url>
@@ -973,11 +1098,17 @@ $renderRssFeed = function (
     <?php foreach ($posts as $item): 
         $itemUrl = "{$canonicalOrigin}/" . Security::e($item['slug']) . "/";
         $imgUrl = '';
+        $mediaMeta = ['length' => 0, 'width' => 0, 'height' => 0];
         if (!empty($item['featured_image'])) {
             $rawImg = ImageProcessor::toWebpUrl($item['featured_image']);
             $imgUrl = str_starts_with($rawImg, 'http') ? $rawImg : "{$canonicalOrigin}{$rawImg}";
+            $mediaMeta = $resolveMediaMeta($imgUrl);
         }
         $authorName = !empty($item['author_name']) ? $item['author_name'] : $config['app']['name'];
+        $mediaDimAttrs = '';
+        if ($mediaMeta['width'] > 0 && $mediaMeta['height'] > 0) {
+            $mediaDimAttrs = ' width="' . $mediaMeta['width'] . '" height="' . $mediaMeta['height'] . '"';
+        }
     ?>
       <item>
         <title><![CDATA[<?= $escapeCdata($item['title']) ?>]]></title>
@@ -990,13 +1121,13 @@ $renderRssFeed = function (
         <?php endif; ?>
         <description><![CDATA[<?= $escapeCdata($item['summary'] ?? '') ?>]]></description>
         <?php if (!empty($imgUrl)): ?>
-        <enclosure url="<?= Security::e($imgUrl) ?>" length="0" type="image/webp" />
-        <media:content url="<?= Security::e($imgUrl) ?>" medium="image" type="image/webp">
+        <enclosure url="<?= Security::e($imgUrl) ?>" length="<?= (int)$mediaMeta['length'] ?>" type="image/webp" />
+        <media:content url="<?= Security::e($imgUrl) ?>" medium="image" type="image/webp"<?= $mediaDimAttrs ?>>
           <media:title><![CDATA[<?= $escapeCdata($item['title']) ?>]]></media:title>
         </media:content>
         <?php endif; ?>
         <?php if (!empty($item['content_html'])): ?>
-        <content:encoded><![CDATA[<?= $escapeCdata($item['content_html']) ?>]]></content:encoded>
+        <content:encoded><![CDATA[<?= $escapeCdata($absolutizeContentUrls((string)$item['content_html'])) ?>]]></content:encoded>
         <?php endif; ?>
       </item>
     <?php endforeach; ?>
@@ -1005,14 +1136,14 @@ $renderRssFeed = function (
     <?php
 };
 
-// Rota 6: RSS Feed Geral (/feed.xml e /feed/)
+// Rota 6: RSS Feed Geral (/feed.xml canônico; /feed e /feed/ redirecionam com 301)
 $generalFeedHandler = function () use ($config, $renderRssFeed): void {
     $nowUtc = gmdate('Y-m-d H:i:s');
     $canonicalOrigin = rtrim($config['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
 
     $posts = ObjectCache::remember('feed_rss_general_posts', 300, function () use ($nowUtc): array {
         return Database::fetchAll(
-            "SELECT p.slug, p.title, p.summary, p.content_html, p.featured_image, p.category, p.published_at, u.name AS author_name 
+            "SELECT p.slug, p.title, p.summary, p.content_html, p.featured_image, p.category, p.published_at, p.updated_at, u.name AS author_name 
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.status = 'published' AND p.published_at <= ? 
@@ -1026,10 +1157,14 @@ $generalFeedHandler = function () use ($config, $renderRssFeed): void {
 };
 
 $router->get('/feed.xml', $generalFeedHandler);
-$router->get('/feed', $generalFeedHandler);
-$router->get('/feed/', $generalFeedHandler);
+$router->get('/feed', static function () use ($router): void {
+    $router->redirect('/feed.xml', 301);
+});
+$router->get('/feed/', static function () use ($router): void {
+    $router->redirect('/feed.xml', 301);
+});
 
-// Rota 6b: RSS Feed Específico por Categoria (/categoria/{slug}/feed.xml e /categoria/{slug}/feed/)
+// Rota 6b: RSS Feed Específico por Categoria (/categoria/{slug}/feed.xml canônico; /feed e /feed/ redirecionam com 301)
 $categoryFeedHandler = function (array $params) use ($config, $renderRssFeed): void {
     $slug = Security::getSafeString($params, 'slug');
     if ($slug === '') {
@@ -1064,7 +1199,7 @@ $categoryFeedHandler = function (array $params) use ($config, $renderRssFeed): v
 
     $posts = ObjectCache::remember('feed_rss_cat_' . md5($slug), 300, function () use ($slug, $nowUtc): array {
         return Database::fetchAll(
-            "SELECT p.slug, p.title, p.summary, p.content_html, p.featured_image, p.category, p.published_at, u.name AS author_name 
+            "SELECT p.slug, p.title, p.summary, p.content_html, p.featured_image, p.category, p.published_at, p.updated_at, u.name AS author_name 
              FROM posts p
              LEFT JOIN users u ON u.id = p.user_id
              WHERE p.category = ? AND p.status = 'published' AND p.published_at <= ? 
@@ -1082,8 +1217,12 @@ $categoryFeedHandler = function (array $params) use ($config, $renderRssFeed): v
 };
 
 $router->get('/categoria/{slug}/feed.xml', $categoryFeedHandler);
-$router->get('/categoria/{slug}/feed', $categoryFeedHandler);
-$router->get('/categoria/{slug}/feed/', $categoryFeedHandler);
+$router->get('/categoria/{slug}/feed', static function (array $params) use ($router): void {
+    $router->redirect('/categoria/' . ($params['slug'] ?? '') . '/feed.xml', 301);
+});
+$router->get('/categoria/{slug}/feed/', static function (array $params) use ($router): void {
+    $router->redirect('/categoria/' . ($params['slug'] ?? '') . '/feed.xml', 301);
+});
 
 // Rota 6c: Google News XML Sitemap (/sitemap-news.xml - Janela estrita de 48 horas)
 $router->get('/sitemap-news.xml', function () use ($config): void {

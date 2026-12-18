@@ -279,9 +279,19 @@ if ($bulkAction !== '' && Security::verifyCsrfToken($tokenBulk)) {
                 if ($affectedCount > 0) {
                     ObjectCache::flushGroup('posts');
                     try {
-                        $cacheMgr->purgeUrls(array_values(array_unique($purgeUrls)));
+                        $purgeResults = $cacheMgr->purgeUrls(array_values(array_unique($purgeUrls)));
+                        if ($bulkAction === 'publish' && !empty($purgeResults) && in_array(false, $purgeResults, true)) {
+                            $failedUrls = array_keys(array_filter($purgeResults, static fn(bool $ok): bool => !$ok));
+                            error_log(sprintf(
+                                '[WebSub Warning] Purga de cache incompleta no bulk publish. Ping WebSub mantido; URLs com falha: %s',
+                                implode(', ', $failedUrls)
+                            ));
+                        }
                     } catch (\Throwable $e) {
                         error_log("[Dashboard Bulk Purge Error] " . $e->getMessage());
+                        if ($bulkAction === 'publish') {
+                            error_log('[WebSub Warning] Exceção na purga de cache no bulk publish. Ping WebSub mantido.');
+                        }
                     }
 
                     foreach ($hookPosts as $hp) {
