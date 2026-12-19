@@ -7,6 +7,17 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Ajustes Finos de Sitemap News e Autodiscovery RSS — 2026-12-18
+
+#### Corrigido
+- **Headers de frescor e validação condicional em `/sitemap-news.xml` (`public/index.php`):**
+  - Adicionada a coluna `updated_at` na query de `/sitemap-news.xml` e aplicados os mesmos headers de `/feed.xml`: `Cache-Control: no-cache, must-revalidate, max-age=0`, `Last-Modified` (GMT), `ETag` e resposta `304 Not Modified` para `If-None-Match` / `If-Modified-Since` (mantendo `X-Accel-Expires: 300`).
+- **URLs absolutas no autodiscovery RSS (`templates/header.php`, `themes/portal-noticias/header.php`, `themes/empresa/header.php`, `themes/suainternet/header.php`):**
+  - Atualizadas as tags `<link rel="alternate" type="application/rss+xml">` de `href="/feed.xml"` (e `href="/categoria/{slug}/feed.xml"`) para URLs absolutas usando `$config['app']['canonical_origin']`, garantindo consistência com `<atom:link rel="self">` no XML.
+
+#### Testes
+- Validados `php -l` nos 5 arquivos alterados, `php bin/test-feeds-news.php` (**48/48** aprovados) e checagem ao vivo em `https://www.speedracing.com.br/` (`200`, `304 Not Modified` via `If-None-Match`/`If-Modified-Since` e URLs absolutas na home e categorias).
+
 ### Auditoria de Feeds RSS, WebSub e Tabelas Markdown GFM — 2026-12-18
 
 #### Corrigido
