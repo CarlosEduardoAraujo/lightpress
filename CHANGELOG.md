@@ -26,6 +26,9 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   - Convertido o título da manchete principal na Home de `<h1>` para `<h2>` e adicionado `<h1>` editorial estável (`sr-only`) ancorando a marca e os pilares de automobilismo e SimRacing.
 
 #### Adicionado
+- **Sitemap XML Curado configurável e script CLI de auditoria de acervo (`public/index.php`, `public/admin/settings.php`, `bin/audit-archive-prune.php`):**
+  - Adicionada a configuração `sitemap_max_age_months` (`0` = todos, `12`, `24`, `36` ou `60` meses) no novo card **Sitemap XML Curado (Crawl Budget)** em `/admin/settings.php`, filtrando `/sitemap.xml` e `/sitemap-posts-{part}.xml` por `published_at >= cutoff OR updated_at >= cutoff` (preservando artigos antigos que forem atualizados e mantendo todas as URLs publicadas acessíveis sem 404).
+  - Criado o utilitário CLI somente-leitura `bin/audit-archive-prune.php` (compatível com MySQL/MariaDB e SQLite) para simular o tamanho do Sitemap Curado (12/24/36/60m), listar distribuição anual/thin content e exportar opcionalmente candidatos em CSV por streaming (`--export-csv=...`).
 - **Enriquecimento de Schema.org para Google Notícias e Categorias (`core/Seo.php`):**
   - Adicionados `description`, `foundingDate` (`2002` em temas noticiosos) e `correctionsPolicy` (`/codigo-de-etica/`) em `NewsMediaOrganization`.
   - Adicionados `wordCount` e `keywords` em `NewsArticle`, e nó `CollectionPage` no `@graph` das páginas de categoria.

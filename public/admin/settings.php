@@ -90,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ardManifestEnabled = isset($_POST['ard_manifest_enabled']) ? '1' : '0';
             $webmcpEnabled = isset($_POST['webmcp_enabled']) ? '1' : '0';
             $websubEnabled = isset($_POST['websub_enabled']) ? '1' : '0';
+            $sitemapMaxAgeMonths = max(0, min(120, (int)($_POST['sitemap_max_age_months'] ?? 0)));
             $rawWebsubHub = trim(Security::getSafeString($_POST, 'websub_hub_url', WebSubService::DEFAULT_HUB_URL));
             if ($rawWebsubHub === '') {
                 $rawWebsubHub = WebSubService::DEFAULT_HUB_URL;
@@ -110,17 +111,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'webmcp_enabled' => $webmcpEnabled,
                     'websub_enabled' => $websubEnabled,
                     'websub_hub_url' => $rawWebsubHub,
+                    'sitemap_max_age_months' => (string)$sitemapMaxAgeMonths,
                 ]);
 
                 // Aplicar imediatamente à configuração global em tempo de execução
                 Settings::applyToConfig($config);
                 ObjectCache::delete('llms_txt_content', 'posts');
                 ObjectCache::delete('ard_manifest_json', 'posts');
+                ObjectCache::flushGroup('posts');
 
                 // Expurgar cache do Nginx para propagar mudanças instantaneamente
                 try {
                     $cacheManager = new CacheManager($config);
-                    $cacheManager->purgeUrls(['/', '/feed.xml', '/feed/', '/sitemap.xml', '/llms.txt', '/.well-known/ard.json']);
+                    $cacheManager->purgeUrls(['/', '/feed.xml', '/feed/', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-posts-1.xml', '/llms.txt', '/.well-known/ard.json']);
                 } catch (\Throwable) {
                     // Silencioso em ambiente de desenvolvimento
                 }
@@ -147,6 +150,7 @@ $currentArdEnabled = Settings::get('ard_manifest_enabled', '1') === '1';
 $currentWebmcpEnabled = Settings::get('webmcp_enabled', '1') === '1';
 $currentWebsubEnabled = WebSubService::isEnabled();
 $currentWebsubHubUrl = WebSubService::getHubUrl();
+$currentSitemapMaxAgeMonths = max(0, min(120, (int)Settings::get('sitemap_max_age_months', '0')));
 $websubLastStatus = WebSubService::readStatus();
 $websubFeedPreview = (WebSubService::resolveSiteOrigin($config) ?: 'https://www.seudominio.com.br') . '/feed.xml';
 
@@ -697,6 +701,28 @@ require __DIR__ . '/header.php';
                             Testar Ping WebSub Agora
                         </button>
                     </div>
+                </div>
+            </div>
+
+            <!-- Card 6: Sitemap XML Curado (Controle de Crawl Budget) -->
+            <div class="card">
+                <h2 class="section-title">
+                    <span>🗺️</span> Sitemap XML Curado (Crawl Budget)
+                </h2>
+                <p class="section-desc">Controla quais artigos entram em <code>/sitemap.xml</code> e <code>/sitemap-posts-*.xml</code>. Portais com grandes acervos históricos podem limitar o sitemap aos artigos recentes ou atualizados recentemente para concentrar o rastreamento do Googlebot e reduzir páginas em <em>&ldquo;Rastreada, mas não indexada&rdquo;</em>.</p>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" for="sitemap_max_age_months">Janela de artigos incluídos no Sitemap de Posts</label>
+                    <select id="sitemap_max_age_months" name="sitemap_max_age_months" class="form-select" style="max-width: 420px;">
+                        <option value="0" <?= $currentSitemapMaxAgeMonths === 0 ? 'selected' : '' ?>>Todos os artigos publicados (sem filtro de data)</option>
+                        <option value="12" <?= $currentSitemapMaxAgeMonths === 12 ? 'selected' : '' ?>>Últimos 12 meses (publicados ou atualizados)</option>
+                        <option value="24" <?= $currentSitemapMaxAgeMonths === 24 ? 'selected' : '' ?>>Últimos 24 meses — Recomendado para grandes acervos</option>
+                        <option value="36" <?= $currentSitemapMaxAgeMonths === 36 ? 'selected' : '' ?>>Últimos 36 meses (3 anos)</option>
+                        <option value="60" <?= $currentSitemapMaxAgeMonths === 60 ? 'selected' : '' ?>>Últimos 60 meses (5 anos)</option>
+                    </select>
+                    <p class="form-hint">
+                        Artigos mais antigos continuam publicados e acessíveis normalmente (sem 404), mas deixam de consumir orçamento de rastreamento via <code>/sitemap.xml</code>. Qualquer artigo antigo que for revisado/atualizado entra automaticamente de volta pela data <code>updated_at</code>.
+                    </p>
                 </div>
             </div>
 

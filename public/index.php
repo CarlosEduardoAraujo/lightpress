@@ -1386,14 +1386,25 @@ $router->get('/sitemap.xml', function () use ($config): void {
     }
     $nowUtc = gmdate('Y-m-d H:i:s');
     $canonicalOrigin = rtrim($config['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
+    $sitemapMaxAgeMonths = max(0, min(120, (int)Settings::get('sitemap_max_age_months', '0')));
 
-    $sitemapIndexData = ObjectCache::remember('sitemap_index_stats', 300, function () use ($nowUtc): array {
-        $countRow = Database::fetchOne(
-            "SELECT COUNT(*) AS total, MAX(updated_at) AS latest_mod 
-             FROM posts 
-             WHERE status = 'published' AND published_at <= ?",
-            [$nowUtc]
-        );
+    $sitemapIndexData = ObjectCache::remember("sitemap_index_stats:m{$sitemapMaxAgeMonths}", 300, function () use ($nowUtc, $sitemapMaxAgeMonths): array {
+        if ($sitemapMaxAgeMonths > 0) {
+            $cutoffUtc = gmdate('Y-m-d H:i:s', (int)strtotime("-{$sitemapMaxAgeMonths} months"));
+            $countRow = Database::fetchOne(
+                "SELECT COUNT(*) AS total, MAX(updated_at) AS latest_mod 
+                 FROM posts 
+                 WHERE status = 'published' AND published_at <= ? AND (published_at >= ? OR updated_at >= ?)",
+                [$nowUtc, $cutoffUtc, $cutoffUtc]
+            );
+        } else {
+            $countRow = Database::fetchOne(
+                "SELECT COUNT(*) AS total, MAX(updated_at) AS latest_mod 
+                 FROM posts 
+                 WHERE status = 'published' AND published_at <= ?",
+                [$nowUtc]
+            );
+        }
         return [
             'total' => (int)($countRow['total'] ?? 0),
             'latest_mod' => $countRow['latest_mod'] ?? gmdate('Y-m-d H:i:s'),
@@ -1524,13 +1535,25 @@ $router->get('/sitemap-posts-{part}.xml', function (array $params) use ($config)
 
     $part = min(10000, max(1, (int)($params['part'] ?? 1)));
     $limit = 5000;
+    $sitemapMaxAgeMonths = max(0, min(120, (int)Settings::get('sitemap_max_age_months', '0')));
 
-    $totalPosts = (int)ObjectCache::remember('home_total_posts_count', 300, function () use ($nowUtc): int {
-        return (int)Database::fetchValue(
-            "SELECT COUNT(*) FROM posts WHERE status = 'published' AND published_at <= ?",
-            [$nowUtc]
-        );
-    }, 'posts');
+    if ($sitemapMaxAgeMonths > 0) {
+        $cutoffUtc = gmdate('Y-m-d H:i:s', (int)strtotime("-{$sitemapMaxAgeMonths} months"));
+        $totalPosts = (int)ObjectCache::remember("sitemap_posts_total:m{$sitemapMaxAgeMonths}", 300, function () use ($nowUtc, $cutoffUtc): int {
+            return (int)Database::fetchValue(
+                "SELECT COUNT(*) FROM posts WHERE status = 'published' AND published_at <= ? AND (published_at >= ? OR updated_at >= ?)",
+                [$nowUtc, $cutoffUtc, $cutoffUtc]
+            );
+        }, 'posts');
+    } else {
+        $cutoffUtc = null;
+        $totalPosts = (int)ObjectCache::remember('home_total_posts_count', 300, function () use ($nowUtc): int {
+            return (int)Database::fetchValue(
+                "SELECT COUNT(*) FROM posts WHERE status = 'published' AND published_at <= ?",
+                [$nowUtc]
+            );
+        }, 'posts');
+    }
     $totalParts = max(1, (int)ceil($totalPosts / $limit));
 
     if ($part > $totalParts) {
@@ -1540,7 +1563,17 @@ $router->get('/sitemap-posts-{part}.xml', function (array $params) use ($config)
 
     $offset = ($part - 1) * $limit;
 
-    $posts = ObjectCache::remember('sitemap_posts_part_' . $part, 300, function () use ($nowUtc, $limit, $offset): array {
+    $posts = ObjectCache::remember("sitemap_posts_part_{$part}:m{$sitemapMaxAgeMonths}", 300, function () use ($nowUtc, $cutoffUtc, $limit, $offset): array {
+        if ($cutoffUtc !== null) {
+            return Database::fetchAll(
+                "SELECT slug, updated_at 
+                 FROM posts 
+                 WHERE status = 'published' AND published_at <= ? AND (published_at >= ? OR updated_at >= ?)
+                 ORDER BY published_at DESC, id DESC 
+                 LIMIT ? OFFSET ?",
+                [$nowUtc, $cutoffUtc, $cutoffUtc, $limit, $offset]
+            );
+        }
         return Database::fetchAll(
             "SELECT slug, updated_at 
              FROM posts 
