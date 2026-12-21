@@ -73,6 +73,7 @@ class BlockCompiler
                 'paragraph' => self::compileParagraph($block),
                 'list' => self::compileList($block),
                 'quote' => self::compileQuote($block),
+                'code' => self::compileCode($block),
                 'table' => self::compileTable($block),
                 'image' => self::compileImage($block, $isFirstImage),
                 'video', 'youtube' => self::compileVideo($block),
@@ -106,6 +107,7 @@ class BlockCompiler
         // Whitelist estrita de tags autorizadas no jornalismo e páginas
         $allowedTags = [
             'h2', 'h3', 'h4', 'p', 'br', 'hr', 'strong', 'b', 'em', 'i', 'u', 's',
+            'pre', 'code',
             'blockquote', 'cite', 'ul', 'ol', 'li', 'a', 'figure', 'picture', 'source',
             'img', 'figcaption', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
             'iframe', 'details', 'summary', 'div'
@@ -131,6 +133,7 @@ class BlockCompiler
             'details' => ['class', 'open'],
             'summary' => ['class'],
             'div' => ['class'],
+            'code' => ['class'],
         ];
 
         $dom = new \DOMDocument();
@@ -330,6 +333,19 @@ class BlockCompiler
                             $attrsToRemove[] = $attrName;
                         } else {
                             $child->setAttribute('class', implode(' ', $safeClasses));
+                        }
+                    } elseif ($tagName === 'code' && $attrName === 'class') {
+                        $parts = preg_split('/\s+/', strtolower($val)) ?: [];
+                        $safeClasses = [];
+                        foreach ($parts as $cls) {
+                            if (preg_match('/^language-[a-z0-9_+-]+$/', $cls)) {
+                                $safeClasses[] = $cls;
+                            }
+                        }
+                        if (empty($safeClasses)) {
+                            $attrsToRemove[] = $attrName;
+                        } else {
+                            $child->setAttribute('class', implode(' ', array_unique($safeClasses)));
                         }
                     }
                 }
@@ -710,6 +726,27 @@ class BlockCompiler
                 }
             } elseif ($tag === 'blockquote') {
                 $blocks[] = ['type' => 'quote', 'content' => trim($node->textContent)];
+            } elseif ($tag === 'pre') {
+                $codeText = (string)$node->textContent;
+                $lang = '';
+                $codeEls = $node->getElementsByTagName('code');
+                if ($codeEls->length > 0) {
+                    $codeEl = $codeEls->item(0);
+                    if ($codeEl instanceof \DOMElement) {
+                        $codeText = (string)$codeEl->textContent;
+                        $cls = trim($codeEl->getAttribute('class'));
+                        if (preg_match('/\blanguage-([a-z0-9_+-]+)\b/i', $cls, $lm)) {
+                            $lang = strtolower($lm[1]);
+                        }
+                    }
+                }
+                if (trim($codeText) !== '') {
+                    $codeBlock = ['type' => 'code', 'content' => $codeText];
+                    if ($lang !== '') {
+                        $codeBlock['language'] = $lang;
+                    }
+                    $blocks[] = $codeBlock;
+                }
             } elseif ($tag === 'ul' || $tag === 'ol') {
                 $items = [];
                 foreach ($node->childNodes as $li) {
@@ -875,6 +912,25 @@ class BlockCompiler
         $html .= "</blockquote>";
 
         return $html;
+    }
+
+    /**
+     * Compila blocos de código (<pre><code>) preservando indentação e escapando HTML.
+     *
+     * @param array<string, mixed> $block
+     */
+    private static function compileCode(array $block): string
+    {
+        $code = (string)($block['content'] ?? $block['code'] ?? '');
+        if (trim($code) === '') {
+            return '';
+        }
+        $lang = strtolower(trim((string)($block['language'] ?? '')));
+        $classAttr = ($lang !== '' && preg_match('/^[a-z0-9_+-]+$/', $lang))
+            ? ' class="language-' . $lang . '"'
+            : '';
+        $escaped = htmlspecialchars($code, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return "<pre><code{$classAttr}>{$escaped}</code></pre>";
     }
 
     /**

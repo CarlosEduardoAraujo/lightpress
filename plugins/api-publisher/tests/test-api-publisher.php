@@ -93,6 +93,36 @@ it('Blindagem contra vetores XSS no pipeline Markdown + BlockCompiler', function
     expectTrue(!str_contains($safeHtml, 'javascript:'), 'Esquema javascript: deve ser neutralizado');
 });
 
+it('Processa código inline (`...`), blocos cercados (```) e protege snake_case contra <em>', function (): void {
+    $md = <<<'MD'
+Defina `disable_spend_logs: true` e evite expor proxy_admin ou custom_code via general_settings.parse_request_body_like_route.
+
+Texto com _itálico real_ e [advisory oficial](https://github.com/BerriAI/litellm_repo/security/advisories/GHSA-1234).
+
+```yaml
+general_settings:
+  disable_spend_logs: true
+
+proxy_admin: false
+```
+MD;
+    $rawHtml = MarkdownParser::parse($md);
+    $safeHtml = BlockCompiler::sanitizeHtml($rawHtml);
+
+    expectTrue(str_contains($safeHtml, '<code>disable_spend_logs: true</code>'), 'Crases inline devem gerar <code> sem <em>');
+    expectTrue(!str_contains($safeHtml, 'disable<em>spend</em>logs'), 'Underscore dentro de crase não pode virar <em>');
+    expectTrue(str_contains($safeHtml, 'proxy_admin ou custom_code'), 'Identificadores snake_case não podem emparelhar <em>');
+    expectTrue(str_contains($safeHtml, 'general_settings.parse_request_body_like_route'), 'Caminho com múltiplos underscores deve ficar intacto');
+    expectTrue(str_contains($safeHtml, '<em>itálico real</em>'), 'Itálico real com underscore deve continuar funcionando');
+    expectTrue(str_contains($safeHtml, 'href="https://github.com/BerriAI/litellm_repo/security/advisories/GHSA-1234"'), 'URL com underscore deve ficar intacta');
+    expectTrue(str_contains($safeHtml, '<pre><code class="language-yaml">'), 'Bloco cercado deve gerar <pre><code class="language-yaml">');
+
+    // Round-trip JSON <-> HTML no BlockCompiler
+    $blocksJson = BlockCompiler::htmlToBlocks($safeHtml);
+    $recompiled = BlockCompiler::compile($blocksJson);
+    expectTrue(str_contains($recompiled, '<pre><code class="language-yaml">'), 'BlockCompiler deve preservar bloco code no round-trip');
+});
+
 // -------------------------------------------------------------
 // SEÇÃO 2: SCHEMA DDL, GERAÇÃO E CICLO DE VIDA DE SENHAS
 // -------------------------------------------------------------

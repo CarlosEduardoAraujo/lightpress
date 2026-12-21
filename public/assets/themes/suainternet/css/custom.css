@@ -134,12 +134,56 @@ html, body {
     color: #fca5a5;
 }
 .si-prose pre {
+    position: relative;
     background: #111111;
     border: 1px solid rgba(255, 255, 255, 0.1);
     padding: 1.25rem;
+    padding-top: 2.5rem;
     border-radius: 0.85rem;
     overflow-x: auto;
     margin: 1.5rem 0;
+}
+.si-prose pre code {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: #e2e8f0;
+    display: block;
+}
+.si-code-copy-btn {
+    position: absolute;
+    top: 0.55rem;
+    right: 0.65rem;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 0.45rem;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.si-code-copy-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+.si-code-copy-btn.is-copied {
+    background: rgba(4, 120, 87, 0.9);
+    border-color: rgba(16, 185, 129, 0.6);
+    color: #ffffff;
+}
+.si-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 1.5rem 0;
+}
+.si-table-wrap table {
+    margin: 0;
 }
 .si-prose table {
     width: 100%;

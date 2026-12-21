@@ -417,7 +417,7 @@ final class ApiPublisherService
 
                 // Buscar slug resolvido
                 $slug = (string)Database::fetchValue("SELECT slug FROM posts WHERE id = ? LIMIT 1", [$postId]);
-                $category = (string)Database::fetchValue("SELECT category FROM posts WHERE id = ? LIMIT 1", [$postId]) ?: 'geral';
+                $category = (string)Database::fetchValue("SELECT category FROM posts WHERE id = ? LIMIT 1", [$postId]) ?: PostService::getDefaultCategory();
 
                 return [
                     'id' => $postId,

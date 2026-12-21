@@ -10,13 +10,16 @@ $config = require dirname(__DIR__, 2) . '/core/bootstrap.php';
 
 use LightPress\Core\Authorization;
 use LightPress\Core\Database;
+use LightPress\Core\PostService;
 use LightPress\Core\Security;
+use LightPress\Core\Settings;
 use LightPress\Core\CacheManager;
 use LightPress\Core\ObjectCache;
 
 $currentUser = Security::requireAuth(Authorization::ACTION_MANAGE_CATEGORIES);
 
 $cacheMgr = new CacheManager($config);
+$defaultCategory = PostService::getDefaultCategory();
 $message = '';
 $error = '';
 
@@ -72,6 +75,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     Database::query("UPDATE posts SET category = ? WHERE category = ?", [$slug, $oldSlug]);
                                 }
                             });
+                            if ($oldSlug === $defaultCategory && $oldSlug !== $slug) {
+                                Settings::set('default_category', $slug);
+                                $defaultCategory = $slug;
+                            }
 
                             // Expurga cache da Home e das categorias antiga e nova
                             ObjectCache::delete('all_active_categories', 'categories');
@@ -142,12 +149,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// 1b. Definir Categoria Padrão do Sistema (Estritamente via POST com CSRF)
+$setDefaultId = $_SERVER['REQUEST_METHOD'] === 'POST' ? (int)($_POST['set_default_id'] ?? 0) : 0;
+$csrfDefault = Security::getSafeString($_POST, '_csrf_token');
+if ($setDefaultId > 0 && Security::verifyCsrfToken($csrfDefault)) {
+    $cat = Database::fetchOne("SELECT slug, is_active FROM categories WHERE id = ? LIMIT 1", [$setDefaultId]);
+    if ($cat && !empty($cat['is_active']) && !empty($cat['slug'])) {
+        $newDefaultSlug = Security::slugify((string)$cat['slug']);
+        if ($newDefaultSlug !== '') {
+            Settings::set('default_category', $newDefaultSlug);
+            ObjectCache::flushGroup('categories');
+            ObjectCache::delete('llms_txt_content', 'posts');
+            $purgeUrls = ['/', '/sitemap.xml', '/sitemap-main.xml', '/llms.txt'];
+            $jobId = $cacheMgr->recordPurgeJob(null, 'category_default_change', $purgeUrls);
+            $purgeResults = $cacheMgr->purgeUrls($purgeUrls);
+            if ($jobId > 0 && (empty($purgeResults) || !in_array(false, $purgeResults, true))) {
+                $cacheMgr->completePurgeJob($jobId);
+            }
+        }
+    }
+    header("Location: /admin/categories.php");
+    exit;
+}
+
 // 2. Alternar Status Ativo / Inativo (Estritamente via POST com CSRF)
 $toggleCatId = $_SERVER['REQUEST_METHOD'] === 'POST' ? (int)($_POST['toggle_id'] ?? 0) : 0;
 $csrfToggle = Security::getSafeString($_POST, '_csrf_token');
 if ($toggleCatId > 0 && Security::verifyCsrfToken($csrfToggle)) {
     $cat = Database::fetchOne("SELECT slug, is_active FROM categories WHERE id = ? LIMIT 1", [$toggleCatId]);
-    if ($cat && $cat['slug'] !== 'geral') {
+    if ($cat && $cat['slug'] !== $defaultCategory) {
         Database::query("UPDATE categories SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END WHERE id = ?", [$toggleCatId]);
         ObjectCache::delete('all_active_categories', 'categories');
         ObjectCache::delete('api_categories_list', 'categories');
@@ -180,10 +210,10 @@ $csrfDel = Security::getSafeString($_POST, '_csrf_token');
 if ($delCatId > 0 && Security::verifyCsrfToken($csrfDel)) {
     $cat = Database::fetchOne("SELECT slug FROM categories WHERE id = ? LIMIT 1", [$delCatId]);
     
-    if ($cat && $cat['slug'] !== 'geral') {
-        // Mover posts vinculados para a categoria padrão 'geral' antes de excluir
-        Database::transaction(function (\PDO $pdo) use ($delCatId, $cat): void {
-            Database::query("UPDATE posts SET category = 'geral' WHERE category = ?", [$cat['slug']]);
+    if ($cat && $cat['slug'] !== $defaultCategory) {
+        // Mover posts vinculados para a categoria padrão atual antes de excluir
+        Database::transaction(function (\PDO $pdo) use ($delCatId, $cat, $defaultCategory): void {
+            Database::query("UPDATE posts SET category = ? WHERE category = ?", [$defaultCategory, $cat['slug']]);
             Database::query("DELETE FROM categories WHERE id = ?", [$delCatId]);
         });
         
@@ -202,10 +232,10 @@ if ($delCatId > 0 && Security::verifyCsrfToken($csrfDel)) {
             '/categoria/' . $cat['slug'] . '/feed.xml',
             '/categoria/' . $cat['slug'] . '/feed',
             '/categoria/' . $cat['slug'] . '/feed/',
-            '/categoria/geral/',
-            '/categoria/geral/feed.xml',
-            '/categoria/geral/feed',
-            '/categoria/geral/feed/',
+            '/categoria/' . $defaultCategory . '/',
+            '/categoria/' . $defaultCategory . '/feed.xml',
+            '/categoria/' . $defaultCategory . '/feed',
+            '/categoria/' . $defaultCategory . '/feed/',
         ];
         $jobId = $cacheMgr->recordPurgeJob(null, 'category_delete', $purgeUrls);
         $purgeResults = $cacheMgr->purgeUrls($purgeUrls);
@@ -307,7 +337,7 @@ require __DIR__ . '/header.php';
                                 <tr>
                                     <td>
                                         <strong><?= Security::e($cat['name']) ?></strong>
-                                        <?php if ($cat['slug'] === 'geral'): ?>
+                                        <?php if ($cat['slug'] === $defaultCategory): ?>
                                             <span style="font-size: 0.72rem; color: var(--text-muted); margin-left: 0.3rem;">(Padrão)</span>
                                         <?php endif; ?>
                                     </td>
@@ -327,7 +357,17 @@ require __DIR__ . '/header.php';
                                                 Editar
                                             </a>
 
-                                            <?php if ($cat['slug'] !== 'geral'): ?>
+                                            <?php if ($cat['slug'] !== $defaultCategory): ?>
+                                                <?php if (!empty($cat['is_active'])): ?>
+                                                    <form method="POST" action="/admin/categories.php" style="display:inline;">
+                                                        <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
+                                                        <input type="hidden" name="set_default_id" value="<?= (int)$cat['id'] ?>">
+                                                        <button type="submit" class="btn btn-secondary btn-sm" title="Definir como categoria padrão do sistema">
+                                                            Tornar Padrão
+                                                        </button>
+                                                    </form>
+                                                <?php endif; ?>
+
                                                 <form method="POST" action="/admin/categories.php" style="display:inline;">
                                                     <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
                                                     <input type="hidden" name="toggle_id" value="<?= (int)$cat['id'] ?>">
@@ -336,7 +376,7 @@ require __DIR__ . '/header.php';
                                                     </button>
                                                 </form>
 
-                                                <form method="POST" action="/admin/categories.php" style="display:inline;" data-confirm="Excluir esta categoria? As matérias vinculadas a ela serão movidas com segurança para a categoria Geral." data-confirm-title="Excluir Categoria" data-confirm-btn="Excluir">
+                                                <form method="POST" action="/admin/categories.php" style="display:inline;" data-confirm="Excluir esta categoria? As matérias vinculadas a ela serão movidas com segurança para a categoria padrão (<?= Security::e($defaultCategory) ?>)." data-confirm-title="Excluir Categoria" data-confirm-btn="Excluir">
                                                     <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
                                                     <input type="hidden" name="delete_id" value="<?= (int)$cat['id'] ?>">
                                                     <button type="submit" class="btn btn-danger-soft btn-sm btn-icon" title="Excluir Categoria">

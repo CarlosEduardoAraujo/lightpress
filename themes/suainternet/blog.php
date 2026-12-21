@@ -14,7 +14,18 @@ require __DIR__ . '/header.php';
 $brandName = (string)ThemeManager::option('brand_name', $config['app']['name'] ?? 'SuaInternet.COM');
 $activeCategories = ObjectCache::remember('suainternet_blog_categories', 3600, static function (): array {
     try {
-        return Database::fetchAll("SELECT slug, name FROM categories WHERE is_active = 1 ORDER BY name ASC");
+        $nowUtc = gmdate('Y-m-d H:i:s');
+        return Database::fetchAll(
+            "SELECT c.slug, c.name
+             FROM categories c
+             WHERE c.is_active = 1
+               AND EXISTS (
+                   SELECT 1 FROM posts p
+                   WHERE p.category = c.slug AND p.status = 'published' AND p.published_at <= ?
+               )
+             ORDER BY c.name ASC",
+            [$nowUtc]
+        );
     } catch (\Throwable) {
         return [];
     }

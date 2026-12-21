@@ -127,22 +127,34 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
         </div>
     </div>
 
-    <?php if (!empty($post['featured_image'])): ?>
-        <div class="w-full aspect-video max-h-[520px] mb-10 rounded-xl overflow-hidden shadow-2xl bg-black/40">
-            <?= ImageProcessor::renderPicture(
-                (string)$post['featured_image'],
-                (string)$post['title'],
-                [
-                    'class' => 'w-full h-full object-cover block',
-                    'width' => 1280,
-                    'height' => 720,
-                    'loading' => 'eager',
-                    'fetchpriority' => 'high',
-                    'picture_class' => 'block w-full h-full',
-                ],
-                $post['featured_media_id'] ?? null
-            ) ?>
-        </div>
+    <?php if (!empty($post['featured_image'])):
+        $featuredMediaId = !empty($post['featured_media_id']) ? (string)$post['featured_media_id'] : null;
+        $featuredMediaDesc = trim(ImageProcessor::getImageDescription((string)$post['featured_image'], null, $featuredMediaId));
+        $featuredAlt = $featuredMediaDesc !== '' ? $featuredMediaDesc : (string)$post['title'];
+        $featuredCaption = ($featuredMediaDesc !== '' && strcasecmp($featuredMediaDesc, trim((string)$post['title'])) !== 0)
+            ? $featuredMediaDesc
+            : 'Imagem ilustrativa';
+    ?>
+        <figure class="mb-10">
+            <div class="w-full aspect-video max-h-[520px] rounded-xl overflow-hidden shadow-2xl bg-black/40">
+                <?= ImageProcessor::renderPicture(
+                    (string)$post['featured_image'],
+                    $featuredAlt,
+                    [
+                        'class' => 'w-full h-full object-cover block',
+                        'width' => 1280,
+                        'height' => 720,
+                        'loading' => 'eager',
+                        'fetchpriority' => 'high',
+                        'picture_class' => 'block w-full h-full',
+                    ],
+                    $featuredMediaId
+                ) ?>
+            </div>
+            <figcaption class="mt-2.5 text-xs text-white/55 text-right">
+                <?= Security::e($featuredCaption) ?>
+            </figcaption>
+        </figure>
     <?php endif; ?>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
@@ -203,18 +215,17 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                         </span>
                     </div>
                     <p class="text-white/70 text-base leading-relaxed"><?= Security::e($authorBio) ?></p>
-                    <?php if ($authorUrl !== '' || !empty($authorSocialUrls)): ?>
-                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-3 text-xs">
-                            <?php if ($authorUrl !== ''): ?>
-                                <a href="<?= Security::e($authorUrl) ?>" class="text-primary font-semibold hover:underline">Ver todos os artigos &rarr;</a>
-                            <?php endif; ?>
-                            <?php foreach ($authorSocialUrls as $sUrl):
-                                $netLabel = str_contains($sUrl, 'linkedin.com') ? 'LinkedIn' : (str_contains($sUrl, 'instagram.com') ? 'Instagram' : 'X / Twitter');
-                            ?>
-                                <a href="<?= Security::e($sUrl) ?>" target="_blank" rel="noopener noreferrer me" class="text-white/70 hover:text-white underline"><?= Security::e($netLabel) ?></a>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-3 text-xs">
+                        <?php if ($authorUrl !== ''): ?>
+                            <a href="<?= Security::e($authorUrl) ?>" class="text-primary font-semibold hover:underline">Ver todos os artigos &rarr;</a>
+                        <?php endif; ?>
+                        <a href="/sobre-e-editorial/" class="text-white/70 hover:text-white underline">Política Editorial e Correções</a>
+                        <?php foreach ($authorSocialUrls as $sUrl):
+                            $netLabel = str_contains($sUrl, 'linkedin.com') ? 'LinkedIn' : (str_contains($sUrl, 'instagram.com') ? 'Instagram' : 'X / Twitter');
+                        ?>
+                            <a href="<?= Security::e($sUrl) ?>" target="_blank" rel="noopener noreferrer me" class="text-white/70 hover:text-white underline"><?= Security::e($netLabel) ?></a>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             </aside>
 
@@ -296,6 +307,22 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                     <?php else: ?>
                         <p class="text-white/60 text-sm">Nenhum outro artigo recente.</p>
                     <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="bg-[#111] border border-white/10 p-6 rounded-xl">
+                <h2 class="text-white font-bold text-lg mb-2">Ferramentas Gratuitas &amp; Serviços</h2>
+                <p class="text-white/65 text-xs mb-4 leading-relaxed">Utilitários desenvolvidos pela nossa engenharia para produtividade, segurança e performance web.</p>
+                <ul class="space-y-2.5 text-sm">
+                    <li><a href="/gerador-de-senhas-seguras/" class="text-white/85 hover:text-primary transition-colors flex items-center justify-between"><span>Gerador de Senhas Seguras</span><span aria-hidden="true">&rarr;</span></a></li>
+                    <li><a href="/melhorador-de-prompts/" class="text-white/85 hover:text-primary transition-colors flex items-center justify-between"><span>Melhorador de Prompts IA</span><span aria-hidden="true">&rarr;</span></a></li>
+                    <li><a href="/conversor-jpg-webp/" class="text-white/85 hover:text-primary transition-colors flex items-center justify-between"><span>Conversor JPG para WebP</span><span aria-hidden="true">&rarr;</span></a></li>
+                    <li><a href="/upscaler-imagem/" class="text-white/85 hover:text-primary transition-colors flex items-center justify-between"><span>Upscaler de Imagens IA</span><span aria-hidden="true">&rarr;</span></a></li>
+                </ul>
+                <div class="mt-4 pt-4 border-t border-white/10 flex flex-wrap gap-3 text-xs font-semibold">
+                    <a href="/servicos/" class="text-primary hover:underline">Nossos Serviços</a>
+                    <span class="text-white/30" aria-hidden="true">&bull;</span>
+                    <a href="/contato/" class="text-white/80 hover:text-white underline">Falar com Especialista</a>
                 </div>
             </div>
 

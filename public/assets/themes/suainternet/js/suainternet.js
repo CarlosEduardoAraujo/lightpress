@@ -151,6 +151,40 @@
             });
         });
 
+        // 3b. Botão "Copiar" em blocos <pre><code> e wrapper responsivo para tabelas (.si-prose)
+        document.querySelectorAll('.si-prose pre').forEach(function (pre) {
+            if (pre.querySelector('.si-code-copy-btn')) return;
+            var codeEl = pre.querySelector('code');
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'si-code-copy-btn';
+            btn.textContent = 'Copiar';
+            btn.setAttribute('aria-label', 'Copiar código');
+            btn.addEventListener('click', function () {
+                var rawCode = codeEl ? codeEl.textContent : pre.textContent;
+                if (!rawCode) return;
+                copyTextFallback(rawCode).then(function () {
+                    btn.textContent = 'Copiado!';
+                    btn.classList.add('is-copied');
+                    btn.setAttribute('aria-label', 'Código copiado');
+                    window.setTimeout(function () {
+                        btn.textContent = 'Copiar';
+                        btn.classList.remove('is-copied');
+                        btn.setAttribute('aria-label', 'Copiar código');
+                    }, 2000);
+                }).catch(function () {});
+            });
+            pre.appendChild(btn);
+        });
+
+        document.querySelectorAll('.si-prose table').forEach(function (table) {
+            if (table.parentElement && table.parentElement.classList.contains('si-table-wrap')) return;
+            var wrapper = document.createElement('div');
+            wrapper.className = 'si-table-wrap';
+            table.parentNode.insertBefore(wrapper, table);
+            wrapper.appendChild(table);
+        });
+
         // 4. Formulários de Newsletter ([data-newsletter-form])
         document.querySelectorAll('[data-newsletter-form]').forEach(function (form) {
             form.addEventListener('submit', function (e) {

@@ -25,6 +25,22 @@ final class MarkdownParser
         // Normalizar quebras de linha para Unix (\n)
         $text = str_replace(["\r\n", "\r"], "\n", $text);
 
+        // 0. Extrair blocos de código cercados (```lang ... ```) ANTES de dividir por parágrafos
+        // para preservar linhas em branco internas e impedir que regras inline corrompam o código.
+        $codeBlockPlaceholders = [];
+        $text = preg_replace_callback(
+            '/^```([a-zA-Z0-9_+-]*)[ \t]*\n(.*?)\n```[ \t]*$/ms',
+            static function (array $m) use (&$codeBlockPlaceholders): string {
+                $lang = strtolower(trim($m[1]));
+                $code = htmlspecialchars($m[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $classAttr = $lang !== '' ? ' class="language-' . $lang . '"' : '';
+                $token = '%%LP_FENCED_CODE_' . count($codeBlockPlaceholders) . '%%';
+                $codeBlockPlaceholders[$token] = "<pre><code{$classAttr}>{$code}</code></pre>";
+                return "\n\n{$token}\n\n";
+            },
+            $text
+        ) ?? $text;
+
         // Separar em blocos por linhas em branco consecutivas
         $rawBlocks = preg_split('/\n{2,}/', $text);
         if (!is_array($rawBlocks)) {
@@ -36,6 +52,12 @@ final class MarkdownParser
         foreach ($rawBlocks as $block) {
             $block = trim($block);
             if ($block === '') {
+                continue;
+            }
+
+            // 0b. Restaurar bloco de código cercado intacto
+            if (isset($codeBlockPlaceholders[$block])) {
+                $htmlBlocks[] = $codeBlockPlaceholders[$block];
                 continue;
             }
 
@@ -199,29 +221,64 @@ final class MarkdownParser
     }
 
     /**
-     * Processa elementos inline: negrito, itálico, links.
+     * Processa elementos inline: código inline (`...`), links, negrito e itálico.
+     * Código inline é isolado via placeholders ANTES das regras de ênfase para impedir
+     * que underscores em identificadores (ex.: `disable_spend_logs`) virem <em>.
      */
     public static function parseInline(string $text): string
     {
-        // 1. Links: [texto](url)
-        $text = preg_replace_callback('/\[([^\]]+)\]\(([^)]+)\)/', function (array $m): string {
-            $linkText = $m[1];
-            $url = $m[2];
+        $codePlaceholders = [];
+        $linkPlaceholders = [];
+
+        // 1. Código inline (`...`) — sempre processado ANTES de links, negrito e itálico
+        $text = preg_replace_callback('/`([^`\n]+)`/', static function (array $m) use (&$codePlaceholders): string {
+            $escaped = htmlspecialchars($m[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $token = '%%LP_INLINE_CODE_' . count($codePlaceholders) . '%%';
+            $codePlaceholders[$token] = "<code>{$escaped}</code>";
+            return $token;
+        }, $text) ?? $text;
+
+        // 2. Links: [texto](url) — protegidos em placeholder para que URLs com '_' ou '*' não sofram ênfase
+        $text = preg_replace_callback('/\[([^\]]+)\]\(([^)]+)\)/', static function (array $m) use (&$linkPlaceholders): string {
+            $linkText = self::parseEmphasis($m[1]);
+            $url = trim($m[2]);
             // Sanitização básica de esquema de URL no inline (http, https ou relativo)
             if (!preg_match('/^(https?:\/\/|\/|#)/i', $url)) {
                 $url = 'https://' . $url;
             }
             $cleanUrl = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            return "<a href=\"{$cleanUrl}\">{$linkText}</a>";
+            $token = '%%LP_INLINE_LINK_' . count($linkPlaceholders) . '%%';
+            $linkPlaceholders[$token] = "<a href=\"{$cleanUrl}\">{$linkText}</a>";
+            return $token;
         }, $text) ?? $text;
 
-        // 2. Negrito: **texto** ou __texto__
-        $text = preg_replace('/\*\*(.*?)\*\*/s', '<strong>$1</strong>', $text) ?? $text;
-        $text = preg_replace('/__(.*?)__/s', '<strong>$1</strong>', $text) ?? $text;
+        // 3. Negrito e Itálico
+        $text = self::parseEmphasis($text);
 
-        // 3. Itálico: *texto* ou _texto_ (evitando conflito com tags HTML)
-        $text = preg_replace('/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/s', '<em>$1</em>', $text) ?? $text;
-        $text = preg_replace('/(?<!_)_(?!_)(.*?)(?<!_)_(?!_)/s', '<em>$1</em>', $text) ?? $text;
+        // 4. Restaurar links e código inline
+        if (!empty($linkPlaceholders)) {
+            $text = strtr($text, $linkPlaceholders);
+        }
+        if (!empty($codePlaceholders)) {
+            $text = strtr($text, $codePlaceholders);
+        }
+
+        return $text;
+    }
+
+    /**
+     * Aplica regras de negrito (** / __) e itálico (* / _) respeitando fronteiras de palavra
+     * para underscores, evitando corromper identificadores snake_case (ex.: proxy_admin, custom_code).
+     */
+    private static function parseEmphasis(string $text): string
+    {
+        // Negrito: **texto** ou __texto__
+        $text = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $text) ?? $text;
+        $text = preg_replace('/(?<![\p{L}\p{N}_])__(?=\S)(.+?)(?<=\S)__(?![\p{L}\p{N}_])/su', '<strong>$1</strong>', $text) ?? $text;
+
+        // Itálico: *texto* ou _texto_ (sem cruzar identificadores alfanuméricos com underscore)
+        $text = preg_replace('/(?<!\*)\*(?!\*)(?=\S)(.+?)(?<=\S)(?<!\*)\*(?!\*)/s', '<em>$1</em>', $text) ?? $text;
+        $text = preg_replace('/(?<![\p{L}\p{N}_])_(?!_)(?=\S)(.+?)(?<=\S)(?<!_)_(?![\p{L}\p{N}_])/su', '<em>$1</em>', $text) ?? $text;
 
         return $text;
     }

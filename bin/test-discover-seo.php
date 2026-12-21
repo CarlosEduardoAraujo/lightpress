@@ -270,10 +270,26 @@ assertDiscoverTest("Blog paginado emite canonical /blog/page/2/",
 
 $catMeta = Seo::renderMetaTags(null, $appConfig, ['type' => 'category', 'category' => ['slug' => 'formula-1', 'name' => 'Fórmula 1', 'description' => 'Cobertura F1'], 'page' => 1]);
 $tagMeta = Seo::renderMetaTags(null, $appConfig, ['type' => 'tag', 'tag_slug' => 'interlagos', 'tag_name' => 'Interlagos', 'page' => 1]);
-assertDiscoverTest("Categoria e Tag emitem canonical, description e max-image-preview:large",
+assertDiscoverTest("Categoria emite canonical/description e Tag emite noindex, follow",
     str_contains($catMeta, '<link rel="canonical" href="https://www.speedracing.com.br/categoria/formula-1/" />')
     && str_contains($catMeta, 'content="Cobertura F1"')
     && str_contains($tagMeta, '<link rel="canonical" href="https://www.speedracing.com.br/tag/interlagos/" />')
+    && str_contains($tagMeta, "content='noindex, follow'")
+);
+
+$citations = Seo::extractCitationsFromHtml(
+    '<p>Veja o <a href="https://github.com/BerriAI/litellm/security/advisories/GHSA-1234">GHSA</a>, <a href="https://www.speedracing.com.br/interno/">interno</a> e <a href="https://x.com/teste">X</a>.</p>',
+    'https://www.speedracing.com.br'
+);
+assertDiscoverTest("Seo::extractCitationsFromHtml extrai fontes primárias externas e ignora domínio próprio/redes sociais",
+    $citations === ['https://github.com/BerriAI/litellm/security/advisories/GHSA-1234']
+);
+
+\LightPress\Core\Settings::set('default_category', 'tecnologia');
+$customDefaultCat = \LightPress\Core\PostService::getDefaultCategory();
+\LightPress\Core\Settings::set('default_category', 'geral');
+assertDiscoverTest("PostService::getDefaultCategory() lê default_category configurável via Settings",
+    $customDefaultCat === 'tecnologia' && \LightPress\Core\PostService::getDefaultCategory() === 'geral'
 );
 
 $pageRow = [

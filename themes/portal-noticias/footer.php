@@ -63,7 +63,7 @@ $footerInitialIsDark = ($footerDefaultColorMode !== 'light');
                 <div class="flex flex-col gap-1 text-center sm:text-left">
                     <span>© 2002–<?= date('Y') ?> <?= Security::e((string)ThemeManager::option('footer_copyright_company', ($config['app']['name'] ?? 'SpeedRacing') . ' Comunicação Ltda.')) ?> Todos os direitos reservados.</span>
                     <span>
-                        <a href="https://suainternet.com" target="_blank" rel="noopener noreferrer" class="hover:text-pure-white hover:underline transition-colors">Powered by Light Press - SuaInternet.COM</a>
+                        <a href="https://suainternet.com" target="_blank" rel="noopener noreferrer nofollow" class="hover:text-pure-white hover:underline transition-colors">Powered by Light Press - SuaInternet.COM</a>
                     </span>
                 </div>
                 <div class="flex flex-wrap items-center justify-center sm:justify-end gap-space-md">

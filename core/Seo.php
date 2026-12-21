@@ -160,6 +160,7 @@ class Seo
             $keywords = '';
             $imgDimensions = null;
             $imageAlt = "#{$tagName}";
+            $robotsContent = 'noindex, follow';
             $emitCanonicalAndRobots = true;
         } elseif ($contextType === 'blog') {
             $pageNum = max(1, (int)($context['page'] ?? 1));
@@ -410,7 +411,7 @@ class Seo
             $publishedIso = date('c', $tsPub);
             $modifiedIso = date('c', $tsMod);
 
-            $categorySlug = trim((string)($post['category'] ?? 'geral'));
+            $categorySlug = trim((string)($post['category'] ?? PostService::getDefaultCategory()));
             $categoryLabel = self::resolveCategoryName($categorySlug);
 
             // 3. BreadcrumbList para Artigo (4 níveis em temas corporate; 3 níveis em temas news)
@@ -533,10 +534,16 @@ class Seo
                 }
             }
 
+            // Fontes primárias citadas no corpo do artigo -> citation (E-E-A-T)
+            $contentHtml = (string)($post['content_html'] ?? '');
+            $citations = self::extractCitationsFromHtml($contentHtml, $canonicalOrigin);
+            if (!empty($citations)) {
+                $article['citation'] = $citations;
+            }
+
             $graph[] = $article;
 
             // 6. FAQPage Node (somente se houver blocos <details> visíveis no HTML)
-            $contentHtml = (string)($post['content_html'] ?? '');
             $faqs = BlockCompiler::extractFaqsFromHtml($contentHtml);
             if (!empty($faqs)) {
                 $mainEntity = [];
@@ -835,5 +842,68 @@ class Seo
             $cached = [];
         }
         return $cached;
+    }
+
+    /**
+     * Extrai URLs externas de fontes citadas no corpo HTML do artigo para o campo `citation` do NewsArticle JSON-LD.
+     * Ignora links internos do próprio domínio, redes sociais genéricas de compartilhamento e URLs inválidas.
+     *
+     * @return list<string>
+     */
+    public static function extractCitationsFromHtml(string $html, string $canonicalOrigin): array
+    {
+        if (trim($html) === '' || stripos($html, 'href=') === false) {
+            return [];
+        }
+
+        $originHost = strtolower((string)(parse_url($canonicalOrigin, PHP_URL_HOST) ?: ''));
+        $originHostNoWww = preg_replace('/^www\./i', '', $originHost) ?? $originHost;
+
+        $excludedHosts = [
+            'wa.me',
+            'api.whatsapp.com',
+            't.me',
+            'twitter.com',
+            'x.com',
+            'facebook.com',
+            'www.facebook.com',
+            'instagram.com',
+            'www.instagram.com',
+            'linkedin.com',
+            'www.linkedin.com',
+            'youtube.com',
+            'www.youtube.com',
+            'youtu.be',
+        ];
+
+        $citations = [];
+        if (preg_match_all('~<a\b[^>]*\bhref=(["\'])(https?://[^"\']+)\1~i', $html, $matches)) {
+            foreach ($matches[2] as $rawHref) {
+                $safeUrl = BlockCompiler::sanitizeUrl(html_entity_decode($rawHref, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($safeUrl === '') {
+                    continue;
+                }
+                $decodedUrl = html_entity_decode($safeUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $host = strtolower((string)(parse_url($decodedUrl, PHP_URL_HOST) ?: ''));
+                if ($host === '') {
+                    continue;
+                }
+                $hostNoWww = preg_replace('/^www\./i', '', $host) ?? $host;
+                if ($originHostNoWww !== '' && $hostNoWww === $originHostNoWww) {
+                    continue;
+                }
+                if (in_array($host, $excludedHosts, true) || in_array($hostNoWww, $excludedHosts, true)) {
+                    continue;
+                }
+                if (!in_array($decodedUrl, $citations, true)) {
+                    $citations[] = $decodedUrl;
+                }
+                if (count($citations) >= 15) {
+                    break;
+                }
+            }
+        }
+
+        return $citations;
     }
 }

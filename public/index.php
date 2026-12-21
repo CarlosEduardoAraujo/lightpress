@@ -340,6 +340,18 @@ $router->get('/categoria/{slug}/', function (array $params) use ($config): void 
             [$categorySlug, $nowUtc]
         );
     }, 'posts');
+
+    if ($totalPosts === 0) {
+        if (!headers_sent()) {
+            header('X-Accel-Expires: 60');
+            http_response_code(404);
+        }
+        $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
+        require ThemeManager::getTemplateFile('404.php');
+        return;
+    }
+
     $totalPages = (int)ceil($totalPosts / $perPage);
     $currentPage = 1;
 
@@ -580,12 +592,25 @@ $router->get('/busca/page/{page}/', function (array $params) use ($router): void
 // Rota 5b: Listagem por Tag (/tag/{tag}/)
 $router->get('/tag/{tag}/', function (array $params) use ($config): void {
     header('X-Accel-Expires: 300'); // TTL 5m FastCGI Cache (LP-09)
-    $tagRaw = $params['tag'] ?? '';
+    $tagRaw = (string)($params['tag'] ?? '');
     $nowUtc = gmdate('Y-m-d H:i:s');
     $perPage = 12;
 
     $tagClean = trim(str_replace('-', ' ', $tagRaw));
-    $tagCacheData = ObjectCache::remember("tag_page:{$tagRaw}:p1", 300, static function () use ($tagRaw, $tagClean, $nowUtc, $perPage): array {
+    if ($tagClean === '') {
+        if (!headers_sent()) {
+            header('X-Accel-Expires: 60');
+            http_response_code(404);
+        }
+        $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
+        require ThemeManager::getTemplateFile('404.php');
+        return;
+    }
+
+    $tagCacheKey = "tag_page:{$tagRaw}:p1";
+    $tagCacheData = ObjectCache::get($tagCacheKey, 'posts');
+    if (!is_array($tagCacheData)) {
         $isSqlite = Database::getDriver() === 'sqlite';
         $useFulltext = false;
         $boolQuery = '';
@@ -672,11 +697,27 @@ $router->get('/tag/{tag}/', function (array $params) use ($config): void {
             );
         }
 
-        return ['total' => $totalPosts, 'posts' => $posts];
-    }, 'posts');
+        $tagCacheData = ['total' => $totalPosts, 'posts' => $posts];
+        // Evita poluição de cache com tags inexistentes/vazias (AUD-SEC-03)
+        if ($totalPosts > 0) {
+            ObjectCache::set($tagCacheKey, $tagCacheData, 'posts', 300);
+        }
+    }
 
     $totalPosts = (int)$tagCacheData['total'];
     $posts = $tagCacheData['posts'];
+
+    if ($totalPosts === 0 || empty($posts)) {
+        if (!headers_sent()) {
+            header('X-Accel-Expires: 60');
+            http_response_code(404);
+        }
+        $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
+        require ThemeManager::getTemplateFile('404.php');
+        return;
+    }
+
     $totalPages = (int)ceil($totalPosts / $perPage);
     $currentPage = 1;
 
@@ -701,6 +742,17 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
     $nowUtc = gmdate('Y-m-d H:i:s');
 
     $tagClean = trim(str_replace('-', ' ', $tagRaw));
+    if ($tagClean === '') {
+        if (!headers_sent()) {
+            header('X-Accel-Expires: 60');
+            http_response_code(404);
+        }
+        $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
+        $seoContext = ['type' => '404'];
+        require ThemeManager::getTemplateFile('404.php');
+        return;
+    }
+
     $fetchTagPage = static function () use ($tagRaw, $tagClean, $page, $perPage, $nowUtc): array {
         $isSqlite = Database::getDriver() === 'sqlite';
         $useFulltext = false;
@@ -795,15 +847,23 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
         return ['total' => $totalPosts, 'posts' => $posts];
     };
 
-    $tagCacheData = ($page <= 5)
-        ? ObjectCache::remember("tag_page:{$tagRaw}:p{$page}", 300, $fetchTagPage, 'posts')
-        : $fetchTagPage();
+    $tagCacheKey = "tag_page:{$tagRaw}:p{$page}";
+    $tagCacheData = ($page <= 5) ? ObjectCache::get($tagCacheKey, 'posts') : false;
+    if (!is_array($tagCacheData)) {
+        $tagCacheData = $fetchTagPage();
+        if ($page <= 5 && (int)$tagCacheData['total'] > 0 && !empty($tagCacheData['posts'])) {
+            ObjectCache::set($tagCacheKey, $tagCacheData, 'posts', 300);
+        }
+    }
 
     $totalPosts = (int)$tagCacheData['total'];
     $totalPages = max(1, (int)ceil($totalPosts / $perPage));
 
-    if ($page > $totalPages) {
-        http_response_code(404);
+    if ($totalPosts === 0 || $page > $totalPages || empty($tagCacheData['posts'])) {
+        if (!headers_sent()) {
+            header('X-Accel-Expires: 60');
+            http_response_code(404);
+        }
         $pageTitle = "Página Não Encontrada - " . $config['app']['name'];
         $seoContext = ['type' => '404'];
         require ThemeManager::getTemplateFile('404.php');
@@ -1381,7 +1441,18 @@ $router->get('/sitemap-main.xml', function () use ($config): void {
     $canonicalOrigin = rtrim($config['app']['canonical_origin'] ?? 'http://localhost:8080', '/');
 
     $categories = ObjectCache::remember('sitemap_main_categories', 300, function (): array {
-        return Database::fetchAll("SELECT slug FROM categories WHERE is_active = 1 ORDER BY name ASC");
+        $nowUtc = gmdate('Y-m-d H:i:s');
+        return Database::fetchAll(
+            "SELECT c.slug
+             FROM categories c
+             WHERE c.is_active = 1
+               AND EXISTS (
+                   SELECT 1 FROM posts p
+                   WHERE p.category = c.slug AND p.status = 'published' AND p.published_at <= ?
+               )
+             ORDER BY c.name ASC",
+            [$nowUtc]
+        );
     }, 'categories');
 
     $pages = ObjectCache::remember('sitemap_main_pages', 300, function (): array {

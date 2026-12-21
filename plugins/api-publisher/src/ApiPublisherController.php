@@ -204,7 +204,7 @@ final class ApiPublisherController
             'title' => $title,
             'slug' => $slug !== '' ? $slug : null,
             'summary' => $summary !== '' ? $summary : null,
-            'category' => 'geral', // Categoria automática de triagem
+            'category' => \LightPress\Core\PostService::getDefaultCategory(), // Categoria automática de triagem
             'tags' => $cleanTags,
             'content_json' => $contentJson,
             'content_html' => $contentHtml,

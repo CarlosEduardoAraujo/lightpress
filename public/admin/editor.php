@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = Security::getSafeString($_POST, 'form_action', 'save_draft');
         $title = Security::getSafeString($_POST, 'title');
         $slug = Security::getSafeString($_POST, 'slug');
-        $category = Security::getSafeString($_POST, 'category', 'geral');
+        $category = Security::getSafeString($_POST, 'category', PostService::getDefaultCategory());
         $tags = Security::getSafeString($_POST, 'tags');
         $summary = Security::getSafeString($_POST, 'summary');
         $featuredImageRaw = Security::getSafeString($_POST, 'featured_image');

@@ -195,7 +195,7 @@
     "author_box_bio": {
       "type": "textarea",
       "label": "Biografia Padrão do Autor (Opcional)",
-      "default": "Especialista em tecnologia e fundador da SuaInternet.COM. Com sólida experiência em desenvolvimento de software e inteligência artificial, dedica-se a criar soluções de alta performance e sites otimizados que conectam marcas a resultados. Entusiasta de sistemas Linux e automação, partilha aqui análises técnicas e tendências do ecossistema digital.",
+      "default": "Fundador da SuaInternet.COM e criador do LightPress CMS. Atua diariamente em engenharia web, Nginx, Redis, PHP, bancos de dados, otimização de performance, segurança de aplicações e infraestrutura em nuvem.",
       "description": "Referência opcional de biografia; nos artigos é exibida a biografia cadastrada no perfil do autor em Usuários."
     }
   }

@@ -47,7 +47,7 @@ foreach ($partnerSlots as $slot):
         <span>Publicidade</span>
         <span class="text-racing-red-text dark:text-racing-red-text-dark font-bold">Parceiro Oficial</span>
     </div>
-    <a href="<?= Security::e($slot['url']) ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer sponsored"' : '' ?> class="w-full block rounded-lg overflow-hidden group shadow-2xs hover:opacity-95 transition-opacity" title="<?= Security::e($slot['alt']) ?>">
+    <a href="<?= Security::e($slot['url']) ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer nofollow sponsored"' : '' ?> class="w-full block rounded-lg overflow-hidden group shadow-2xs hover:opacity-95 transition-opacity" title="<?= Security::e($slot['alt']) ?>">
         <picture>
             <img src="<?= Security::e($slot['image']) ?>" alt="<?= Security::e($slot['alt']) ?>" width="<?= $slot['width'] ?>" height="<?= $slot['height'] ?>" class="w-full h-auto object-cover rounded-lg group-hover:scale-[1.02] transition-transform duration-300" loading="lazy">
         </picture>

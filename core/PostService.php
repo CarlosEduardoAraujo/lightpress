@@ -192,6 +192,21 @@ class PostService
 
 
     /**
+     * Retorna o slug da categoria padrão configurada para o site (multi-site safe).
+     * Fallback para 'geral' quando não configurada.
+     */
+    public static function getDefaultCategory(): string
+    {
+        try {
+            $raw = trim((string)Settings::get('default_category', 'geral'));
+            $slug = Security::slugify($raw);
+            return $slug !== '' ? $slug : 'geral';
+        } catch (\Throwable) {
+            return 'geral';
+        }
+    }
+
+    /**
      * Cria um novo artigo em modo rascunho (draft) com integridade transacional.
      * Insere concorrentemente a linha correspondente em `post_stats` com zero visualizações.
      *
@@ -226,7 +241,7 @@ class PostService
         $baseSlug = !empty($data['slug']) ? Security::slugify($data['slug']) : Security::slugify($title);
         $slug = $this->resolveUniqueSlug($baseSlug);
         $summary = $data['summary'] ?? null;
-        $category = !empty($data['category']) ? Security::slugify($data['category']) : 'geral';
+        $category = !empty($data['category']) ? Security::slugify($data['category']) : self::getDefaultCategory();
         $tags = $data['tags'] ?? null;
         $featuredImage = $data['featured_image'] ?? null;
         $featuredMediaId = $data['featured_media_id'] ?? null;

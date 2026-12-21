@@ -7,6 +7,41 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Correções de SEO Técnico, E-E-A-T, Parser Markdown e Categoria Padrão Configurável — 2026-12-21
+
+#### Corrigido
+- **Eliminação de Soft 404 e proteção contra erros 5xx em `/tag/` e `/categoria/` (`public/index.php`, `core/Seo.php`):**
+  - As rotas `/tag/{tag}/` e `/tag/{tag}/page/{page}/` agora retornam **HTTP `404`** (template `404.php` com `X-Accel-Expires: 60`) quando a tag for vazia ou possuir `0` artigos publicados, sem gravar cache negativo no `ObjectCache`/Redis.
+  - A rota `/categoria/{slug}/` passa a retornar **HTTP `404`** quando uma categoria ativa tiver `0` artigos publicados.
+  - Todas as páginas `/tag/.../` agora emitem `<meta name='robots' content='noindex, follow' />` em `Seo::renderMetaTags()` para evitar diluição do índice com páginas finas (*thin content*).
+  - `/sitemap-main.xml`, `/llms.txt` (`core/MarkdownExporter.php`) e a sidebar de `/blog/` (`themes/suainternet/blog.php`) filtram categorias para exibir apenas editorias ativas com pelo menos 1 artigo publicado.
+- **Rotas legadas do WordPress bloqueadas no Nginx (`nginx/lightpress.conf`, `nginx/speedracing-tunnel.conf`):**
+  - Adicionados blocos `location` retornando `404` imediato no Nginx (sem acionar PHP-FPM ou redirecionamentos) para `/wp-admin`, `/wp-includes`, `/wp-content/(themes|plugins|mu-plugins|upgrade|cache)`, `/xmlrpc.php`, `/wp-login.php` e `/wp-cron.php`, preservando `/wp-content/uploads/`.
+- **Bug crítico no parser Markdown e liberação de `<pre>`/`<code>` no compilador (`plugins/api-publisher/src/MarkdownParser.php`, `core/BlockCompiler.php`, `core/MarkdownExporter.php`):**
+  - `MarkdownParser::parse()` agora extrai blocos cercados ```` ```lang ... ``` ```` antes do split de parágrafos (preservando linhas em branco internas e escapando HTML para `<pre><code class="language-...">`).
+  - `MarkdownParser::parseInline()` isola código inline `` `...` `` e links `[texto](url)` em placeholders **antes** das regras de negrito/itálico e aplica fronteiras de palavra (`(?<![\p{L}\p{N}_])`) para `_..._` e `__...__`, impedindo que identificadores `snake_case` (como `disable_spend_logs`, `proxy_admin`, `custom_code` e `general_settings.parse_request_body_like_route`) sejam corrompidos em `<em>`.
+  - `BlockCompiler::sanitizeHtml()`, `htmlToBlocks()` e `compile()` passam a aceitar e preservar `<pre>`, `<code>` (com whitelist estrita de classes `language-*`) e blocos do tipo `'code'`; `MarkdownExporter` preserva a linguagem na exportação `.md`.
+
+#### Adicionado
+- **Categoria padrão configurável multi-site (`core/PostService.php`, `public/admin/categories.php`, `public/admin/editor.php`, `plugins/api-publisher/`, `core/Seo.php`):**
+  - Adicionado `PostService::getDefaultCategory()` lendo `Settings::get('default_category', 'geral')`, substituindo referências hardcoded a `'geral'` em todo o core, editor e `api-publisher`.
+  - Adicionado botão **Tornar Padrão** (POST com CSRF) em `/admin/categories.php`, permitindo definir qualquer categoria ativa (ex.: `tecnologia`) como padrão e liberar a desativação/exclusão segura de `/categoria/geral/`.
+- **Campo `citation` automático no `NewsArticle` JSON-LD (`core/Seo.php`):**
+  - Implementado `Seo::extractCitationsFromHtml()` para extrair URLs externas de fontes primárias citadas no corpo do artigo (ignorando o domínio próprio e links genéricos de compartilhamento social) e popular `citation` no grafo JSON-LD.
+- **Melhorias editoriais e de escaneabilidade técnica no tema `suainternet` (`themes/suainternet/post.php`, `themes/suainternet/theme.json`, `themes/suainternet/assets/css/custom.css`, `themes/suainternet/assets/js/suainternet.js`):**
+  - Imagem destacada envolvida em `<figure>` com `<figcaption>`, priorizando o `alt` real da tabela `media` via `ImageProcessor::getImageDescription()`.
+  - Box **Sobre o Autor** atualizado com link para `Política Editorial e Correções` (`/sobre-e-editorial/`) e bio técnica alinhada em `theme.json`.
+  - Bloco contextual de **Ferramentas Gratuitas & Serviços** adicionado à sidebar dos artigos.
+  - Botão **Copiar** (100% compatível com CSP estrita) injetado automaticamente em blocos `.si-prose pre` e wrapper `.si-table-wrap` com rolagem horizontal para tabelas em mobile (sincronizados em `public/assets/themes/suainternet/`).
+
+#### Alterado
+- **Links *sitewide* do tema `portal-noticias` (`themes/portal-noticias/footer.php`, `themes/portal-noticias/partials/partner-banners.php`):**
+  - Adicionado `nofollow` no link *sitewide* do rodapé (`rel="noopener noreferrer nofollow"`) e reforçado o atributo do banner de parceiro para `rel="noopener noreferrer nofollow sponsored"`.
+
+#### Testes
+- Adicionados testes automatizados em `plugins/api-publisher/tests/test-api-publisher.php` (13/13 aprovados, cobrindo blocos cercados ```` ``` ````, crases inline, identificadores `snake_case`, URLs com `_` e round-trip `BlockCompiler`) e `bin/test-discover-seo.php` (`noindex, follow` em `/tag/`, `Seo::extractCitationsFromHtml()` e `PostService::getDefaultCategory()`).
+- Validados `php -l` nos 14 arquivos PHP modificados, `php plugins/api-publisher/tests/test-api-e2e.php` (5/5), `php bin/test-feeds-news.php` (48/48) e retorno `HTTP 404` direto em `public/index.php` para `/tag/tag-inexistente-auditoria-2026/`.
+
 ### Ajustes Finos de Sitemap News e Autodiscovery RSS — 2026-12-18
 
 #### Corrigido

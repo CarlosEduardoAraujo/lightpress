@@ -49,9 +49,18 @@ class MarkdownExporter
             $lines[] = '';
         }
 
-        // Categorias Principais
+        // Categorias Principais (apenas ativas com ao menos 1 artigo publicado)
+        $nowUtc = gmdate('Y-m-d H:i:s');
         $categories = Database::fetchAll(
-            "SELECT slug, name FROM categories WHERE is_active = 1 ORDER BY name ASC"
+            "SELECT c.slug, c.name
+             FROM categories c
+             WHERE c.is_active = 1
+               AND EXISTS (
+                   SELECT 1 FROM posts p
+                   WHERE p.category = c.slug AND p.status = 'published' AND p.published_at <= ?
+               )
+             ORDER BY c.name ASC",
+            [$nowUtc]
         );
         if (!empty($categories)) {
             $lines[] = '## Categorias Principais';
@@ -68,7 +77,6 @@ class MarkdownExporter
         }
 
         // Artigos Recentes
-        $nowUtc = gmdate('Y-m-d H:i:s');
         $recentPosts = Database::fetchAll(
             "SELECT slug, title, summary
              FROM posts
@@ -402,8 +410,16 @@ class MarkdownExporter
         }
 
         if ($tag === 'pre') {
+            $lang = '';
+            $codeEls = $node->getElementsByTagName('code');
+            if ($codeEls->length > 0) {
+                $codeEl = $codeEls->item(0);
+                if ($codeEl instanceof DOMElement && preg_match('/\blanguage-([a-z0-9_+-]+)\b/i', $codeEl->getAttribute('class'), $lm)) {
+                    $lang = strtolower($lm[1]);
+                }
+            }
             $code = trim((string)$node->textContent);
-            return $code !== '' ? "```\n{$code}\n```" : '';
+            return $code !== '' ? "```{$lang}\n{$code}\n```" : '';
         }
 
         if ($tag === 'figure') {
