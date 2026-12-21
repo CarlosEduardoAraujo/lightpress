@@ -9,18 +9,19 @@ use LightPress\Core\Security;
 use LightPress\Core\Seo;
 use LightPress\Core\ThemeManager;
 
-// Categorias do menu (dinâmicas com cache, ordenadas por quantidade de notícias publicadas)
-$menuCategories = ObjectCache::remember('portal_noticias_menu_categories_by_count', 1800, function (): array {
+// Categorias do menu (dinâmicas com cache, ordenadas pelo volume publicado nos últimos 24 meses)
+$menuCategories = ObjectCache::remember('portal_noticias_menu_categories_recent_24m', 1800, function (): array {
     try {
         $nowUtc = gmdate('Y-m-d H:i:s');
+        $cutoff24m = gmdate('Y-m-d H:i:s', (int)strtotime('-24 months'));
         $rows = Database::fetchAll(
-            "SELECT c.slug, c.name, COUNT(p.id) AS total_posts
+            "SELECT c.slug, c.name, COUNT(p.id) AS recent_posts
              FROM categories c
-             LEFT JOIN posts p ON p.category = c.slug AND p.status = 'published' AND p.published_at <= ?
+             LEFT JOIN posts p ON p.category = c.slug AND p.status = 'published' AND p.published_at <= ? AND p.published_at >= ?
              WHERE c.is_active = 1
              GROUP BY c.id, c.slug, c.name
-             ORDER BY total_posts DESC, c.name ASC",
-            [$nowUtc]
+             ORDER BY recent_posts DESC, c.name ASC",
+            [$nowUtc, $cutoff24m]
         );
         if (!empty($rows)) {
             return $rows;
@@ -30,20 +31,33 @@ $menuCategories = ObjectCache::remember('portal_noticias_menu_categories_by_coun
 
     return [
         ['slug' => 'formula-1', 'name' => 'Fórmula 1'],
-        ['slug' => 'formula-2', 'name' => 'Fórmula 2'],
-        ['slug' => 'formula-e', 'name' => 'Fórmula E'],
+        ['slug' => 'nascar', 'name' => 'NASCAR'],
         ['slug' => 'indycar', 'name' => 'IndyCar'],
         ['slug' => 'stockcar', 'name' => 'Stock Car'],
-        ['slug' => 'nascar', 'name' => 'NASCAR'],
+        ['slug' => 'nacionais', 'name' => 'Nacionais'],
+        ['slug' => 'jogos', 'name' => 'Jogos'],
         ['slug' => 'endurance', 'name' => 'Le Mans / WEC'],
         ['slug' => 'motovelocidade', 'name' => 'Motovelocidade'],
     ];
 }, 'categories');
 
+// Reservar a barra principal para categorias core de motorsport/SimRacing (movendo 'geral' e 'carros' para "Mais")
+$secondaryOnlySlugs = ['geral', 'carros'];
+$primaryCandidates = [];
+$demotedCategories = [];
+foreach ($menuCategories as $catItem) {
+    $cSlug = strtolower((string)($catItem['slug'] ?? ''));
+    if (in_array($cSlug, $secondaryOnlySlugs, true)) {
+        $demotedCategories[] = $catItem;
+    } else {
+        $primaryCandidates[] = $catItem;
+    }
+}
+
 // Garantir visibilidade fixa das categorias de SimRacing/eSports/Jogos no menu principal
 $priorityNavSlugs = ['simracing', 'esports', 'jogos', 'games', 'automobilismo-virtual'];
-$primaryMenuCategories = array_slice($menuCategories, 0, 7);
-$moreMenuCategories = array_slice($menuCategories, 7);
+$primaryMenuCategories = array_slice($primaryCandidates, 0, 7);
+$moreMenuCategories = array_merge(array_slice($primaryCandidates, 7), $demotedCategories);
 $primarySlugs = array_column($primaryMenuCategories, 'slug');
 foreach ($moreMenuCategories as $idx => $catItem) {
     $cSlug = strtolower((string)($catItem['slug'] ?? ''));

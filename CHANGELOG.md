@@ -39,7 +39,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - **CRO na Sidebar, Navegação SimRacing, Miniaturas Responsivas e Header Mobile (`themes/portal-noticias/header.php`, `home.php`, `post.php`, `category.php`, `tag.php`, `author.php`, `search.php`, `partials/partner-banners.php`, `theme.json`):**
   - Removido o fallback hardcoded off-topic do livro na Amazon em `partner-banners.php` e `theme.json`, e removido o bloco placeholder vazio *"Anuncie Aqui"* da sidebar em `post.php`.
   - Ajustados os atributos `sizes` precisos (`(max-width: 639px) 96px, 112px` nos destaques secundários, `(max-width: 639px) 92vw, 192px` nos cards de feed, `80px` nas relacionadas da sidebar e `(max-width: 639px) 92vw, 260px` no *Continue Lendo*) + `decoding="async"` em todos os cards de `portal-noticias`, fazendo o navegador escolher a variante `-thumb` (`300w`) em vez de `-1024` (`1024w`) e eliminando ~500–800 KiB de sobrecarregamento apontados pelo PageSpeed Insights.
-  - Promovidas automaticamente categorias de SimRacing/eSports/Jogos para a barra principal de navegação (`$primaryMenuCategories`).
+  - Promovidas automaticamente categorias de SimRacing/eSports/Jogos e ordenada a barra principal de navegação (`$primaryMenuCategories`) pelo volume publicado nos últimos 24 meses (movendo `geral` e `carros` para o dropdown *"Mais"*), priorizando F1, NASCAR, IndyCar, Nacionais, Stock Car, Jogos e Endurance.
   - Enxugada a altura do cabeçalho fixo no mobile (`hidden md:block` na Top Strip e no ticker *Em Alta*; `<main>` ajustado para `pt-24 md:pt-44`) e recompilado o CSS Tailwind (`npm run build:css`).
 
 #### Testes
