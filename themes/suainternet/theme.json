@@ -33,19 +33,19 @@
     "hero_badge": {
       "type": "text",
       "label": "Badge Superior do Hero (Home)",
-      "default": "Próxima Geração de Tech",
+      "default": "Engenharia Web • Performance, Segurança & IA",
       "description": "Etiqueta animada exibida acima do título principal da Home."
     },
     "hero_title": {
       "type": "text",
       "label": "Título Principal do Hero (Home)",
-      "default": "Transformamos empresas em máquinas digitais de alta performance",
+      "default": "Aceleramos sites lentos e blindamos operações digitais de alta performance",
       "description": "Título de impacto exibido no topo da página inicial."
     },
     "hero_subtitle": {
       "type": "textarea",
       "label": "Subtítulo do Hero (Home)",
-      "default": "Especialistas em desenvolvimento de sites de alta performance, análise de dados preditiva e consultoria estratégica em Inteligência Artificial para empresas que buscam o topo.",
+      "default": "Especialistas em Core Web Vitals (Mobile 90+), segurança web com Cloudflare e Nginx, modernização de legado com IA e criação do LightPress CMS.",
       "description": "Texto descritivo abaixo do título principal da Home."
     },
     "hero_image": {
@@ -57,61 +57,61 @@
     "hero_primary_cta_text": {
       "type": "text",
       "label": "Botão Primário do Hero (Texto)",
-      "default": "Ver Nossos Serviços",
+      "default": "Solicitar Diagnóstico Gratuito",
       "description": "Texto do botão vermelho principal do Hero."
     },
     "hero_primary_cta_link": {
       "type": "url",
       "label": "Botão Primário do Hero (Link)",
-      "default": "/servicos/",
+      "default": "/otimizacao-core-web-vitals/#diagnostico",
       "description": "Destino do botão primário do Hero."
     },
     "hero_secondary_cta_text": {
       "type": "text",
       "label": "Botão Secundário do Hero (Texto)",
-      "default": "Agendar Consultoria",
+      "default": "Ver Nossos Serviços",
       "description": "Texto do botão secundário com borda no Hero."
     },
     "hero_secondary_cta_link": {
       "type": "url",
       "label": "Botão Secundário do Hero (Link)",
-      "default": "/contato/",
+      "default": "/servicos/",
       "description": "Destino do botão secundário do Hero."
     },
     "hero_stat_1_num": {
       "type": "text",
       "label": "Métrica 1 do Hero (Valor)",
-      "default": "50+",
+      "default": "100/100",
       "description": "Primeiro número de destaque no Hero."
     },
     "hero_stat_1_label": {
       "type": "text",
       "label": "Métrica 1 do Hero (Rótulo)",
-      "default": "Projetos",
+      "default": "PageSpeed (4 Pilares)",
       "description": "Rótulo da primeira métrica."
     },
     "hero_stat_2_num": {
       "type": "text",
       "label": "Métrica 2 do Hero (Valor)",
-      "default": "100%",
+      "default": "0.74 ms",
       "description": "Segundo número de destaque no Hero."
     },
     "hero_stat_2_label": {
       "type": "text",
       "label": "Métrica 2 do Hero (Rótulo)",
-      "default": "Satisfação",
+      "default": "TTFB FastCGI Cache",
       "description": "Rótulo da segunda métrica."
     },
     "hero_stat_3_num": {
       "type": "text",
       "label": "Métrica 3 do Hero (Valor)",
-      "default": "24/7",
+      "default": "48.8k+",
       "description": "Terceiro número de destaque no Hero."
     },
     "hero_stat_3_label": {
       "type": "text",
       "label": "Métrica 3 do Hero (Rótulo)",
-      "default": "Suporte",
+      "default": "Artigos em Produção",
       "description": "Rótulo da terceira métrica."
     },
     "show_recent_posts": {
@@ -168,10 +168,16 @@
       "default": "https://www.instagram.com/suainternetcom/",
       "description": "URL do perfil oficial no Instagram exibida no rodapé."
     },
+    "social_github_url": {
+      "type": "url",
+      "label": "Link do GitHub",
+      "default": "https://github.com/CarlosEduardoAraujo",
+      "description": "URL do perfil oficial no GitHub exibida no rodapé."
+    },
     "footer_description": {
       "type": "textarea",
       "label": "Descrição Institucional (Rodapé)",
-      "default": "Agência líder em soluções de Inteligência Artificial e desenvolvimento web de alta performance. Transformando o futuro digital hoje.",
+      "default": "Agência de Engenharia Web, Core Web Vitals, Segurança (Cloudflare/Nginx) e IA — atendimento em todo o Brasil.",
       "description": "Texto institucional exibido abaixo da marca no rodapé."
     },
     "footer_copyright": {

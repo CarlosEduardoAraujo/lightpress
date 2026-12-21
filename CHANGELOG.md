@@ -7,6 +7,23 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Refatoração CRO da Home, E-E-A-T no Rodapé e Schema de Portfólio (Fase 3) — 2026-12-21
+
+#### Adicionado
+- **Seção "Resultados Verificáveis em Produção" na Home (`themes/suainternet/home.php`):**
+  - Adicionados 3 cards com telemetria real de produção (*SpeedRacing & LightPress CMS*, *SuaInternet.COM Mobile & Desktop* e *Sua Tech Lab — Chat E2EE*) com links diretos para `/lightpress/`, `/otimizacao-core-web-vitals/`, `/sua-tech-lab-chat/` e `/portfolio/`.
+- **Schema `CollectionPage` + `ItemList` + `BreadcrumbList` em `/portfolio/` (`themes/suainternet/pages/page-portfolio.php`):**
+  - Integrado ao `@graph` principal via `$siWebPageReplacement` e `$siExtraGraphNodes` (listando os 6 cases como `CreativeWork` vinculados a `#organization`), além de `aria-label` e `.sr-only` descritivos nos links `"Ver Case Study"`.
+- **Ícone SVG inline `'github'` e link oficial no rodapé (`core/Icon.php`, `themes/suainternet/theme.json`, `themes/suainternet/footer.php`):**
+  - Adicionado ícone `'github'` em `Icon.php`, opção editável `social_github_url` em `theme.json` e botão oficial no rodapé de `suainternet`, reforçando a paridade de E-E-A-T com `Organization.sameAs`.
+
+#### Alterado
+- **Defaults de CRO e posicionamento na 1ª dobra da Home e rodapé (`themes/suainternet/theme.json`, `themes/suainternet/home.php`, `themes/suainternet/footer.php`):**
+  - Atualizados badge, H1, subtítulo, CTA primário (`Solicitar Diagnóstico Gratuito` → `/otimizacao-core-web-vitals/#diagnostico`) e métricas verificáveis (`100/100 PageSpeed`, `0.74 ms TTFB`, `48.8k+ Artigos em Produção`), além da descrição institucional com atendimento em todo o Brasil para desambiguação de marca.
+
+#### Testes
+- Validados `php -l` em `core/Icon.php`, `home.php`, `page-portfolio.php` e `footer.php`, JSON válido em `theme.json` e `php bin/test-agentic-browsing.php` (**20/20** aprovados).
+
 ### Unificação de Schema.org `@graph` (Fase 2) e CORS no Manifesto ARD — 2026-12-21
 
 #### Adicionado

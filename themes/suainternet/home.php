@@ -10,21 +10,21 @@ use LightPress\Core\ThemeManager;
 
 require __DIR__ . '/header.php';
 
-$heroBadge = (string)ThemeManager::option('hero_badge', 'Próxima Geração de Tech');
-$heroTitle = (string)ThemeManager::option('hero_title', 'Transformamos empresas em máquinas digitais de alta performance');
-$heroSubtitle = (string)ThemeManager::option('hero_subtitle', 'Especialistas em desenvolvimento de sites de alta performance, análise de dados preditiva e consultoria estratégica em Inteligência Artificial para empresas que buscam o topo.');
+$heroBadge = (string)ThemeManager::option('hero_badge', 'Engenharia Web • Performance, Segurança & IA');
+$heroTitle = (string)ThemeManager::option('hero_title', 'Aceleramos sites lentos e blindamos operações digitais de alta performance');
+$heroSubtitle = (string)ThemeManager::option('hero_subtitle', 'Especialistas em Core Web Vitals (Mobile 90+), segurança web com Cloudflare e Nginx, modernização de legado com IA e criação do LightPress CMS.');
 $heroImage = BlockCompiler::sanitizeImageUrl((string)ThemeManager::option('hero_image', '/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg')) ?: '/uploads/2026/02/pagina-home-fundo-direita-1024x576.jpg';
-$heroPrimaryText = (string)ThemeManager::option('hero_primary_cta_text', 'Ver Nossos Serviços');
-$heroPrimaryLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('hero_primary_cta_link', '/servicos/')) ?: '/servicos/';
-$heroSecondaryText = (string)ThemeManager::option('hero_secondary_cta_text', 'Agendar Consultoria');
-$heroSecondaryLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('hero_secondary_cta_link', '/contato/')) ?: '/contato/';
+$heroPrimaryText = (string)ThemeManager::option('hero_primary_cta_text', 'Solicitar Diagnóstico Gratuito');
+$heroPrimaryLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('hero_primary_cta_link', '/otimizacao-core-web-vitals/#diagnostico')) ?: '/otimizacao-core-web-vitals/#diagnostico';
+$heroSecondaryText = (string)ThemeManager::option('hero_secondary_cta_text', 'Ver Nossos Serviços');
+$heroSecondaryLink = BlockCompiler::sanitizeUrl((string)ThemeManager::option('hero_secondary_cta_link', '/servicos/')) ?: '/servicos/';
 
-$stat1Num = (string)ThemeManager::option('hero_stat_1_num', '50+');
-$stat1Label = (string)ThemeManager::option('hero_stat_1_label', 'Projetos');
-$stat2Num = (string)ThemeManager::option('hero_stat_2_num', '100%');
-$stat2Label = (string)ThemeManager::option('hero_stat_2_label', 'Satisfação');
-$stat3Num = (string)ThemeManager::option('hero_stat_3_num', '24/7');
-$stat3Label = (string)ThemeManager::option('hero_stat_3_label', 'Suporte');
+$stat1Num = (string)ThemeManager::option('hero_stat_1_num', '100/100');
+$stat1Label = (string)ThemeManager::option('hero_stat_1_label', 'PageSpeed (4 Pilares)');
+$stat2Num = (string)ThemeManager::option('hero_stat_2_num', '0.74 ms');
+$stat2Label = (string)ThemeManager::option('hero_stat_2_label', 'TTFB FastCGI Cache');
+$stat3Num = (string)ThemeManager::option('hero_stat_3_num', '48.8k+');
+$stat3Label = (string)ThemeManager::option('hero_stat_3_label', 'Artigos em Produção');
 
 $homeCtaTitle = (string)ThemeManager::option('home_cta_title', 'Pronto para acelerar seu crescimento digital?');
 $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais de 50 empresas que já transformaram seus negócios com a SuaInternet.COM.');
@@ -291,6 +291,71 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="max-w-7xl mx-auto px-6 py-12 lg:py-20" aria-labelledby="home-proof-heading">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+            <div class="space-y-2">
+                <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Engenharia Comprovada</span>
+                <h2 id="home-proof-heading" class="text-3xl md:text-4xl font-black tracking-tight text-white">
+                    Resultados Verificáveis em Produção
+                </h2>
+                <p class="text-muted text-base max-w-2xl">
+                    Sem promessas genéricas: telemetria real de projetos que rodam em produção sob alta demanda.
+                </p>
+            </div>
+            <a href="/portfolio/" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/15 bg-white/5 hover:bg-primary hover:border-primary text-white text-sm font-bold transition-all shrink-0 w-fit">
+                <span>Ver todos os casos</span>
+                <?= Icon::svg('arrow_forward', 'w-4 h-4', 16) ?>
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="glass-card rounded-2xl p-6 border border-white/10 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded">Portal Editorial • Migração</span>
+                    <span class="text-xs font-mono font-bold text-emerald-400">0.74 ms TTFB</span>
+                </div>
+                <h3 class="text-xl font-bold text-white">SpeedRacing &amp; LightPress CMS</h3>
+                <p class="text-muted text-sm leading-relaxed">
+                    Migração integral de 48.800+ artigos do WordPress para PHP 8.5 + Nginx FastCGI Cache, alcançando nota 100/100 nos 4 pilares do PageSpeed Insights.
+                </p>
+                <a href="/lightpress/" class="mt-auto text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1.5">
+                    <span>Explorar arquitetura LightPress</span>
+                    <?= Icon::svg('arrow_forward', 'w-3.5 h-3.5', 14) ?>
+                </a>
+            </div>
+
+            <div class="glass-card rounded-2xl p-6 border border-white/10 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded">Core Web Vitals • CrUX</span>
+                    <span class="text-xs font-mono font-bold text-emerald-400">100 / 100 / 100 / 100</span>
+                </div>
+                <h3 class="text-xl font-bold text-white">SuaInternet.COM (Mobile &amp; Desktop)</h3>
+                <p class="text-muted text-sm leading-relaxed">
+                    Avaliação CrUX aprovada na origem com LCP de 0,9s no Mobile, TBT 0 ms, CLS 0,001 e blindagem de cabeçalhos CSP/HSTS em produção.
+                </p>
+                <a href="/otimizacao-core-web-vitals/" class="mt-auto text-sm font-semibold text-emerald-400 hover:underline inline-flex items-center gap-1.5">
+                    <span>Otimizar meu site</span>
+                    <?= Icon::svg('arrow_forward', 'w-3.5 h-3.5', 14) ?>
+                </a>
+            </div>
+
+            <div class="glass-card rounded-2xl p-6 border border-white/10 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded">WebRTC &amp; IA Client-Side</span>
+                    <span class="text-xs font-mono font-bold text-emerald-400">60 FPS • 0% CPU</span>
+                </div>
+                <h3 class="text-xl font-bold text-white">Sua Tech Lab — Chat E2EE</h3>
+                <p class="text-muted text-sm leading-relaxed">
+                    Plataforma self-hosted de voz e streaming a 60 FPS com cancelamento neural de ruído (RNNoise WASM no navegador) e criptografia ponta a ponta.
+                </p>
+                <a href="/sua-tech-lab-chat/" class="mt-auto text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1.5">
+                    <span>Ver estudo de caso</span>
+                    <?= Icon::svg('arrow_forward', 'w-3.5 h-3.5', 14) ?>
+                </a>
             </div>
         </div>
     </section>

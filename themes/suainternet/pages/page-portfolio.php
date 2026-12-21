@@ -5,8 +5,6 @@ use LightPress\Core\ImageProcessor;
 use LightPress\Core\Security;
 use LightPress\Core\ThemeManager;
 
-require dirname(__DIR__) . '/header.php';
-
 $cases = [
     [
         'title' => 'LightPress CMS (Motor Open Source de Ultra Performance para Portais & Empresas)',
@@ -82,6 +80,57 @@ $cases = [
         ],
     ],
 ];
+
+$canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+$portfolioPageUrl = $canonicalOrigin . '/portfolio/';
+$portfolioListItems = [];
+foreach ($cases as $idx => $caseItem) {
+    $caseUrl = str_starts_with($caseItem['link'], 'http')
+        ? $caseItem['link']
+        : ($canonicalOrigin . $caseItem['link']);
+    $portfolioListItems[] = [
+        '@type' => 'ListItem',
+        'position' => $idx + 1,
+        'item' => [
+            '@type' => 'CreativeWork',
+            'name' => $caseItem['title'],
+            'description' => $caseItem['description'],
+            'url' => $caseUrl,
+            'creator' => ['@id' => $canonicalOrigin . '/#organization'],
+        ],
+    ];
+}
+$siWebPageReplacement = [
+    '@type' => 'CollectionPage',
+    '@id' => $portfolioPageUrl . '#webpage',
+    'url' => $portfolioPageUrl,
+    'name' => 'Portfólio e Casos de Sucesso — SuaInternet.COM',
+    'description' => 'Casos reais em alta performance web, LightPress CMS, WebRTC, IA, automação e otimização Core Web Vitals.',
+    'inLanguage' => 'pt-BR',
+    'isPartOf' => ['@id' => $canonicalOrigin . '/#website'],
+    'mainEntity' => ['@id' => $portfolioPageUrl . '#itemlist'],
+];
+$siExtraGraphNodes = [
+    [
+        '@type' => 'ItemList',
+        '@id' => $portfolioPageUrl . '#itemlist',
+        'name' => 'Projetos e Casos de Sucesso SuaInternet.COM',
+        'itemListElement' => $portfolioListItems,
+    ],
+    [
+        '@type' => 'BreadcrumbList',
+        '@id' => $portfolioPageUrl . '#breadcrumb',
+        'itemListElement' => [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Portfólio', 'item' => $portfolioPageUrl],
+        ],
+    ],
+];
+if (isset($seoContext) && is_array($seoContext)) {
+    $seoContext['custom_breadcrumb'] = true;
+}
+
+require dirname(__DIR__) . '/header.php';
 ?>
 
 <div class="max-w-7xl mx-auto px-6 py-20">
@@ -154,8 +203,9 @@ $cases = [
                     <div class="flex items-center justify-between mt-4">
                         <a href="<?= Security::e($item['link']) ?>"
                            <?= !empty($item['external']) ? 'target="_blank" rel="noopener noreferrer"' : '' ?>
+                           aria-label="Ver Case Study: <?= Security::e($item['title']) ?>"
                            class="flex items-center gap-2 text-primary font-bold hover:gap-4 transition-all">
-                            <span>Ver Case Study</span>
+                            <span>Ver Case Study<span class="sr-only">: <?= Security::e($item['title']) ?></span></span>
                             <span class="material-symbols-outlined">arrow_forward</span>
                         </a>
                     </div>

@@ -15,7 +15,8 @@ $contactEmail = (string)ThemeManager::option('contact_email', 'contato@suaintern
 $youtubeUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('social_youtube_url', 'https://www.youtube.com/@carloseduardoaraujo')) ?: 'https://www.youtube.com/@carloseduardoaraujo';
 $techLabUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('social_techlab_url', 'https://chat.suatechlab.com.br/?invite=inv_1jsndp')) ?: 'https://chat.suatechlab.com.br/?invite=inv_1jsndp';
 $InstagramUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('social_instagram_url', 'https://www.instagram.com/suainternetcom/')) ?: 'https://www.instagram.com/suainternetcom/';
-$footerDesc = (string)ThemeManager::option('footer_description', 'Agência líder em soluções de Inteligência Artificial e desenvolvimento web de alta performance. Transformando o futuro digital hoje.');
+$githubUrl = BlockCompiler::sanitizeUrl((string)ThemeManager::option('social_github_url', 'https://github.com/CarlosEduardoAraujo')) ?: 'https://github.com/CarlosEduardoAraujo';
+$footerDesc = (string)ThemeManager::option('footer_description', 'Agência de Engenharia Web, Core Web Vitals, Segurança (Cloudflare/Nginx) e IA — atendimento em todo o Brasil.');
 $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInternet.COM. Todos os direitos reservados. Elevando o padrão da tecnologia digital.');
 ?>
 </main>
@@ -33,7 +34,10 @@ $footerCopy = (string)ThemeManager::option('footer_copyright', '© 2026 SuaInter
                 <p class="text-muted text-sm leading-relaxed">
                     <?= Security::e($footerDesc) ?>
                 </p>
-                <div class="flex gap-4">
+                <div class="flex flex-wrap gap-3">
+                    <a href="<?= Security::e($githubUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Perfil oficial no GitHub" class="h-10 w-10 rounded-lg border border-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all">
+                        <?= Icon::svg('github', 'w-5 h-5', 20) ?>
+                    </a>
                     <a href="<?= Security::e($youtubeUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Canal no YouTube" class="h-10 w-10 rounded-lg border border-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all">
                         <?= Icon::svg('live_tv', 'w-5 h-5', 20) ?>
                     </a>
