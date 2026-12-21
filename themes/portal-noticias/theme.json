@@ -62,14 +62,14 @@
     "partner_banner_2_image": {
       "type": "image",
       "label": "Imagem do 2º Banner Lateral de Parceiro",
-      "default": "/uploads/2026/11/2026-livro-um-bloqueio-de-natal-fa87ec09.avif",
-      "description": "Segundo banner exibido abaixo do banner principal na barra lateral (ex: 578x925 px)."
+      "default": "",
+      "description": "Segundo banner opcional exibido abaixo do banner principal na barra lateral."
     },
     "partner_banner_2_link": {
       "type": "url",
       "label": "Link do 2º Banner de Parceiro",
-      "default": "https://www.amazon.com.br/dp/B0H6B7GSRZ?ref_=litb_stb_nodl&nodl_android=1",
-      "description": "Destino ao clicar no segundo banner de parceiro."
+      "default": "",
+      "description": "Destino opcional ao clicar no segundo banner de parceiro."
     },
     "footer_badge_text": {
       "type": "text",
