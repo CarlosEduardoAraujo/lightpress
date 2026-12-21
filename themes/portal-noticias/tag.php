@@ -128,10 +128,11 @@ $tagSlug = Security::e(rawurlencode((string)($tagRaw ?? 'topico')));
                                 ?>
                                     <figure class="w-full h-full m-0 p-0 overflow-hidden">
                                         <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                             src="<?= Security::e($tagCardImg['src']) ?>"<?= !empty($tagCardImg['srcset']) ? ' srcset="' . Security::e($tagCardImg['srcset']) . '" sizes="' . Security::e($tagCardImg['sizes']) . '"' : '' ?>
+                                             src="<?= Security::e($tagCardImg['src']) ?>"<?= !empty($tagCardImg['srcset']) ? ' srcset="' . Security::e($tagCardImg['srcset']) . '" sizes="(max-width: 639px) 92vw, 192px"' : '' ?>
                                              alt="<?= Security::e($tagCardImg['alt']) ?>" 
                                              title="<?= Security::e($tagCardImg['title']) ?>" 
                                              width="192" height="128"
+                                             decoding="async"
                                              <?= $loadingAttr ?>>
                                     </figure>
                                 <?php else: ?>

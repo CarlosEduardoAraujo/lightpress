@@ -127,10 +127,11 @@ $categoryName = Security::e($category['name'] ?? 'Categoria');
                                 ?>
                                     <figure class="w-full h-full m-0 p-0 overflow-hidden">
                                         <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                             src="<?= Security::e($catCardImg['src']) ?>"<?= !empty($catCardImg['srcset']) ? ' srcset="' . Security::e($catCardImg['srcset']) . '" sizes="' . Security::e($catCardImg['sizes']) . '"' : '' ?>
+                                             src="<?= Security::e($catCardImg['src']) ?>"<?= !empty($catCardImg['srcset']) ? ' srcset="' . Security::e($catCardImg['srcset']) . '" sizes="(max-width: 639px) 92vw, 192px"' : '' ?>
                                              alt="<?= Security::e($catCardImg['alt']) ?>" 
                                              title="<?= Security::e($catCardImg['title']) ?>" 
                                              width="192" height="128"
+                                             decoding="async"
                                              <?= $loadingAttr ?>>
                                     </figure>
                                 <?php else: ?>

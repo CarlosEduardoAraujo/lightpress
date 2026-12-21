@@ -170,11 +170,11 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
                     ?>
                         <figure class="w-full h-full m-0 p-0 overflow-hidden">
                             <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                 src="<?= Security::e($secCardImg['src']) ?>"<?= !empty($secCardImg['srcset']) ? ' srcset="' . Security::e($secCardImg['srcset']) . '" sizes="' . Security::e($secCardImg['sizes']) . '"' : '' ?>
+                                 src="<?= Security::e($secCardImg['src']) ?>"<?= !empty($secCardImg['srcset']) ? ' srcset="' . Security::e($secCardImg['srcset']) . '" sizes="(max-width: 639px) 96px, 112px"' : '' ?>
                                  alt="<?= Security::e($secCardImg['alt']) ?>" 
                                  title="<?= Security::e($secCardImg['title']) ?>" 
                                  width="112" height="96"
-                                 loading="lazy">
+                                 loading="lazy" decoding="async">
                         </figure>
                     <?php else: ?>
                         <div class="w-full h-full flex items-center justify-center text-secondary text-xs">Sem foto</div>
@@ -210,11 +210,11 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
                         ?>
                             <figure class="w-full h-full m-0 p-0 overflow-hidden">
                                 <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                     src="<?= Security::e($feedCardImg['src']) ?>"<?= !empty($feedCardImg['srcset']) ? ' srcset="' . Security::e($feedCardImg['srcset']) . '" sizes="' . Security::e($feedCardImg['sizes']) . '"' : '' ?>
+                                     src="<?= Security::e($feedCardImg['src']) ?>"<?= !empty($feedCardImg['srcset']) ? ' srcset="' . Security::e($feedCardImg['srcset']) . '" sizes="(max-width: 639px) 92vw, 192px"' : '' ?>
                                      alt="<?= Security::e($feedCardImg['alt']) ?>" 
                                      title="<?= Security::e($feedCardImg['title']) ?>" 
                                      width="192" height="128"
-                                     loading="lazy">
+                                     loading="lazy" decoding="async">
                             </figure>
                         <?php else: ?>
                             <div class="w-full h-full flex items-center justify-center text-secondary dark:text-secondary-fixed-dim text-xs">Sem foto</div>

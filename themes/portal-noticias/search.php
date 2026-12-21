@@ -112,10 +112,11 @@ $searchQuery = Security::e($query ?? '');
                                 ?>
                                     <figure class="w-full h-full m-0 p-0 overflow-hidden">
                                         <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                             src="<?= Security::e($searchCardImg['src']) ?>"<?= !empty($searchCardImg['srcset']) ? ' srcset="' . Security::e($searchCardImg['srcset']) . '" sizes="' . Security::e($searchCardImg['sizes']) . '"' : '' ?>
+                                             src="<?= Security::e($searchCardImg['src']) ?>"<?= !empty($searchCardImg['srcset']) ? ' srcset="' . Security::e($searchCardImg['srcset']) . '" sizes="(max-width: 639px) 92vw, 192px"' : '' ?>
                                              alt="<?= Security::e($searchCardImg['alt']) ?>" 
                                              title="<?= Security::e($searchCardImg['title']) ?>" 
                                              width="192" height="128"
+                                             decoding="async"
                                              <?= $loadingAttr ?>>
                                     </figure>
                                 <?php else: ?>

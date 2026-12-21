@@ -125,10 +125,11 @@ $socials = [
                                     $loadingAttr = ($idx === 0) ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
                                 ?>
                                     <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                         src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="' . Security::e($cardImg['sizes']) . '"' : '' ?>
+                                         src="<?= Security::e($cardImg['src']) ?>"<?= !empty($cardImg['srcset']) ? ' srcset="' . Security::e($cardImg['srcset']) . '" sizes="(max-width: 639px) 92vw, 192px"' : '' ?>
                                          alt="<?= Security::e($cardImg['alt']) ?>"
                                          title="<?= Security::e($cardImg['title']) ?>"
                                          width="192" height="128"
+                                         decoding="async"
                                          <?= $loadingAttr ?>>
                                 <?php else: ?>
                                     <div class="w-full h-full flex items-center justify-center text-secondary text-xs">Sem foto</div>

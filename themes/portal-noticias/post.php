@@ -282,7 +282,7 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                                         <?php if (!empty($contItem['featured_image'])):
                                             $contImg = ImageProcessor::getResponsiveCardData((string)$contItem['featured_image'], (string)$contItem['title'], !empty($contItem['featured_media_id']) ? (string)$contItem['featured_media_id'] : null);
                                         ?>
-                                            <img src="<?= Security::e($contImg['src']) ?>" alt="<?= Security::e($contImg['alt']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" width="320" height="200" loading="lazy">
+                                            <img src="<?= Security::e($contImg['src']) ?>"<?= !empty($contImg['srcset']) ? ' srcset="' . Security::e($contImg['srcset']) . '" sizes="(max-width: 639px) 92vw, 260px"' : '' ?> alt="<?= Security::e($contImg['alt']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" width="320" height="200" loading="lazy" decoding="async">
                                         <?php endif; ?>
                                     </div>
                                     <h3 class="font-headline-sm text-body-sm font-semibold text-carbon-black dark:text-pure-white group-hover:text-racing-red-text dark:group-hover:text-racing-red-text-dark line-clamp-2 leading-snug">
@@ -368,7 +368,7 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                                         $relCardImg = ImageProcessor::getResponsiveCardData((string)$rel['featured_image'], (string)$rel['title'], !empty($rel['featured_media_id']) ? (string)$rel['featured_media_id'] : null);
                                     ?>
                                         <figure class="w-full h-full m-0 p-0 overflow-hidden">
-                                            <img alt="<?= Security::e($relCardImg['alt']) ?>" title="<?= Security::e($relCardImg['title']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="<?= Security::e($relCardImg['src']) ?>"<?= !empty($relCardImg['srcset']) ? ' srcset="' . Security::e($relCardImg['srcset']) . '" sizes="' . Security::e($relCardImg['sizes']) . '"' : '' ?> width="80" height="80" loading="lazy">
+                                            <img alt="<?= Security::e($relCardImg['alt']) ?>" title="<?= Security::e($relCardImg['title']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="<?= Security::e($relCardImg['src']) ?>"<?= !empty($relCardImg['srcset']) ? ' srcset="' . Security::e($relCardImg['srcset']) . '" sizes="80px"' : '' ?> width="80" height="80" loading="lazy" decoding="async">
                                         </figure>
                                     <?php else: ?>
                                         <div class="w-full h-full flex items-center justify-center text-[10px] text-secondary">Sem foto</div>
