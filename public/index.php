@@ -1633,6 +1633,7 @@ $router->get('/.well-known/ard.json', function () use ($config): void {
         header('X-Accel-Expires: 3600');
         header('Cache-Control: public, max-age=300, s-maxage=3600');
         header('Content-Type: application/json; charset=utf-8');
+        header('Access-Control-Allow-Origin: *');
         header('X-Content-Type-Options: nosniff');
     }
 

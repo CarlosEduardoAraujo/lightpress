@@ -7,6 +7,21 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Unificação de Schema.org `@graph` (Fase 2) e CORS no Manifesto ARD — 2026-12-21
+
+#### Adicionado
+- **Schema `Service` + `OfferCatalog` em `/servicos/` (`themes/suainternet/pages/page-servicos.php`):**
+  - Adicionados nós `Service`, `OfferCatalog` (listando os 8 serviços com vínculo `@id` para `#organization`) e `BreadcrumbList` integrados ao `@graph` principal via `$siExtraGraphNodes`.
+- **Header `Access-Control-Allow-Origin: *` em `/.well-known/ard.json` (`public/index.php`):**
+  - Liberado acesso CORS público de leitura ao manifesto Agentic Resource Discovery (ARD) para evitar falhas de validação em agentes e no Lighthouse Mobile (`Agentic Browsing`).
+
+#### Alterado
+- **Unificação de JSON-LD `@graph` em todas as páginas comerciais e ferramentas (`themes/suainternet/pages/`):**
+  - Migradas `page-otimizacao-core-web-vitals.php`, `page-lightpress.php` (incluindo `codeRepository` do GitHub em `SoftwareApplication`), `page-criacao-de-sites-para-advogados.php`, `page-criacao-de-sites-para-medicos.php`, `page-modernizacao-de-legado-com-ia.php`, `page-conversor-jpg-webp.php`, `page-upscaler-imagem.php` e `page-gerador-de-senhas-seguras.php` de blocos `<script type="application/ld+json">` duplicados em `$extraHeadHtml` para `$siExtraGraphNodes`, consolidando 100% das entidades (`WebSite`, `Organization`, `WebPage`, `Service`/`SoftwareApplication`/`WebApplication`, `BreadcrumbList` e `FAQPage`) em um único grafo JSON-LD conectado por `@id`.
+
+#### Testes
+- Validados `php -l` em todos os 10 arquivos PHP modificados na Fase 2.
+
 ### Auditoria SEO Técnico, Core Web Vitals, GEO e CRO (Fase 1) — 2026-12-21
 
 #### Corrigido

@@ -5,34 +5,27 @@ use LightPress\Core\ImageProcessor;
 
 $canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
 $medPageUrl = $canonicalOrigin . '/criacao-de-sites-para-medicos/';
-$medSchema = [
-    '@context' => 'https://schema.org',
-    '@graph' => [
-        [
-            '@type' => 'Service',
-            '@id' => $medPageUrl . '#service',
-            'name' => 'Criação de Sites para Médicos e Clínicas',
-            'serviceType' => 'Desenvolvimento Web e SEO Médico',
-            'url' => $medPageUrl,
-            'provider' => ['@id' => $canonicalOrigin . '/#organization'],
-            'areaServed' => 'BR',
-            'description' => 'Desenvolvimento de sites de alta performance para médicos, consultórios e clínicas com conformidade às normas do CFM e foco em conversão.',
-        ],
-        [
-            '@type' => 'BreadcrumbList',
-            '@id' => $medPageUrl . '#breadcrumb',
-            'itemListElement' => [
-                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
-                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Serviços', 'item' => $canonicalOrigin . '/servicos/'],
-                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Sites para Médicos', 'item' => $medPageUrl],
-            ],
+$siExtraGraphNodes = [
+    [
+        '@type' => 'Service',
+        '@id' => $medPageUrl . '#service',
+        'name' => 'Criação de Sites para Médicos e Clínicas',
+        'serviceType' => 'Desenvolvimento Web e SEO Médico',
+        'url' => $medPageUrl,
+        'provider' => ['@id' => $canonicalOrigin . '/#organization'],
+        'areaServed' => 'BR',
+        'description' => 'Desenvolvimento de sites de alta performance para médicos, consultórios e clínicas com conformidade às normas do CFM e foco em conversão.',
+    ],
+    [
+        '@type' => 'BreadcrumbList',
+        '@id' => $medPageUrl . '#breadcrumb',
+        'itemListElement' => [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Serviços', 'item' => $canonicalOrigin . '/servicos/'],
+            ['@type' => 'ListItem', 'position' => 3, 'name' => 'Sites para Médicos', 'item' => $medPageUrl],
         ],
     ],
 ];
-$medJson = json_encode($medSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-if ($medJson !== false) {
-    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $medJson . "\n</script>";
-}
 if (isset($seoContext) && is_array($seoContext)) {
     $seoContext['custom_breadcrumb'] = true;
 }

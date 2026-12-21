@@ -8,19 +8,18 @@ $canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https:/
 $lpPageUrl = $canonicalOrigin . '/lightpress/';
 $githubRepoUrl = 'https://github.com/CarlosEduardoAraujo/lightpress';
 
-$lpSchema = [
-    '@context' => 'https://schema.org',
-    '@graph' => [
-        [
-            '@type' => 'SoftwareApplication',
-            '@id' => $lpPageUrl . '#software',
-            'name' => 'LightPress CMS',
-            'applicationCategory' => 'WebApplication',
-            'applicationSubCategory' => 'Content Management System (CMS)',
-            'operatingSystem' => 'Linux, Nginx, PHP 8.4, PHP 8.5',
-            'softwareVersion' => '1.0',
-            'url' => $lpPageUrl,
-            'downloadUrl' => $githubRepoUrl,
+$siExtraGraphNodes = [
+    [
+        '@type' => 'SoftwareApplication',
+        '@id' => $lpPageUrl . '#software',
+        'name' => 'LightPress CMS',
+        'applicationCategory' => 'WebApplication',
+        'applicationSubCategory' => 'Content Management System (CMS)',
+        'operatingSystem' => 'Linux, Nginx, PHP 8.4, PHP 8.5',
+        'softwareVersion' => '1.0',
+        'url' => $lpPageUrl,
+        'downloadUrl' => $githubRepoUrl,
+        'codeRepository' => $githubRepoUrl,
             'author' => ['@id' => $canonicalOrigin . '/#organization'],
             'publisher' => ['@id' => $canonicalOrigin . '/#organization'],
             'isAccessibleForFree' => true,
@@ -105,13 +104,7 @@ $lpSchema = [
                 ],
             ],
         ],
-    ],
-];
-
-$lpJson = json_encode($lpSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-if ($lpJson !== false) {
-    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $lpJson . "\n</script>";
-}
+    ];
 if (isset($seoContext) && is_array($seoContext)) {
     $seoContext['custom_breadcrumb'] = true;
 }

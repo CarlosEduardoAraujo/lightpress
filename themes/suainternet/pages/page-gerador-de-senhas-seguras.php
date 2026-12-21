@@ -6,34 +6,29 @@ use LightPress\Core\ThemeManager;
 
 $canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
 $pwdPageUrl = $canonicalOrigin . '/gerador-de-senhas-seguras/';
-$pwdSchema = [
-    '@context' => 'https://schema.org',
-    '@graph' => [
-        [
-            '@type' => 'WebApplication',
-            '@id' => $pwdPageUrl . '#app',
-            'name' => 'Gerador de Senhas Fortes e Seguras - SuaInternet.COM',
-            'url' => $pwdPageUrl,
-            'applicationCategory' => 'SecurityApplication',
-            'operatingSystem' => 'All',
-            'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'],
-            'description' => 'Gerador gratuito de senhas fortes e aleatórias com processamento 100% local no navegador.',
-        ],
-        [
-            '@type' => 'BreadcrumbList',
-            '@id' => $pwdPageUrl . '#breadcrumb',
-            'itemListElement' => [
-                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
-                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Ferramentas', 'item' => $canonicalOrigin . '/ferramentas/'],
-                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Gerador de Senhas Seguras', 'item' => $pwdPageUrl],
-            ],
+$siExtraGraphNodes = [
+    [
+        '@type' => 'WebApplication',
+        '@id' => $pwdPageUrl . '#app',
+        'name' => 'Gerador de Senhas Fortes e Seguras - SuaInternet.COM',
+        'url' => $pwdPageUrl,
+        'applicationCategory' => 'SecurityApplication',
+        'operatingSystem' => 'All',
+        'inLanguage' => 'pt-BR',
+        'provider' => ['@id' => $canonicalOrigin . '/#organization'],
+        'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'],
+        'description' => 'Gerador gratuito de senhas fortes e aleatórias com processamento 100% local no navegador.',
+    ],
+    [
+        '@type' => 'BreadcrumbList',
+        '@id' => $pwdPageUrl . '#breadcrumb',
+        'itemListElement' => [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Ferramentas', 'item' => $canonicalOrigin . '/ferramentas/'],
+            ['@type' => 'ListItem', 'position' => 3, 'name' => 'Gerador de Senhas Seguras', 'item' => $pwdPageUrl],
         ],
     ],
 ];
-$pwdJson = json_encode($pwdSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-if ($pwdJson !== false) {
-    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $pwdJson . "\n</script>";
-}
 if (isset($seoContext) && is_array($seoContext)) {
     $seoContext['custom_breadcrumb'] = true;
 }

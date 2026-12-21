@@ -5,34 +5,27 @@ use LightPress\Core\ImageProcessor;
 
 $canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
 $legPageUrl = $canonicalOrigin . '/modernizacao-de-legado-com-ia/';
-$legSchema = [
-    '@context' => 'https://schema.org',
-    '@graph' => [
-        [
-            '@type' => 'Service',
-            '@id' => $legPageUrl . '#service',
-            'name' => 'Modernização de Sistemas Legados com Inteligência Artificial',
-            'serviceType' => 'Engenharia de Software e Migração de Sistemas Legados',
-            'url' => $legPageUrl,
-            'provider' => ['@id' => $canonicalOrigin . '/#organization'],
-            'areaServed' => 'BR',
-            'description' => 'Migração assistida por IA de sistemas legados em PHP, Java e bancos obsoletos para arquiteturas modernas, escaláveis e seguras.',
-        ],
-        [
-            '@type' => 'BreadcrumbList',
-            '@id' => $legPageUrl . '#breadcrumb',
-            'itemListElement' => [
-                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
-                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Serviços', 'item' => $canonicalOrigin . '/servicos/'],
-                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Modernização de Legado', 'item' => $legPageUrl],
-            ],
+$siExtraGraphNodes = [
+    [
+        '@type' => 'Service',
+        '@id' => $legPageUrl . '#service',
+        'name' => 'Modernização de Sistemas Legados com Inteligência Artificial',
+        'serviceType' => 'Engenharia de Software e Migração de Sistemas Legados',
+        'url' => $legPageUrl,
+        'provider' => ['@id' => $canonicalOrigin . '/#organization'],
+        'areaServed' => 'BR',
+        'description' => 'Migração assistida por IA de sistemas legados em PHP, Java e bancos obsoletos para arquiteturas modernas, escaláveis e seguras.',
+    ],
+    [
+        '@type' => 'BreadcrumbList',
+        '@id' => $legPageUrl . '#breadcrumb',
+        'itemListElement' => [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Serviços', 'item' => $canonicalOrigin . '/servicos/'],
+            ['@type' => 'ListItem', 'position' => 3, 'name' => 'Modernização de Legado', 'item' => $legPageUrl],
         ],
     ],
 ];
-$legJson = json_encode($legSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-if ($legJson !== false) {
-    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $legJson . "\n</script>";
-}
 if (isset($seoContext) && is_array($seoContext)) {
     $seoContext['custom_breadcrumb'] = true;
 }

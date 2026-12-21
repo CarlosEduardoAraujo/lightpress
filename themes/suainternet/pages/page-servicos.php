@@ -3,8 +3,6 @@ declare(strict_types=1);
 
 use LightPress\Core\Security;
 
-require dirname(__DIR__) . '/header.php';
-
 $services = [
     [
         'icon' => 'bolt',
@@ -63,6 +61,53 @@ $services = [
         'link' => '/contato/',
     ],
 ];
+
+$canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
+$servicosPageUrl = $canonicalOrigin . '/servicos/';
+$offerCatalogItems = [];
+foreach ($services as $svc) {
+    $offerCatalogItems[] = [
+        '@type' => 'Offer',
+        'itemOffered' => [
+            '@type' => 'Service',
+            'name' => $svc['title'],
+            'description' => $svc['description'],
+            'url' => $canonicalOrigin . $svc['link'],
+            'provider' => ['@id' => $canonicalOrigin . '/#organization'],
+            'areaServed' => 'BR',
+        ],
+    ];
+}
+$siExtraGraphNodes = [
+    [
+        '@type' => 'Service',
+        '@id' => $servicosPageUrl . '#service',
+        'name' => 'Serviços de Engenharia Web, Core Web Vitals, Segurança e IA',
+        'serviceType' => 'Otimização de Performance Web, Segurança Cibernética, IA e Desenvolvimento Web',
+        'url' => $servicosPageUrl,
+        'provider' => ['@id' => $canonicalOrigin . '/#organization'],
+        'areaServed' => 'BR',
+        'description' => 'Otimização de sites lentos (Core Web Vitals 90+ no Mobile), blindagem Cloudflare/Nginx, implantação do LightPress CMS e modernização de sistemas legados com IA.',
+        'hasOfferCatalog' => [
+            '@type' => 'OfferCatalog',
+            'name' => 'Catálogo de Serviços SuaInternet.COM',
+            'itemListElement' => $offerCatalogItems,
+        ],
+    ],
+    [
+        '@type' => 'BreadcrumbList',
+        '@id' => $servicosPageUrl . '#breadcrumb',
+        'itemListElement' => [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Serviços', 'item' => $servicosPageUrl],
+        ],
+    ],
+];
+if (isset($seoContext) && is_array($seoContext)) {
+    $seoContext['custom_breadcrumb'] = true;
+}
+
+require dirname(__DIR__) . '/header.php';
 ?>
 
 <div class="max-w-7xl mx-auto px-6 py-20">
