@@ -9,6 +9,7 @@ $config = require dirname(__DIR__, 2) . '/core/bootstrap.php';
 
 use LightPress\Core\Authorization;
 use LightPress\Core\CacheManager;
+use LightPress\Core\CloudflareCache;
 use LightPress\Core\Database;
 use LightPress\Core\Icon;
 use LightPress\Core\ObjectCache;
@@ -27,24 +28,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $purgeAction = Security::getSafeString($_POST, 'purge_action');
         $cacheMgr = new CacheManager($config);
 
-        if ($purgeAction === 'global') {
-            ObjectCache::flushAll();
-            $cacheMgr->purgeUrls(['/', '/blog/', '/feed.xml', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-news.xml', '/llms.txt']);
-            $purgeMessage = 'Cache global (ObjectCache + Home/Feeds/Sitemaps/llms.txt) purgado com sucesso!';
-        } elseif ($purgeAction === 'url') {
-            $targetUrl = trim(Security::getSafeString($_POST, 'target_url'));
-            if ($targetUrl === '' || !str_starts_with($targetUrl, '/')) {
-                $purgeError = 'Informe um caminho relativo válido começando com / (ex: /categoria/f1/).';
-            } else {
-                $cacheMgr->purgeUrls([$targetUrl]);
-                $purgeMessage = 'Purga executada para a URL: ' . $targetUrl;
+        try {
+            if ($purgeAction === 'global') {
+                $purgedLayers = [];
+                if (ObjectCache::flush()) {
+                    $purgedLayers[] = 'ObjectCache';
+                }
+                if ($cacheMgr->clearLocalCacheFolder()) {
+                    $purgedLayers[] = 'Nginx FastCGI Cache (disco)';
+                } else {
+                    $cacheMgr->purgeUrls(['/', '/blog/', '/feed.xml', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-news.xml', '/llms.txt'], false);
+                    $purgedLayers[] = 'rotas principais locais';
+                }
+                if (!empty($config['cloudflare']['enabled'])) {
+                    if (CloudflareCache::purgeEverything()) {
+                        $purgedLayers[] = 'Cloudflare (Purge Everything)';
+                    } else {
+                        $purgeError = 'Cache local purgado, mas houve falha na purga global da Cloudflare. Verifique o token/logs.';
+                    }
+                }
+                $purgeMessage = 'Cache global purgado com sucesso (' . implode(' + ', $purgedLayers) . ')!';
+            } elseif ($purgeAction === 'url') {
+                $targetUrl = trim(Security::getSafeString($_POST, 'target_url'));
+                if ($targetUrl === '' || !str_starts_with($targetUrl, '/')) {
+                    $purgeError = 'Informe um caminho relativo válido começando com / (ex: /categoria/f1/).';
+                } else {
+                    $cacheMgr->purgeUrls([$targetUrl]);
+                    $purgeMessage = 'Purga executada para a URL: ' . $targetUrl;
+                }
+            } elseif ($purgeAction === 'retry_failed') {
+                Database::query("UPDATE cache_purge_jobs SET status = 'pending', next_run_at = CURRENT_TIMESTAMP WHERE status = 'failed'");
+                $purgeMessage = 'Jobs com falha reenfileirados para reprocessamento.';
+            } elseif ($purgeAction === 'clear_completed') {
+                Database::query("DELETE FROM cache_purge_jobs WHERE status = 'completed'");
+                $purgeMessage = 'Jobs concluídos removidos da fila.';
             }
-        } elseif ($purgeAction === 'retry_failed') {
-            Database::query("UPDATE cache_purge_jobs SET status = 'pending', next_run_at = CURRENT_TIMESTAMP WHERE status = 'failed'");
-            $purgeMessage = 'Jobs com falha reenfileirados para reprocessamento.';
-        } elseif ($purgeAction === 'clear_completed') {
-            Database::query("DELETE FROM cache_purge_jobs WHERE status = 'completed'");
-            $purgeMessage = 'Jobs concluídos removidos da fila.';
+        } catch (\Throwable $e) {
+            error_log('[Admin System Purge Error] ' . $e->getMessage());
+            $purgeError = 'Erro ao executar a purga de cache: ' . $e->getMessage();
         }
     }
 }

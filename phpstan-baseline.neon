@@ -877,12 +877,6 @@ parameters:
 			path: public/admin/settings.php
 
 		-
-			message: '#^Call to an undefined static method LightPress\\Core\\ObjectCache\:\:flushAll\(\)\.$#'
-			identifier: staticMethod.notFound
-			count: 1
-			path: public/admin/system.php
-
-		-
 			message: '#^Cannot cast array\|string\|false to string\.$#'
 			identifier: cast.string
 			count: 1

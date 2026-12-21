@@ -10,6 +10,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 ### Correções de SEO Técnico, E-E-A-T, Parser Markdown e Categoria Padrão Configurável — 2026-12-21
 
 #### Corrigido
+- **HTTP 500 ao executar "Purgar Cache Global" em `/admin/system.php` (`public/admin/system.php`, `phpstan-baseline.neon`):**
+  - Corrigida chamada inexistente `ObjectCache::flushAll()` para `ObjectCache::flush()`, adicionada limpeza completa do diretório FastCGI em disco (`CacheManager::clearLocalCacheFolder()`), acionamento de `CloudflareCache::purgeEverything()` quando habilitada e proteção `try/catch` defensiva; removida a entrada obsoleta da baseline do PHPStan.
 - **Eliminação de Soft 404 e proteção contra erros 5xx em `/tag/` e `/categoria/` (`public/index.php`, `core/Seo.php`):**
   - As rotas `/tag/{tag}/` e `/tag/{tag}/page/{page}/` agora retornam **HTTP `404`** (template `404.php` com `X-Accel-Expires: 60`) quando a tag for vazia ou possuir `0` artigos publicados, sem gravar cache negativo no `ObjectCache`/Redis.
   - A rota `/categoria/{slug}/` passa a retornar **HTTP `404`** quando uma categoria ativa tiver `0` artigos publicados.
