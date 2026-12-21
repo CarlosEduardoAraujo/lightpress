@@ -34,8 +34,8 @@ $pagesToSeed = [
     [
         'slug' => 'servicos',
         'title' => 'Serviços Especializados',
-        'seo_title' => 'Serviços - Desenvolvimento Web, IA e Performance',
-        'seo_description' => 'Conheça nossos serviços especializados em Core Web Vitals, desenvolvimento web, IA, nuvem e cyber security.',
+        'seo_title' => 'Serviços de Otimização de Sites, Core Web Vitals e Segurança Web | SuaInternet.COM',
+        'seo_description' => 'Site lento ou vulnerável? Otimização PageSpeed 90+ no celular, blindagem Cloudflare/Nginx, modernização de legado com IA e migração para LightPress.',
     ],
     [
         'slug' => 'portfolio',
@@ -58,8 +58,8 @@ $pagesToSeed = [
     [
         'slug' => 'conversor-jpg-webp',
         'title' => 'Conversor de Imagens WebP, AVIF, JPG e PNG',
-        'seo_title' => 'Conversor JPG para WebP, AVIF e PNG Grátis Online',
-        'seo_description' => 'Converta e otimize imagens em lote direto no navegador com zero uploads e foco em Core Web Vitals.',
+        'seo_title' => 'Conversor JPG para WebP e AVIF Grátis Online (Em Lote, Sem Upload)',
+        'seo_description' => 'Converta JPG e PNG para WebP/AVIF direto no navegador com privacidade total. Reduza até 80% do peso das imagens e melhore o LCP do seu site.',
     ],
     [
         'slug' => 'upscaler-imagem',
@@ -76,14 +76,14 @@ $pagesToSeed = [
     [
         'slug' => 'melhorador-de-prompts',
         'title' => 'Melhorador de Prompts com IA',
-        'seo_title' => 'Melhorador de Prompts para ChatGPT, Claude e Gemini',
-        'seo_description' => 'Otimize seus comandos para modelos de linguagem e obtenha respostas mais precisas.',
+        'seo_title' => 'Melhorador de Prompts Grátis (ChatGPT, Claude e Gemini) | Melhore Seu Prompt em 1 Clique',
+        'seo_description' => 'Cole seu rascunho e melhore seu prompt automaticamente com IA. Ferramenta 100% gratuita, sem cadastro, com score de qualidade e sugestões prontas para copiar.',
     ],
     [
         'slug' => 'otimizacao-core-web-vitals',
         'title' => 'Otimização de Performance Web & Core Web Vitals',
-        'seo_title' => 'Otimização Core Web Vitals e PageSpeed 90+ no Mobile',
-        'seo_description' => 'Elimine gargalos de carregamento, melhore LCP, INP e CLS e reduza custos em tráfego pago.',
+        'seo_title' => 'Otimização Core Web Vitals e PageSpeed 90+ no Mobile | Site Rápido Sem Mudar Design',
+        'seo_description' => 'Site lento perdendo vendas? Eliminamos gargalos de LCP, INP e CLS para garantir nota verde no Google sem alterar seu design nem quebrar pixels.',
     ],
     [
         'slug' => 'criacao-de-sites-para-advogados',

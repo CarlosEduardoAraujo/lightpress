@@ -175,16 +175,48 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
 
             <?php if (!empty($tagsList)): ?>
                 <div class="mt-12 pt-8 pb-8 border-t border-b border-white/10">
-                    <h2 class="text-white font-bold text-lg mb-4">Tags</h2>
+                    <h2 class="text-white font-bold text-lg mb-4">Tópicos Relacionados</h2>
                     <div class="flex gap-2 flex-wrap">
                         <?php foreach ($tagsList as $tagLabel): ?>
-                            <a href="/tag/<?= urlencode(Security::slugify($tagLabel)) ?>/" class="px-3 py-1 bg-white/10 hover:bg-primary rounded text-sm text-white transition-colors">
+                            <span class="px-3 py-1 bg-white/10 rounded text-sm text-white/85">
                                 #<?= Security::e($tagLabel) ?>
-                            </a>
+                            </span>
                         <?php endforeach; ?>
                     </div>
                 </div>
             <?php endif; ?>
+
+            <?php
+            $postSecurityContext = (bool)preg_match('~(cve|falha|vulnerab|seguran|ddos|malware|ransomware|ataque|breach|patch|wordpress|cloudflare|nginx)~i', $postSlug . ' ' . $postTitle . ' ' . $postCategorySlug);
+            ?>
+            <section class="mt-10 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 via-[#111] to-emerald-500/10 p-6 md:p-8" aria-labelledby="post-cta-heading">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div class="space-y-2 max-w-xl">
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest <?= $postSecurityContext ? 'text-primary' : 'text-emerald-400' ?>">
+                            <?= $postSecurityContext ? 'Segurança &amp; Blindagem Web' : 'Performance &amp; Core Web Vitals' ?>
+                        </span>
+                        <h2 id="post-cta-heading" class="text-white text-xl md:text-2xl font-black leading-tight">
+                            <?= $postSecurityContext
+                                ? 'Seu site WordPress ou servidor está vulnerável ou sofrendo ataques?'
+                                : 'Seu site está lento no celular e perdendo posições no Google?' ?>
+                        </h2>
+                        <p class="text-white/75 text-sm md:text-base leading-relaxed">
+                            <?= $postSecurityContext
+                                ? 'Fazemos auditoria técnica, blindagem com Cloudflare WAF + Nginx e migração segura para arquiteturas de alta performance sem downtime.'
+                                : 'Eliminamos gargalos de LCP, INP e CLS para alcançar PageSpeed 90+ no Mobile sem alterar o design nem quebrar seus pixels de rastreamento.' ?>
+                        </p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row md:flex-col gap-3 shrink-0">
+                        <a href="<?= $postSecurityContext ? '/contato/' : '/otimizacao-core-web-vitals/#diagnostico' ?>" class="inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white px-6 py-3.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-red-600/25">
+                            <span><?= $postSecurityContext ? 'Solicitar Auditoria de Segurança' : 'Pedir Diagnóstico Gratuito' ?></span>
+                            <?= Icon::svg('arrow_forward', 'w-4 h-4', 16) ?>
+                        </a>
+                        <a href="/lightpress/" class="inline-flex items-center justify-center gap-1.5 border border-white/15 hover:border-white/35 text-white/85 hover:text-white px-6 py-2.5 rounded-xl text-xs font-semibold transition-colors">
+                            Conhecer o LightPress CMS
+                        </a>
+                    </div>
+                </div>
+            </section>
 
             <aside class="mt-10 bg-[#111] border border-white/10 rounded-xl p-6 md:p-8 flex flex-col sm:flex-row gap-6 items-center sm:items-start" aria-labelledby="author-box-heading">
                 <div class="w-20 h-20 md:w-24 md:h-24 rounded-full overflow-hidden shrink-0 bg-primary/20 flex items-center justify-center border border-white/10 shadow-lg font-bold text-primary text-2xl">

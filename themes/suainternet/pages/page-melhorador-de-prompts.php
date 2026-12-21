@@ -6,34 +6,59 @@ use LightPress\Core\ThemeManager;
 
 $canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? 'https://suainternet.com'), '/');
 $promptPageUrl = $canonicalOrigin . '/melhorador-de-prompts/';
-$promptSchema = [
-    '@context' => 'https://schema.org',
-    '@graph' => [
-        [
-            '@type' => 'WebApplication',
-            '@id' => $promptPageUrl . '#app',
-            'name' => 'Melhorador de Prompts com IA - SuaInternet.COM',
-            'url' => $promptPageUrl,
-            'applicationCategory' => 'UtilitiesApplication',
-            'operatingSystem' => 'All',
-            'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'],
-            'description' => 'Ferramenta gratuita para estruturar e otimizar prompts para modelos de linguagem (ChatGPT, Claude e Gemini).',
-        ],
-        [
-            '@type' => 'BreadcrumbList',
-            '@id' => $promptPageUrl . '#breadcrumb',
-            'itemListElement' => [
-                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
-                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Ferramentas', 'item' => $canonicalOrigin . '/ferramentas/'],
-                ['@type' => 'ListItem', 'position' => 3, 'name' => 'Melhorador de Prompts', 'item' => $promptPageUrl],
-            ],
-        ],
+$promptFaqs = [
+    [
+        'q' => 'O Melhorador de Prompts é realmente gratuito e precisa de cadastro?',
+        'a' => 'Sim. A ferramenta é 100% gratuita, funciona direto no navegador sem exigir login ou cadastro e entrega seu prompt otimizado pronto para copiar em segundos.',
+    ],
+    [
+        'q' => 'Em quais inteligências artificiais posso usar o prompt melhorado?',
+        'a' => 'Os prompts estruturados funcionam em ChatGPT (OpenAI), Claude (Anthropic), Gemini (Google), Copilot, Perplexity e modelos open-source locais como Llama e DeepSeek.',
+    ],
+    [
+        'q' => 'O que muda quando eu melhoro um prompt antes de enviar para a IA?',
+        'a' => 'A ferramenta adiciona papel especialista, contexto claro, formato de saída esperado, critérios de qualidade e restrições objetivas — reduzindo respostas genéricas e alucinações.',
     ],
 ];
-$promptJson = json_encode($promptSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-if ($promptJson !== false) {
-    $extraHeadHtml = ($extraHeadHtml ?? '') . "\n<script type=\"application/ld+json\">\n" . $promptJson . "\n</script>";
+$promptFaqEntities = [];
+foreach ($promptFaqs as $item) {
+    $promptFaqEntities[] = [
+        '@type' => 'Question',
+        'name' => $item['q'],
+        'acceptedAnswer' => [
+            '@type' => 'Answer',
+            'text' => $item['a'],
+        ],
+    ];
 }
+$siExtraGraphNodes = [
+    [
+        '@type' => 'WebApplication',
+        '@id' => $promptPageUrl . '#app',
+        'name' => 'Melhorador de Prompts com IA Grátis - SuaInternet.COM',
+        'url' => $promptPageUrl,
+        'applicationCategory' => 'UtilitiesApplication',
+        'operatingSystem' => 'All',
+        'inLanguage' => 'pt-BR',
+        'provider' => ['@id' => $canonicalOrigin . '/#organization'],
+        'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'],
+        'description' => 'Ferramenta gratuita para estruturar, analisar e otimizar prompts para ChatGPT, Claude e Gemini sem cadastro.',
+    ],
+    [
+        '@type' => 'BreadcrumbList',
+        '@id' => $promptPageUrl . '#breadcrumb',
+        'itemListElement' => [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalOrigin . '/'],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Ferramentas', 'item' => $canonicalOrigin . '/ferramentas/'],
+            ['@type' => 'ListItem', 'position' => 3, 'name' => 'Melhorador de Prompts', 'item' => $promptPageUrl],
+        ],
+    ],
+    [
+        '@type' => 'FAQPage',
+        '@id' => $promptPageUrl . '#faq',
+        'mainEntity' => $promptFaqEntities,
+    ],
+];
 if (isset($seoContext) && is_array($seoContext)) {
     $seoContext['custom_breadcrumb'] = true;
 }
@@ -59,11 +84,11 @@ $features = [
                 IA &amp; Produtividade
             </span>
             <h1 class="text-5xl lg:text-7xl font-black leading-tight tracking-tighter">
-                Crie Prompts de <span class="text-primary italic">Alto Impacto</span>
+                Melhorador de Prompts com <span class="text-primary italic">IA Gratuito</span>
             </h1>
             <div class="h-1.5 w-24 bg-primary rounded-full mt-2"></div>
             <p class="text-muted text-xl mt-6 leading-relaxed">
-                Analise, otimize e transforme seus prompts em comandos poderosos para extrair o máximo das IAs modernas como ChatGPT, Claude e Gemini.
+                Cole seu rascunho e melhore seu prompt em 1 clique. Estruturamos contexto, papel especialista e formato de saída para extrair o máximo do ChatGPT, Claude e Gemini — grátis e sem cadastro.
             </p>
         </div>
 
@@ -114,11 +139,21 @@ $features = [
                             </div>
                         </div>
                     </div>
+
+                    <div class="mt-8 p-6 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <p class="text-white font-bold text-base">Gostou da velocidade desta ferramenta?</p>
+                            <p class="text-white/75 text-sm">Aceleramos sites lentos (Core Web Vitals 90+ no Mobile) e desenvolvemos automações de IA sob medida para empresas.</p>
+                        </div>
+                        <a href="/otimizacao-core-web-vitals/#diagnostico" class="inline-flex items-center justify-center bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3 rounded-xl text-sm font-bold transition-colors shrink-0">
+                            Solicitar Diagnóstico Gratuito &rarr;
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="grid md:grid-cols-3 gap-8 mb-32">
+        <div class="grid md:grid-cols-3 gap-8 mb-20">
             <?php foreach ($features as $f): ?>
                 <div class="glass-card p-10 rounded-3xl border border-white/5 hover:border-primary/20 transition-all group">
                     <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-6 group-hover:bg-primary group-hover:text-white transition-all">
@@ -129,6 +164,28 @@ $features = [
                 </div>
             <?php endforeach; ?>
         </div>
+
+        <section class="mb-24 max-w-4xl mx-auto" aria-labelledby="prompt-faq-heading">
+            <h2 id="prompt-faq-heading" class="text-3xl md:text-4xl font-black text-white mb-4 tracking-tight">
+                Perguntas Frequentes sobre o Melhorador de Prompts
+            </h2>
+            <p class="text-muted text-base mb-8 leading-relaxed">
+                Entenda como a engenharia de prompts estruturada melhora a precisão das respostas em modelos como ChatGPT, Claude e Gemini.
+            </p>
+            <div class="space-y-4">
+                <?php foreach ($promptFaqs as $faqItem): ?>
+                    <details class="glass-card rounded-2xl border border-white/10 p-6 group">
+                        <summary class="text-white font-bold text-lg cursor-pointer list-none flex items-center justify-between gap-4">
+                            <span><?= Security::e($faqItem['q']) ?></span>
+                            <span class="text-primary font-black text-xl group-open:rotate-45 transition-transform" aria-hidden="true">+</span>
+                        </summary>
+                        <p class="text-muted text-base leading-relaxed mt-4 pt-4 border-t border-white/10">
+                            <?= Security::e($faqItem['a']) ?>
+                        </p>
+                    </details>
+                <?php endforeach; ?>
+            </div>
+        </section>
 
         <div class="text-center rounded-[3rem] border border-white/10 p-16 bg-primary/5 relative overflow-hidden shadow-2xl">
             <div class="absolute inset-0 gradient-mesh opacity-20"></div>

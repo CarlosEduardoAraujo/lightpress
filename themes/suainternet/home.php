@@ -328,7 +328,7 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
                         <?php if (!empty($rp['featured_image'])):
                             $rpImg = ImageProcessor::getResponsiveCardData((string)$rp['featured_image'], (string)($rp['title'] ?? ''), !empty($rp['featured_media_id']) ? (string)$rp['featured_media_id'] : null);
                         ?>
-                            <img src="<?= Security::e($rpImg['src']) ?>"<?= !empty($rpImg['srcset']) ? ' srcset="' . Security::e($rpImg['srcset']) . '" sizes="' . Security::e($rpImg['sizes']) . '"' : '' ?> alt="<?= Security::e($rpImg['alt']) ?>" title="<?= Security::e($rpImg['title']) ?>" width="640" height="360" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+                            <img src="<?= Security::e($rpImg['src']) ?>"<?= !empty($rpImg['srcset']) ? ' srcset="' . Security::e($rpImg['srcset']) . '" sizes="(max-width: 767px) 92vw, (max-width: 1279px) 31vw, 390px"' : '' ?> alt="<?= Security::e($rpImg['alt']) ?>" title="<?= Security::e($rpImg['title']) ?>" width="387" height="218" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
                         <?php else: ?>
                             <div class="w-full h-full bg-gradient-to-br from-primary/15 to-black flex items-center justify-center">
                                 <?= Icon::svg('article', 'w-10 h-10 text-primary/40', 40) ?>
@@ -354,7 +354,7 @@ $homeCtaSub = (string)ThemeManager::option('home_cta_subtitle', 'Junte-se a mais
                         <?php endif; ?>
                         <div class="mt-auto pt-3 border-t border-white/5 text-xs text-white/60 flex items-center justify-between">
                             <span>Por <?= Security::e((string)($rp['author_name'] ?? 'Equipe')) ?></span>
-                            <a href="/<?= Security::e($rpSlug) ?>/" class="text-white font-semibold group-hover:text-primary transition-colors">Ler artigo &rarr;</a>
+                            <a href="/<?= Security::e($rpSlug) ?>/" aria-label="Ler artigo: <?= Security::e((string)($rp['title'] ?? '')) ?>" class="text-white font-semibold group-hover:text-primary transition-colors">Ler artigo<span class="sr-only">: <?= Security::e((string)($rp['title'] ?? '')) ?></span> &rarr;</a>
                         </div>
                     </div>
                 </article>

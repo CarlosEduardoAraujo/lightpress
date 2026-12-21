@@ -470,10 +470,10 @@ class Seo
                 $authorNode['sameAs'] = $authorSameAs;
             }
 
-            // 5. NewsArticle Node
+            // 5. Article Node (TechArticle em temas corporate; NewsArticle em temas news)
             $description = !empty($post['seo_description']) ? (string)$post['seo_description'] : (string)($post['summary'] ?? '');
             $article = [
-                '@type' => 'NewsArticle',
+                '@type' => $isCorporateTheme ? 'TechArticle' : 'NewsArticle',
                 '@id' => "{$postUrl}#article",
                 'mainEntityOfPage' => [
                     '@type' => 'WebPage',

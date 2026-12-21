@@ -25,11 +25,17 @@
     document.addEventListener('DOMContentLoaded', activateAsyncStyles);
     window.addEventListener('load', activateAsyncStyles);
 
-    // 1. Efeito de scroll no cabeçalho
+    // 1. Efeito de scroll no cabeçalho (sem reflow forçado na inicialização)
     var header = document.getElementById('main-header');
-    function syncHeaderScrollState() {
+    var headerScrolled = null;
+    var headerScrollRaf = 0;
+    function applyHeaderScrollState() {
+        headerScrollRaf = 0;
         if (!header) return;
-        if (window.scrollY > 20) {
+        var nextScrolled = window.scrollY > 20;
+        if (nextScrolled === headerScrolled) return;
+        headerScrolled = nextScrolled;
+        if (nextScrolled) {
             header.classList.remove('bg-transparent', 'border-transparent', 'py-5');
             header.classList.add('bg-background/80', 'backdrop-blur-md', 'border-white/5', 'py-3');
         } else {
@@ -37,9 +43,13 @@
             header.classList.remove('bg-background/80', 'backdrop-blur-md', 'border-white/5', 'py-3');
         }
     }
+    function scheduleHeaderScrollSync() {
+        if (headerScrollRaf) return;
+        headerScrollRaf = window.requestAnimationFrame(applyHeaderScrollState);
+    }
     if (header) {
-        syncHeaderScrollState();
-        window.addEventListener('scroll', syncHeaderScrollState, { passive: true });
+        scheduleHeaderScrollSync();
+        window.addEventListener('scroll', scheduleHeaderScrollSync, { passive: true });
     }
 
     document.addEventListener('DOMContentLoaded', function () {

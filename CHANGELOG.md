@@ -7,6 +7,34 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Auditoria SEO Técnico, Core Web Vitals, GEO e CRO (Fase 1) — 2026-12-21
+
+#### Corrigido
+- **Eliminação de *forced reflow* na inicialização do tema `suainternet` (`themes/suainternet/assets/js/suainternet.js`):**
+  - Agendada a leitura de `window.scrollY` no cabeçalho via `requestAnimationFrame` com cache booleano de estado (`headerScrolled`), eliminando o recálculo síncrono de layout (`66 ms` Mobile / `32 ms` Desktop reportados no PageSpeed Insights) logo após `activateAsyncStyles()`.
+- **Carregamento assíncrono de `Material Symbols Outlined` nas páginas customizadas (`themes/suainternet/header.php`):**
+  - Substituído o `<link rel="stylesheet">` síncrono (*render-blocking*) pelo padrão `preload` + `media="print" data-async-style="1"` + `<noscript>`, mantendo o caminho crítico livre em todas as páginas comerciais e ferramentas.
+- **Imagens responsivas e acessibilidade nos cards da Home (`themes/suainternet/home.php`):**
+  - Ajustado `sizes="(max-width: 767px) 92vw, (max-width: 1279px) 31vw, 390px"` com `width="387" height="218" decoding="async"` nos cards de artigos recentes (eliminando ~121 KiB de sobrecarregamento no Desktop).
+  - Adicionados `aria-label` e `<span class="sr-only">` descritivos com o título do artigo nos links `"Ler artigo →"`, zerando o aviso de links idênticos no Lighthouse.
+- **Canibalização e duplicidade de *trailing slash* no Nginx (`nginx/lightpress.conf`):**
+  - Adicionados redirecionamentos `301` de consolidação `/conversor-jpg-para-webp-gratis{,/}` → `/conversor-jpg-webp/` e regra `301` de normalização de *trailing slash* para rotas públicas sem extensão (excluindo `/admin`, `/api`, `/preview` e `/.well-known`).
+
+#### Alterado
+- **Schema semântico `TechArticle` para temas corporativos (`core/Seo.php`):**
+  - `Seo::renderJsonLd()` agora emite `@type: TechArticle` quando `$isCorporateTheme === true`, preservando `@type: NewsArticle` exclusivamente para temas noticiosos (`portal-noticias`).
+- **Enriquecimento do nó `Organization` para E-E-A-T e desambiguação de marca (`themes/suainternet/header.php`):**
+  - Adicionados `description`, `areaServed` (`Brasil`), `knowsAbout`, `contactPoint` e `sameAs` com o GitHub oficial (`https://github.com/CarlosEduardoAraujo`) na organização e no nó `founder` (`Carlos Araújo`).
+- **Otimização de *crawl budget* e CRO em artigos (`themes/suainternet/post.php`):**
+  - Substituídos os links internos `<a href="/tag/...">` por badges `<span>` não-clicáveis (`Tópicos Relacionados`), evitando desperdício de rastreamento em páginas `noindex`.
+  - Adicionado banner CTA contextual pós-artigo (visível também no Mobile antes dos artigos relacionados), alternando automaticamente entre *Auditoria de Segurança* (posts de CVE/segurança/WordPress/Cloudflare/Nginx) e *Diagnóstico Gratuito de Core Web Vitals*, com link secundário para `/lightpress/`.
+- **SEO, GEO e CRO no Melhorador de Prompts (`themes/suainternet/pages/page-melhorador-de-prompts.php`) e metadados Quick Win (`themes/suainternet/install-pages.php`):**
+  - Unificado o JSON-LD (`WebApplication`, `BreadcrumbList` e novo `FAQPage`) no `@graph` principal via `$siExtraGraphNodes`, ajustado o `<h1>` para a intenção exata de busca, adicionada seção visível de Perguntas Frequentes (`<details>`) e inserido micro-CTA contextual dentro de `#resultado`.
+  - Atualizados `seo_title` e `seo_description` de `servicos`, `conversor-jpg-webp`, `melhorador-de-prompts` e `otimizacao-core-web-vitals` em `install-pages.php`.
+
+#### Testes
+- Validados `php -l` em todos os arquivos PHP modificados e `node --check` em `themes/suainternet/assets/js/suainternet.js`.
+
 ### Correções de SEO Técnico, E-E-A-T, Parser Markdown e Categoria Padrão Configurável — 2026-12-21
 
 #### Corrigido

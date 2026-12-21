@@ -130,15 +130,46 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
             }
         }
 
+        $node['description'] = 'Agência de engenharia web especializada em otimização Core Web Vitals, segurança e blindagem de sites (Cloudflare/Nginx), modernização de sistemas legados com IA e desenvolvimento do LightPress CMS.';
+        $node['areaServed'] = [
+            '@type' => 'Country',
+            'name' => 'Brasil',
+        ];
+        $node['knowsAbout'] = [
+            'Core Web Vitals',
+            'Otimização de Performance Web',
+            'Segurança Web e Hardening',
+            'Cloudflare WAF e Cache',
+            'Nginx',
+            'PHP 8.5',
+            'LightPress CMS',
+            'Inteligência Artificial Aplicada',
+            'SEO Técnico',
+        ];
+        $node['contactPoint'] = [
+            [
+                '@type' => 'ContactPoint',
+                'contactType' => 'customer service',
+                'email' => 'contato@suainternet.com',
+                'url' => $siCanonicalOrigin . '/contato/',
+                'availableLanguage' => ['Portuguese'],
+            ],
+        ];
         $node['founder'] = [
             '@type' => 'Person',
             'name' => 'Carlos Araújo',
             'url' => $siCanonicalOrigin . '/autor/suainternet/',
+            'sameAs' => [
+                'https://github.com/CarlosEduardoAraujo',
+                'https://www.youtube.com/@carloseduardoaraujo',
+                'https://x.com/AraujoCarlosEdu',
+            ],
         ];
         $node['publishingPrinciples'] = $siCanonicalOrigin . '/sobre-e-editorial/#linha-editorial';
         $node['correctionsPolicy'] = $siCanonicalOrigin . '/sobre-e-editorial/#correcoes';
 
         $node['sameAs'] = [
+            'https://github.com/CarlosEduardoAraujo',
             'https://www.instagram.com/suainternetcom/',
             'https://www.youtube.com/@carloseduardoaraujo',
             'https://x.com/AraujoCarlosEdu',
@@ -272,7 +303,11 @@ $isNavItemActive = static function (string $name, string $url) use ($requestPath
     $isCustomSuainternetPage = ($customPageSlug !== '' && is_file(__DIR__ . '/pages/page-' . $customPageSlug . '.php'));
     if ($isCustomSuainternetPage && empty($disableMaterialSymbols)):
     ?>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" media="print" data-async-style="1">
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
+    </noscript>
     <?php endif; ?>
 
     <link rel="stylesheet" href="<?= Security::e(ThemeManager::asset('css/main.min.css')) ?>">
