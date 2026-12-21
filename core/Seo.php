@@ -210,7 +210,7 @@ class Seo
         $html = [];
 
         if ($emitCanonicalAndRobots) {
-            if ($post === null && $pageNum > 10) {
+            if ($post === null && $pageNum >= 2) {
                 $robotsContent = 'noindex, follow';
             }
             $html[] = "<meta name='robots' content='{$robotsContent}' />";
@@ -237,7 +237,7 @@ class Seo
                 $html[] = '<meta property="og:image:alt" content="' . Security::e($imageAlt) . '">';
             }
             if (!empty($secureImageUrl) && ($post !== null || $contextType === 'page')) {
-                $html[] = '<meta property="og:secure_url" content="' . Security::e($secureImageUrl) . '" />';
+                $html[] = '<meta property="og:image:secure_url" content="' . Security::e($secureImageUrl) . '" />';
             }
         }
 
@@ -376,6 +376,15 @@ class Seo
             'name' => $siteName,
             'url' => "{$canonicalOrigin}/",
         ];
+        if (!empty($appConfig['app']['description'])) {
+            $orgNode['description'] = (string)$appConfig['app']['description'];
+        }
+        if (!$isCorporateTheme) {
+            $foundingDate = trim((string)($appConfig['app']['founding_date'] ?? '2002'));
+            if ($foundingDate !== '') {
+                $orgNode['foundingDate'] = $foundingDate;
+            }
+        }
         if (!empty($appConfig['app']['favicon'])) {
             $fav = (string)$appConfig['app']['favicon'];
             $logoUrl = str_starts_with($fav, 'http') ? $fav : "{$canonicalOrigin}{$fav}";
@@ -398,6 +407,7 @@ class Seo
             }
             if (!empty($editorialPages['codigo-de-etica'])) {
                 $orgNode['publishingPrinciples'] = "{$canonicalOrigin}/codigo-de-etica/";
+                $orgNode['correctionsPolicy'] = "{$canonicalOrigin}/codigo-de-etica/";
             }
         }
         $graph[] = $orgNode;
@@ -511,31 +521,38 @@ class Seo
                 }
             }
 
-            // Tags -> mentions
+            // Tags -> mentions (sem url apontando para /tag/ noindex) e keywords
             if (!empty($post['tags'])) {
                 $mentions = [];
+                $keywordsList = [];
                 foreach (explode(',', (string)$post['tags']) as $rawTag) {
                     $tagName = trim($rawTag);
                     if ($tagName === '') {
                         continue;
                     }
-                    $tagSlug = Security::slugify($tagName);
-                    if ($tagSlug === '') {
-                        continue;
-                    }
+                    $keywordsList[] = $tagName;
                     $mentions[] = [
                         '@type' => 'Thing',
                         'name' => $tagName,
-                        'url' => "{$canonicalOrigin}/tag/" . rawurlencode($tagSlug) . '/',
                     ];
+                }
+                if (!empty($keywordsList)) {
+                    $article['keywords'] = array_values(array_unique($keywordsList));
                 }
                 if (!empty($mentions)) {
                     $article['mentions'] = $mentions;
                 }
             }
 
-            // Fontes primárias citadas no corpo do artigo -> citation (E-E-A-T)
+            // Fontes primárias citadas no corpo do artigo -> citation (E-E-A-T) + wordCount
             $contentHtml = (string)($post['content_html'] ?? '');
+            $plainText = trim(preg_replace('/\s+/u', ' ', strip_tags($contentHtml)) ?? '');
+            if ($plainText !== '') {
+                $wordCount = count(preg_split('/\s+/u', $plainText, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+                if ($wordCount > 0) {
+                    $article['wordCount'] = $wordCount;
+                }
+            }
             $citations = self::extractCitationsFromHtml($contentHtml, $canonicalOrigin);
             if (!empty($citations)) {
                 $article['citation'] = $citations;
@@ -641,6 +658,22 @@ class Seo
             $catSlug = (string)($cat['slug'] ?? '');
             $catName = (string)($cat['name'] ?? $catSlug);
             $catUrl = "{$canonicalOrigin}/categoria/" . rawurlencode($catSlug) . '/';
+            $catPageNode = [
+                '@type' => 'CollectionPage',
+                '@id' => "{$catUrl}#webpage",
+                'url' => $catUrl,
+                'name' => "{$catName} | {$siteName}",
+                'inLanguage' => 'pt-BR',
+                'isPartOf' => ['@id' => $websiteId],
+                'about' => [
+                    '@type' => 'Thing',
+                    'name' => $catName,
+                ],
+            ];
+            if (!empty($cat['description'])) {
+                $catPageNode['description'] = (string)$cat['description'];
+            }
+            $graph[] = $catPageNode;
             $graph[] = [
                 '@type' => 'BreadcrumbList',
                 '@id' => "{$catUrl}#breadcrumb",

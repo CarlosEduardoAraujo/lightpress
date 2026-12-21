@@ -66,8 +66,8 @@ Disallow: /preview$
 Disallow: /preview/
 
 # Resultados de busca interna e parametros de rastreamento
-#Disallow: /busca$
-#Disallow: /busca/
+Disallow: /busca$
+Disallow: /busca/
 Disallow: /*?q=
 Disallow: /*&q=
 Disallow: /*?s=
@@ -95,5 +95,6 @@ Allow: /.well-known/ard.json
 # Indice com paginas, artigos e sitemap do Google News
 Sitemap: https://www.speedracing.com.br/sitemap.xml
 
-# Manifesto Agentic Resource Discovery (ARD)
-Agentmap: https://www.speedracing.com.br/.well-known/ard.json
+# Manifesto Agentic Resource Discovery (ARD) anunciado via <link> no <head> e Allow acima
+# (Diretiva Agentmap comentada para evitar alerta de sintaxe no Google Search Console)
+# Agentmap: https://www.speedracing.com.br/.well-known/ard.json

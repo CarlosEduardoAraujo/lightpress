@@ -597,7 +597,7 @@ $router->get('/tag/{tag}/', function (array $params) use ($config): void {
     $perPage = 12;
 
     $tagClean = trim(str_replace('-', ' ', $tagRaw));
-    if ($tagClean === '') {
+    if ($tagClean === '' || strlen($tagRaw) > 100 || !preg_match('/^[a-zA-Z0-9._-]+$/u', $tagRaw)) {
         if (!headers_sent()) {
             header('X-Accel-Expires: 60');
             http_response_code(404);
@@ -742,7 +742,7 @@ $router->get('/tag/{tag}/page/{page}/', function (array $params) use ($config): 
     $nowUtc = gmdate('Y-m-d H:i:s');
 
     $tagClean = trim(str_replace('-', ' ', $tagRaw));
-    if ($tagClean === '') {
+    if ($tagClean === '' || strlen($tagRaw) > 100 || !preg_match('/^[a-zA-Z0-9._-]+$/u', $tagRaw)) {
         if (!headers_sent()) {
             header('X-Accel-Expires: 60');
             http_response_code(404);
@@ -1479,11 +1479,13 @@ $router->get('/sitemap-main.xml', function () use ($config): void {
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>
+  <?php if (ThemeManager::getActiveThemeType() === 'corporate'): ?>
   <url>
     <loc><?= Security::e($canonicalOrigin) ?>/blog/</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
+  <?php endif; ?>
   <?php foreach ($categories as $cat): ?>
     <url>
       <loc><?= Security::e($canonicalOrigin) ?>/categoria/<?= Security::e($cat['slug']) ?>/</loc>
@@ -1771,7 +1773,7 @@ $router->get('/{slug}.md', function (array $params) use ($config): void {
 });
 
 // Rota 6: Artigo Individual na Raiz (/{slug}/)
-$router->get('/{slug}/', function (array $params) use ($config): void {
+$router->get('/{slug}/', function (array $params) use ($config, $router): void {
     $slug = $params['slug'] ?? '';
     $nowUtc = gmdate('Y-m-d H:i:s');
 
@@ -1850,6 +1852,26 @@ $router->get('/{slug}/', function (array $params) use ($config): void {
             $seoContext = ['type' => 'page', 'page' => $page];
             require ThemeManager::getTemplateFile('page.php');
             return;
+        }
+
+        // Verifica tabela de redirecionamentos para slugs de 1 segmento antes de devolver 404
+        try {
+            $slugWithSlash = '/' . $slug . '/';
+            $slugWithoutSlash = '/' . $slug;
+            $redirect = Database::fetchOne(
+                "SELECT target_path, status_code FROM redirects WHERE path_hash IN (?, ?) LIMIT 1",
+                [hash('sha256', $slugWithSlash), hash('sha256', $slugWithoutSlash)]
+            );
+            if ($redirect) {
+                $target = (string)($redirect['target_path'] ?? '');
+                $code = (int)($redirect['status_code'] ?? 301);
+                if ($router->isValidRedirectTarget($target)) {
+                    $router->redirect($target, $code);
+                    return;
+                }
+            }
+        } catch (\Throwable) {
+            // Prossegue para 404 em caso de indisponibilidade pontual
         }
 
         http_response_code(404);

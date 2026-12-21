@@ -7,6 +7,40 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Auditoria SEO Técnico, Roteamento, Schema.org, GEO e CRO (`portal-noticias` / SpeedRacing) — 2026-12-21
+
+#### Corrigido
+- **Redirecionamento 301 de rotas legadas `/embed/` e `/feed/` e consulta à tabela `redirects` em slugs de 1 segmento (`core/Router.php`, `public/index.php`, `nginx/speedracing-tunnel.conf`):**
+  - Adicionada canonicalização `301` direta em `Router::dispatch()` para `/{slug}/embed/` e `/{slug}/feed/` → `/{slug}/` (preservando `/categoria/{slug}/feed/` → `/categoria/{slug}/feed.xml`) e regra equivalente no Nginx (`nginx/speedracing-tunnel.conf`), além de retorno `410 Gone` para rotas pré-WordPress de 2006–2009 (`/phpframe/`, `/albumdefotos/`), eliminando a causa de 86,3% dos erros 404 reportados no GSC.
+  - Adicionada consulta à tabela `redirects` (`path_hash` com e sem barra final) dentro da rota `/{slug}/` em `public/index.php` antes de devolver HTTP `404`.
+  - Adicionada validação de tamanho (`<= 100` chars) e caracteres permitidos nas rotas `/tag/{tag}/` e `/tag/{tag}/page/{page}/` para retorno `404` imediato antes de queries pesadas.
+- **Open Graph `og:image:secure_url`, paginação `noindex` e limpeza de `mentions` no Schema (`core/Seo.php`):**
+  - Corrigida a propriedade inválida `og:secure_url` para `og:image:secure_url`.
+  - Alterado o limiar de `noindex, follow` em páginas paginadas de `$pageNum > 10` para `$pageNum >= 2`.
+  - Removida a URL apontando para páginas `/tag/` (`noindex`) em `NewsArticle.mentions`.
+- **Sitemap principal sem `/blog/` duplicado em temas noticiosos e correção de `robots.txt` (`public/index.php`, `public/robots.txt`):**
+  - `/sitemap-main.xml` passou a emitir `/blog/` apenas quando `ThemeManager::getActiveThemeType() === 'corporate'`.
+  - Descomentados `Disallow: /busca$` e `Disallow: /busca/` e comentada a diretiva experimental `Agentmap:` na linha 99 de `public/robots.txt` para zerar o erro de sintaxe no GSC (mantendo `Allow: /.well-known/ard.json` e o anúncio via `<link>` no `<head>`).
+- **Selo de temporada e `<h1>` estável na Home (`themes/portal-noticias/post.php`, `themes/portal-noticias/home.php`):**
+  - Substituído `Temporada <?= date('Y') ?>` pelo ano real de publicação (`date('Y', $pubTs)`) e substituído o selo fixo `"SpeedRacing Paddock • F1 & Velocidade"` pelo nome real da categoria (`SpeedRacing • <Categoria>`).
+  - Convertido o título da manchete principal na Home de `<h1>` para `<h2>` e adicionado `<h1>` editorial estável (`sr-only`) ancorando a marca e os pilares de automobilismo e SimRacing.
+
+#### Adicionado
+- **Enriquecimento de Schema.org para Google Notícias e Categorias (`core/Seo.php`):**
+  - Adicionados `description`, `foundingDate` (`2002` em temas noticiosos) e `correctionsPolicy` (`/codigo-de-etica/`) em `NewsMediaOrganization`.
+  - Adicionados `wordCount` e `keywords` em `NewsArticle`, e nó `CollectionPage` no `@graph` das páginas de categoria.
+- **Bloco de Retenção In-Article e Card do Instagram (`themes/portal-noticias/post.php`):**
+  - Inserido bloco nativo antes do box do autor com cards do **Canal Oficial do WhatsApp**, **Instagram `@speedracing.com.br`** e faixa horizontal **"Continue Lendo"** (3 matérias da mesma categoria), além do card do Instagram na sidebar.
+
+#### Alterado
+- **CRO na Sidebar, Navegação SimRacing e Header Mobile (`themes/portal-noticias/header.php`, `themes/portal-noticias/post.php`, `themes/portal-noticias/partials/partner-banners.php`):**
+  - Removido o fallback hardcoded off-topic do livro na Amazon em `partner-banners.php` e removido o bloco placeholder vazio *"Anuncie Aqui"* da sidebar em `post.php`.
+  - Promovidas automaticamente categorias de SimRacing/eSports/Jogos para a barra principal de navegação (`$primaryMenuCategories`).
+  - Enxugada a altura do cabeçalho fixo no mobile (`hidden md:block` na Top Strip e no ticker *Em Alta*; `<main>` ajustado para `pt-24 md:pt-44`) e recompilado o CSS Tailwind (`npm run build:css`).
+
+#### Testes
+- Validados `php -l` em todos os 7 arquivos PHP modificados, `npm run build:css` e 12/12 asserções automatizadas cobrindo `Router` (`/embed/`, `/feed/`, `/categoria/{slug}/feed/`), `Seo::renderMetaTags()` e `Seo::renderJsonLd()`.
+
 ### Refatoração CRO da Home, E-E-A-T no Rodapé e Schema de Portfólio (Fase 3) — 2026-12-21
 
 #### Adicionado

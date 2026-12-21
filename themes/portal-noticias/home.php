@@ -70,6 +70,8 @@ $mainLead = $featuredPosts[0] ?? null;
 $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [];
 ?>
 
+<h1 class="sr-only"><?= Security::e($config['app']['name'] ?? 'SpeedRacing') ?> — Notícias de Automobilismo Nacional, Internacional e SimRacing<?= ($currentPage ?? 1) > 1 ? ' (Página ' . (int)$currentPage . ')' : '' ?></h1>
+
 <?php if (!empty($mainLead) && ($currentPage ?? 1) === 1): ?>
 <!-- 1. HERO EDITORIAL & ASYMMETRIC NEWS MOSAIC -->
 <section class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-stretch">
@@ -114,11 +116,11 @@ $secondaryLeads = !empty($featuredPosts) ? array_slice($featuredPosts, 1, 3) : [
                 </span>
             </div>
 
-            <h1 class="font-headline-lg text-headline-lg-mobile md:text-headline-lg text-pure-white group-hover:text-primary-fixed-dim transition-colors leading-tight drop-shadow-sm max-w-3xl">
+            <h2 class="font-headline-lg text-headline-lg-mobile md:text-headline-lg text-pure-white group-hover:text-primary-fixed-dim transition-colors leading-tight drop-shadow-sm max-w-3xl">
                 <a href="/<?= Security::e($mainLead['slug']) ?>/" class="pointer-events-auto text-pure-white hover:text-primary-fixed-dim">
                     <?= Security::e($mainLead['title']) ?>
                 </a>
-            </h1>
+            </h2>
 
             <div class="flex items-center gap-space-md pt-space-xs text-secondary-fixed font-label-meta text-label-meta">
                 <span class="flex items-center gap-1.5 text-pure-white font-semibold">

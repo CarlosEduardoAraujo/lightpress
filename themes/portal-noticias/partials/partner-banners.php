@@ -22,15 +22,15 @@ $partnerSlots = [
     [
         'image' => BlockCompiler::sanitizeImageUrl((string)ThemeManager::option(
             'partner_banner_2_image',
-            '/uploads/2026/11/2026-livro-um-bloqueio-de-natal-fa87ec09.avif'
+            ''
         )),
         'url' => BlockCompiler::sanitizeUrl((string)ThemeManager::option(
             'partner_banner_2_link',
-            'https://www.amazon.com.br/dp/B0H6B7GSRZ?ref_=litb_stb_nodl&nodl_android=1'
+            ''
         )),
-        'alt' => 'Livro Um Bloqueio de Natal — Parceiro SpeedRacing',
-        'width' => 578,
-        'height' => 925,
+        'alt' => 'Parceiro Oficial SpeedRacing',
+        'width' => 400,
+        'height' => 400,
     ],
 ];
 ?>

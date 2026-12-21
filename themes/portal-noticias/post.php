@@ -75,7 +75,7 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
         </div>
         <div class="inline-flex items-center gap-2 px-space-sm py-1 bg-surface-container dark:bg-carbon-surface rounded-full text-label-category font-label-category text-carbon-black dark:text-pure-white uppercase border border-subtle-border dark:border-[#2a303c]">
             <span class="w-2 h-2 rounded-full bg-racing-red animate-pulse"></span>
-            <span>SpeedRacing Paddock • F1 &amp; Velocidade</span>
+            <span>SpeedRacing • <?= Security::e($postCategoryLabel) ?></span>
         </div>
     </nav>
 
@@ -96,7 +96,7 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                     </span>
                     <span class="bg-surface-container-high dark:bg-[#252b36] text-on-surface-variant dark:text-secondary-fixed text-label-category font-label-category px-space-sm py-1 uppercase rounded-sm flex items-center gap-1">
                         <?= Icon::svg('military_tech', 'text-on-surface-variant dark:text-secondary-fixed', 13) ?>
-                        Temporada <?= date('Y') ?>
+                        Temporada <?= date('Y', $pubTs ?: time()) ?>
                     </span>
                 </div>
 
@@ -231,6 +231,70 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                 </div>
             <?php endif; ?>
 
+            <!-- 4.5 Bloco de Retenção In-Article (WhatsApp + Instagram + Continue Lendo) -->
+            <section aria-label="Comunidade SpeedRacing e Próximas Leituras" class="flex flex-col gap-space-md">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+                    <div class="bg-carbon-black text-pure-white rounded-xl p-space-md border border-subtle-border/30 dark:border-[#2a303c] flex flex-col justify-between gap-space-sm shadow-xs">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <?= Icon::svg('chat', 'text-flag-green', 20) ?>
+                                <span class="font-label-category text-[11px] uppercase tracking-wider text-flag-green font-bold">Canal Oficial WhatsApp</span>
+                            </div>
+                            <p class="font-body-sm text-body-sm text-surface-container">
+                                Receba resultados, horários de corridas e bastidores de F1, Stock Car e SimRacing em tempo real.
+                            </p>
+                        </div>
+                        <a href="https://whatsapp.com/channel/0029VbDiks83GJP7Lbzm2d3c" target="_blank" rel="noopener noreferrer" class="w-full py-2 px-3 bg-whatsapp-green hover:opacity-90 text-pure-white font-label-category text-label-category uppercase font-bold rounded-lg transition-opacity flex items-center justify-center gap-1.5">
+                            <span>Entrar no Canal Grátis</span>
+                            <?= Icon::svg('open_in_new', 'text-pure-white', 15) ?>
+                        </a>
+                    </div>
+                    <div class="bg-pure-white dark:bg-carbon-surface rounded-xl p-space-md border border-subtle-border dark:border-[#2a303c] flex flex-col justify-between gap-space-sm shadow-xs">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <?= Icon::svg('photo_camera', 'text-racing-red-text dark:text-racing-red-text-dark', 20) ?>
+                                <span class="font-label-category text-[11px] uppercase tracking-wider text-racing-red-text dark:text-racing-red-text-dark font-bold">@speedracing.com.br</span>
+                            </div>
+                            <p class="font-body-sm text-body-sm text-secondary dark:text-[#a0a5b1]">
+                                Acompanhe bastidores do paddock, análises visuais e cobertura exclusiva no Instagram.
+                            </p>
+                        </div>
+                        <a href="https://www.instagram.com/speedracing.com.br/" target="_blank" rel="noopener noreferrer" class="w-full py-2 px-3 bg-carbon-black hover:bg-racing-red dark:bg-[#252b36] dark:hover:bg-racing-red text-pure-white font-label-category text-label-category uppercase font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5">
+                            <span>Seguir no Instagram</span>
+                            <?= Icon::svg('open_in_new', 'text-pure-white', 15) ?>
+                        </a>
+                    </div>
+                </div>
+
+                <?php if (!empty($relatedPosts)): ?>
+                    <div class="bg-pure-white dark:bg-carbon-surface rounded-xl p-space-md border border-subtle-border dark:border-[#2a303c] shadow-xs flex flex-col gap-space-sm">
+                        <div class="flex items-center justify-between">
+                            <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold flex items-center gap-2">
+                                <span class="w-2 h-5 bg-racing-red rounded-sm"></span>
+                                Continue Lendo em <?= Security::e($postCategoryLabel) ?>
+                            </h2>
+                            <a href="/categoria/<?= Security::e(rawurlencode($postCategorySlug)) ?>/" class="font-label-category text-[11px] uppercase text-racing-red-text dark:text-racing-red-text-dark hover:underline">Ver tudo &rarr;</a>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm">
+                            <?php foreach (array_slice($relatedPosts, 0, 3) as $contItem): ?>
+                                <a href="/<?= Security::e($contItem['slug']) ?>/" class="group flex flex-col gap-2 p-2 rounded-lg hover:bg-canvas-cream dark:hover:bg-[#252b36] transition-colors border border-transparent hover:border-subtle-border dark:hover:border-[#2a303c]">
+                                    <div class="w-full aspect-[16/10] rounded-md overflow-hidden bg-surface-container dark:bg-[#151920]">
+                                        <?php if (!empty($contItem['featured_image'])):
+                                            $contImg = ImageProcessor::getResponsiveCardData((string)$contItem['featured_image'], (string)$contItem['title'], !empty($contItem['featured_media_id']) ? (string)$contItem['featured_media_id'] : null);
+                                        ?>
+                                            <img src="<?= Security::e($contImg['src']) ?>" alt="<?= Security::e($contImg['alt']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" width="320" height="200" loading="lazy">
+                                        <?php endif; ?>
+                                    </div>
+                                    <h3 class="font-headline-sm text-body-sm font-semibold text-carbon-black dark:text-pure-white group-hover:text-racing-red-text dark:group-hover:text-racing-red-text-dark line-clamp-2 leading-snug">
+                                        <?= Security::e($contItem['title']) ?>
+                                    </h3>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            </section>
+
             <!-- 5. Author Profile Dossier Box -->
             <aside class="p-space-lg bg-canvas-cream dark:bg-carbon-surface rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c] flex flex-col sm:flex-row items-start sm:items-center gap-space-md">
                 <div class="flex items-center gap-space-md">
@@ -281,26 +345,10 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
         <!-- Right Column (Trackside Technical Sidebar - 4 Cols) -->
         <aside class="lg:col-span-4 flex flex-col gap-space-lg">
             
-            <!-- Banners Parceiros Oficiais (Substitui Paddock Radar) -->
+            <!-- Banners Parceiros Oficiais -->
             <?php require __DIR__ . '/partials/partner-banners.php'; ?>
 
-            <!-- Banner Parceiro 2 (Substitui Mundial de Construtores) -->
-            <div class="rounded-xl overflow-hidden border border-subtle-border dark:border-[#2a303c] bg-pure-white dark:bg-carbon-surface shadow-xs p-space-sm flex flex-col items-center">
-                <div class="w-full flex items-center justify-between pb-2 px-1 text-[10px] font-label-category uppercase tracking-widest text-secondary dark:text-secondary-fixed-dim">
-                    <span>Publicidade</span>
-                    <span class="text-racing-red-text dark:text-racing-red-text-dark font-bold">Parceiro Oficial</span>
-                </div>
-                <div class="w-full aspect-[300/250] bg-surface-container-low dark:bg-[#151920] rounded-lg border border-dashed border-subtle-border dark:border-[#2a303c] flex flex-col items-center justify-center p-4 text-center group hover:border-racing-red transition-colors">
-                    <?= Icon::svg('verified', 'text-racing-red-text dark:text-racing-red-text-dark mb-2 group-hover:scale-110 transition-transform', 42) ?>
-                    <span class="font-headline-sm text-body-md font-bold text-carbon-black dark:text-pure-white">Espaço Parceiro SpeedRacing</span>
-                    <span class="text-label-meta text-[11px] text-secondary dark:text-secondary-fixed-dim mt-1">300x250 • Banner Publicitário</span>
-                    <a href="/contato/" class="mt-3 px-space-md py-1.5 rounded bg-racing-red hover:bg-tertiary text-pure-white font-label-category text-[11px] uppercase font-bold transition-colors shadow-xs">
-                        Anuncie Aqui
-                    </a>
-                </div>
-            </div>
-
-            <!-- Widget 3: Matérias Relacionadas do Banco de Dados -->
+            <!-- Widget 2: Matérias Relacionadas do Banco de Dados -->
             <?php if (!empty($relatedPosts)): ?>
                 <div class="bg-pure-white dark:bg-carbon-surface rounded-xl p-space-md shadow-xs border border-subtle-border dark:border-[#2a303c] flex flex-col gap-space-sm">
                     <div class="flex items-center justify-between">
@@ -366,6 +414,21 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                 <span class="text-[10px] font-label-meta text-surface-container-high/60 text-center">
                     Sem spam. Seu número permanece oculto para todos.
                 </span>
+            </div>
+
+            <!-- INSTAGRAM COMMUNITY CARD -->
+            <div class="bg-pure-white dark:bg-carbon-surface rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c] p-space-md flex flex-col gap-space-sm items-center text-center">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-flag-yellow via-racing-red to-primary flex items-center justify-center text-pure-white shadow-md">
+                    <?= Icon::svg('photo_camera', 'text-pure-white', 30) ?>
+                </div>
+                <div>
+                    <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold">@speedracing.com.br</h2>
+                    <p class="font-body-sm text-body-sm text-secondary dark:text-[#a0a5b1]">Bastidores, telemetria em tempo real e fotografias exclusivas direto do paddock.</p>
+                </div>
+                <a class="w-full py-2.5 rounded-lg bg-carbon-black hover:bg-racing-red text-pure-white font-label-category text-label-category uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-xs border border-transparent dark:border-[#2a303c] dark:bg-[#252b36] dark:hover:bg-racing-red" href="https://www.instagram.com/speedracing.com.br/" rel="noopener noreferrer" target="_blank">
+                    <span>Seguir no Instagram</span>
+                    <?= Icon::svg('open_in_new', 'text-pure-white', 16) ?>
+                </a>
             </div>
 
         </aside>

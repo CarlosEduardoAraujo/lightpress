@@ -246,6 +246,12 @@ class Router
             return null;
         }
 
+        // Canonicalização de rotas legadas WordPress (/embed/ e /feed/ de artigos) -> /{slug}/ (301 direto)
+        if (preg_match('~^/(?!categoria/|admin/|api/|preview/)([^/]+)/(?:embed|feed)/?$~i', $path, $matches)) {
+            $this->redirect('/' . $matches[1] . '/', 301);
+            return null;
+        }
+
         // Canonicalização de barra final para rotas públicas amigáveis (apenas requisições GET e fora de /api/)
         if ($method === 'GET' && !str_starts_with($path, '/api/') && $path !== '/' && !str_ends_with($path, '/') && !preg_match('~\.[a-zA-Z0-9]+$~', $path)) {
             // Prevenir bypasses de Open Redirect via backslash ou barras duplas antes da canonicalização

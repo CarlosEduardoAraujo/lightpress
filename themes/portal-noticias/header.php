@@ -40,8 +40,25 @@ $menuCategories = ObjectCache::remember('portal_noticias_menu_categories_by_coun
     ];
 }, 'categories');
 
+// Garantir visibilidade fixa das categorias de SimRacing/eSports/Jogos no menu principal
+$priorityNavSlugs = ['simracing', 'esports', 'jogos', 'games', 'automobilismo-virtual'];
 $primaryMenuCategories = array_slice($menuCategories, 0, 7);
 $moreMenuCategories = array_slice($menuCategories, 7);
+$primarySlugs = array_column($primaryMenuCategories, 'slug');
+foreach ($moreMenuCategories as $idx => $catItem) {
+    $cSlug = strtolower((string)($catItem['slug'] ?? ''));
+    if (in_array($cSlug, $priorityNavSlugs, true) && !in_array($catItem['slug'], $primarySlugs, true)) {
+        $demoted = array_pop($primaryMenuCategories);
+        $primaryMenuCategories[] = $catItem;
+        $primarySlugs[] = $catItem['slug'];
+        unset($moreMenuCategories[$idx]);
+        if ($demoted !== null) {
+            array_unshift($moreMenuCategories, $demoted);
+        }
+        break;
+    }
+}
+$moreMenuCategories = array_values($moreMenuCategories);
 
 // Tags em alta no dia atual (dinâmicas a partir do banco de dados com cache em RAM)
 $trendingTags = ObjectCache::remember('header_trending_tags', 600, function (): array {
@@ -185,8 +202,8 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
     </div>
 <?php endif; ?>
     <header class="fixed top-0 left-0 right-0 z-50 bg-pure-white/95 dark:bg-carbon-black/95 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_1px_8px_rgba(0,0,0,0.5)] border-b border-subtle-border dark:border-[#222]">
-        <!-- 1. Top Strip -->
-        <div class="w-full bg-carbon-black text-on-tertiary">
+        <!-- 1. Top Strip (oculta no mobile para liberar área acima da dobra) -->
+        <div class="hidden md:block w-full bg-carbon-black text-on-tertiary">
             <div class="max-w-[1900px] mx-auto px-margin-mobile md:px-margin flex items-center justify-between gap-space-sm min-h-[38px] text-label-meta font-label-meta py-0.5">
                 <div class="flex items-center gap-space-md min-w-0">
                     <span class="text-secondary-fixed-dim truncate"><?= Security::e((string)ThemeManager::option('top_strip_text', 'Credibilidade no automobilismo desde 2002')) ?></span>
@@ -322,8 +339,8 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
             </div>
         </div>
 
-        <!-- 3. Em Alta Ticker Strip -->
-        <div class="bg-surface-container-low dark:bg-[#0d121c] border-t border-subtle-border/60 dark:border-[#1e2533]">
+        <!-- 3. Em Alta Ticker Strip (oculto no mobile para priorizar H1 e LCP) -->
+        <div class="hidden md:block bg-surface-container-low dark:bg-[#0d121c] border-t border-subtle-border/60 dark:border-[#1e2533]">
             <div class="max-w-[1900px] mx-auto px-margin-mobile md:px-margin h-11 flex items-center gap-space-sm overflow-x-auto">
                 <span class="font-label-category text-label-category uppercase tracking-wider text-racing-red-text dark:text-racing-red-text-dark shrink-0 flex items-center gap-1.5">
                     <?= Icon::svg('trending_up', 'text-racing-red-text dark:text-racing-red-text-dark', 14) ?>Em Alta:
@@ -337,5 +354,5 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
         </div>
     </header>
 
-    <main class="w-full pt-44 bg-surface dark:bg-carbon-black min-h-[calc(100vh-280px)] transition-colors duration-200">
+    <main class="w-full pt-24 md:pt-44 bg-surface dark:bg-carbon-black min-h-[calc(100vh-280px)] transition-colors duration-200">
         <div class="max-w-[1900px] w-full mx-auto px-margin-mobile md:px-margin space-y-space-xl pb-space-xl">
