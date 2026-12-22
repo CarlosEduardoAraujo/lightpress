@@ -340,6 +340,16 @@ class MarkdownExporter
         }
 
         if ($tag === 'p') {
+            if ($node->getElementsByTagName('details')->length > 0) {
+                $parts = [];
+                foreach ($node->childNodes as $child) {
+                    $rendered = self::renderBlockNode($child, $origin);
+                    if ($rendered !== '') {
+                        $parts[] = $rendered;
+                    }
+                }
+                return implode("\n\n", $parts);
+            }
             $text = trim(self::renderInlineChildren($node, $origin));
             return $text;
         }
@@ -653,6 +663,11 @@ class MarkdownExporter
 
         if ($tag === 'img') {
             return self::renderImgElement($node, $origin);
+        }
+
+        if ($tag === 'details') {
+            $block = self::renderBlockNode($node, $origin);
+            return $block !== '' ? "\n\n{$block}\n\n" : '';
         }
 
         $inner = self::renderInlineChildren($node, $origin);

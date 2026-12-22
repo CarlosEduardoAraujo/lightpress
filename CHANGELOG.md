@@ -7,6 +7,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Exportação Markdown de `<details>` (FAQ) Encapsulados em `<p>` — 2026-12-22
+
+#### Corrigido
+- **Quebra de linha e formatação de FAQs `<details>` no endpoint `/{slug}.md` (`core/MarkdownExporter.php`):**
+  - `MarkdownExporter::renderBlockNode()` agora detecta `<p>` contendo `<details>` e renderiza os filhos em modo bloco (em vez de `renderInlineChildren()`), com fallback equivalente em `renderInlineNode()`, garantindo que cada `<details>` seja exportado separadamente como `### Pergunta\n\nResposta` sem concatenação inline.
+
 ### Auditoria SEO Técnico, Roteamento, Schema.org, GEO e CRO (`portal-noticias` / SpeedRacing) — 2026-12-21
 
 #### Corrigido
