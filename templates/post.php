@@ -218,14 +218,14 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                 <?= $post['content_html'] ?>
             </section>
 
-            <!-- 4. Tags Strip -->
+            <!-- 4. Tópicos Relacionados (badges sem link /tag/ para preservar crawl budget) -->
             <?php if (!empty($tagsList)): ?>
                 <div class="flex items-center gap-space-xs flex-wrap py-space-md border-t border-b border-subtle-border dark:border-[#2a303c]">
-                    <span class="font-label-category text-label-category text-secondary dark:text-secondary-fixed uppercase">Tags:</span>
+                    <span class="font-label-category text-label-category text-secondary dark:text-secondary-fixed uppercase">Tópicos:</span>
                     <?php foreach ($tagsList as $tItem): ?>
-                        <a class="px-space-sm py-1 bg-surface-container dark:bg-carbon-surface rounded text-label-meta font-label-meta text-carbon-black dark:text-pure-white hover:bg-racing-red hover:text-pure-white dark:hover:bg-racing-red transition-colors border border-subtle-border dark:border-[#2a303c]" href="/tag/<?= urlencode(Security::slugify($tItem)) ?>/">
+                        <span class="px-space-sm py-1 bg-surface-container dark:bg-carbon-surface rounded text-label-meta font-label-meta text-carbon-black dark:text-pure-white border border-subtle-border dark:border-[#2a303c]">
                             #<?= Security::e($tItem) ?>
-                        </a>
+                        </span>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
@@ -310,7 +310,7 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                         <?= Icon::svg('trending_up', 'text-secondary dark:text-secondary-fixed-dim', 18) ?>
                     </div>
                     <div class="flex flex-col gap-space-sm mt-1">
-                        <?php foreach ($relatedPosts as $rel):
+                        <?php foreach (array_slice($relatedPosts, 0, 4) as $rel):
                             $relPubTs = !empty($rel['published_at']) ? (strtotime((string)$rel['published_at']) ?: time()) : time();
                         ?>
                             <a class="group flex gap-space-sm items-start p-space-xs rounded-lg hover:bg-canvas-cream dark:hover:bg-[#252b36] transition-colors border border-transparent hover:border-subtle-border dark:hover:border-[#2a303c]" href="/<?= Security::e($rel['slug']) ?>/">

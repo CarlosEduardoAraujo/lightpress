@@ -7,6 +7,19 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Remoção de Links `/tag/` (Crawl Budget) e Deduplicação de Artigos Relacionados no `portal-noticias` — 2026-12-22
+
+#### Corrigido
+- **Eliminação de links internos para `/tag/` no `portal-noticias` e templates base (`themes/portal-noticias/header.php`, `themes/portal-noticias/post.php`, `templates/header.php`, `templates/post.php`):**
+  - Convertidos os links `<a href="/tag/...">` na faixa de tags dos artigos em badges `<span>` não-clicáveis (`Tópicos:`), estancando o desperdício de *crawl budget* em páginas `noindex, follow`.
+  - Atualizados os chips da barra **"Em Alta"** nos cabeçalhos (`$trendingTags`) de `/tag/{slug}/` para `/busca/?q=...` com `rel="nofollow"` (rota bloqueada via `robots.txt` e `noindex`), preservando a descoberta para leitores humanos com zero rastreamento de tags pelo Googlebot.
+- **Deduplicação entre "Continue Lendo" e "Notícias Relacionadas" (`public/index.php`, `themes/portal-noticias/post.php`, `templates/post.php`):**
+  - Ampliada a consulta cacheada `$relatedPosts` em `public/index.php` de `LIMIT 4` para `LIMIT 7` (mesma query indexada, cache de 30 min).
+  - Em `themes/portal-noticias/post.php`, o bloco **"Continue Lendo"** exibe os 3 primeiros artigos (`0..2`) e a sidebar **"Notícias Relacionadas"** exibe os 4 artigos seguintes (`3..6`), eliminando a repetição dos mesmos 3 artigos e ampliando a distribuição de linkagem interna para 7 URLs distintas da mesma categoria.
+
+#### Testes
+- Validados `php -l` nos 5 arquivos PHP modificados e `php bin/test-agentic-browsing.php` (**20/20** aprovados).
+
 ### Exportação Markdown de `<details>` (FAQ) Encapsulados em `<p>` — 2026-12-22
 
 #### Corrigido

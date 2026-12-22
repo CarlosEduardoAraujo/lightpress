@@ -361,7 +361,7 @@ $initialDataTheme = $initialIsDark ? 'dark' : 'light';
                 </span>
                 <div class="flex items-center gap-space-xs font-label-meta text-label-meta">
                     <?php foreach ($trendingTags as $tTag): ?>
-                        <a class="px-space-sm py-1 rounded-full bg-pure-white dark:bg-carbon-surface hover:bg-surface-container-high dark:hover:bg-[#242b38] text-carbon-black dark:text-pure-white whitespace-nowrap transition-colors shadow-xs border border-subtle-border/60 dark:border-[#2a303c]" href="/tag/<?= urlencode(Security::slugify($tTag)) ?>/" aria-label="Tópico em alta: <?= Security::e($tTag) ?>">#<?= Security::e($tTag) ?></a>
+                        <a class="px-space-sm py-1 rounded-full bg-pure-white dark:bg-carbon-surface hover:bg-surface-container-high dark:hover:bg-[#242b38] text-carbon-black dark:text-pure-white whitespace-nowrap transition-colors shadow-xs border border-subtle-border/60 dark:border-[#2a303c]" href="/busca/?q=<?= rawurlencode((string)$tTag) ?>" rel="nofollow" aria-label="Buscar tópico em alta: <?= Security::e($tTag) ?>">#<?= Security::e($tTag) ?></a>
                     <?php endforeach; ?>
                 </div>
             </div>

@@ -219,14 +219,14 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                 <?= $post['content_html'] ?>
             </section>
 
-            <!-- 4. Tags Strip -->
+            <!-- 4. Tópicos Relacionados (badges sem link /tag/ para preservar crawl budget) -->
             <?php if (!empty($tagsList)): ?>
                 <div class="flex items-center gap-space-xs flex-wrap py-space-md border-t border-b border-subtle-border dark:border-[#2a303c]">
-                    <span class="font-label-category text-label-category text-secondary dark:text-secondary-fixed uppercase">Tags:</span>
+                    <span class="font-label-category text-label-category text-secondary dark:text-secondary-fixed uppercase">Tópicos:</span>
                     <?php foreach ($tagsList as $tItem): ?>
-                        <a class="px-space-sm py-1 bg-surface-container dark:bg-carbon-surface rounded text-label-meta font-label-meta text-carbon-black dark:text-pure-white hover:bg-racing-red hover:text-pure-white dark:hover:bg-racing-red transition-colors border border-subtle-border dark:border-[#2a303c]" href="/tag/<?= urlencode(Security::slugify($tItem)) ?>/">
+                        <span class="px-space-sm py-1 bg-surface-container dark:bg-carbon-surface rounded text-label-meta font-label-meta text-carbon-black dark:text-pure-white border border-subtle-border dark:border-[#2a303c]">
                             #<?= Security::e($tItem) ?>
-                        </a>
+                        </span>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
@@ -266,7 +266,11 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                     </div>
                 </div>
 
-                <?php if (!empty($relatedPosts)): ?>
+                <?php
+                $continueReadingPosts = !empty($relatedPosts) && is_array($relatedPosts) ? array_slice($relatedPosts, 0, 3) : [];
+                $sidebarRelatedPosts = !empty($relatedPosts) && is_array($relatedPosts) ? array_slice($relatedPosts, 3, 4) : [];
+                ?>
+                <?php if (!empty($continueReadingPosts)): ?>
                     <div class="bg-pure-white dark:bg-carbon-surface rounded-xl p-space-md border border-subtle-border dark:border-[#2a303c] shadow-xs flex flex-col gap-space-sm">
                         <div class="flex items-center justify-between">
                             <h2 class="font-headline-sm text-headline-sm text-carbon-black dark:text-pure-white font-bold flex items-center gap-2">
@@ -276,7 +280,7 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                             <a href="/categoria/<?= Security::e(rawurlencode($postCategorySlug)) ?>/" class="font-label-category text-[11px] uppercase text-racing-red-text dark:text-racing-red-text-dark hover:underline">Ver tudo &rarr;</a>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm">
-                            <?php foreach (array_slice($relatedPosts, 0, 3) as $contItem): ?>
+                            <?php foreach ($continueReadingPosts as $contItem): ?>
                                 <a href="/<?= Security::e($contItem['slug']) ?>/" class="group flex flex-col gap-2 p-2 rounded-lg hover:bg-canvas-cream dark:hover:bg-[#252b36] transition-colors border border-transparent hover:border-subtle-border dark:hover:border-[#2a303c]">
                                     <div class="w-full aspect-[16/10] rounded-md overflow-hidden bg-surface-container dark:bg-[#151920]">
                                         <?php if (!empty($contItem['featured_image'])):
@@ -348,8 +352,8 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
             <!-- Banners Parceiros Oficiais -->
             <?php require __DIR__ . '/partials/partner-banners.php'; ?>
 
-            <!-- Widget 2: Matérias Relacionadas do Banco de Dados -->
-            <?php if (!empty($relatedPosts)): ?>
+            <!-- Widget 2: Matérias Relacionadas do Banco de Dados (deduplicadas de Continue Lendo) -->
+            <?php if (!empty($sidebarRelatedPosts)): ?>
                 <div class="bg-pure-white dark:bg-carbon-surface rounded-xl p-space-md shadow-xs border border-subtle-border dark:border-[#2a303c] flex flex-col gap-space-sm">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
@@ -359,7 +363,7 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
                         <?= Icon::svg('trending_up', 'text-secondary dark:text-secondary-fixed-dim', 18) ?>
                     </div>
                     <div class="flex flex-col gap-space-sm mt-1">
-                        <?php foreach ($relatedPosts as $rel):
+                        <?php foreach ($sidebarRelatedPosts as $rel):
                             $relPubTs = !empty($rel['published_at']) ? (strtotime((string)$rel['published_at']) ?: time()) : time();
                         ?>
                             <a class="group flex gap-space-sm items-start p-space-xs rounded-lg hover:bg-canvas-cream dark:hover:bg-[#252b36] transition-colors border border-transparent hover:border-subtle-border dark:hover:border-[#2a303c]" href="/<?= Security::e($rel['slug']) ?>/">

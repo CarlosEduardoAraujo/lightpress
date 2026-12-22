@@ -1913,13 +1913,13 @@ $router->get('/{slug}/', function (array $params) use ($config, $router): void {
         return;
     }
 
-    // Buscar até 4 notícias relacionadas da mesma categoria para retenção de audiência (com cache de 30m)
+    // Buscar até 7 notícias relacionadas da mesma categoria (3 para Continue Lendo + 4 distintas na sidebar; cache de 30m)
     $relatedPosts = ObjectCache::remember("related:{$post['category']}:{$post['id']}", 1800, function () use ($post, $nowUtc): array {
         return Database::fetchAll(
             "SELECT id, slug, title, summary, category, featured_image, featured_media_id, published_at 
              FROM posts 
              WHERE category = ? AND status = 'published' AND id != ? AND published_at <= ?
-             ORDER BY published_at DESC LIMIT 4",
+             ORDER BY published_at DESC LIMIT 7",
             [$post['category'], (int)$post['id'], $nowUtc]
         );
     }, 'posts');
