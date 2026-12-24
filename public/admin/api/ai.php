@@ -27,6 +27,7 @@ use LightPress\Plugin\AiCopilot\AiClient;
 use LightPress\Plugin\AiCopilot\FaqGenerator;
 use LightPress\Plugin\AiCopilot\InternalLinker;
 use LightPress\Plugin\AiCopilot\MediaVision;
+use LightPress\Plugin\AiCopilot\TakeawaysGenerator;
 
 if (!class_exists(AiClient::class, false)) {
     $pluginMain = dirname(__DIR__, 3) . '/plugins/ai-copilot/ai-copilot.php';
@@ -189,6 +190,14 @@ try {
             $contentText = (string)($_POST['content_text'] ?? '');
 
             $result = FaqGenerator::generate($title, $contentText);
+            echo json_encode($result);
+            break;
+
+        case 'generate_takeaways':
+            $title = trim((string)($_POST['title'] ?? ''));
+            $contentText = (string)($_POST['content_text'] ?? '');
+
+            $result = TakeawaysGenerator::generate($title, $contentText);
             echo json_encode($result);
             break;
 

@@ -1652,6 +1652,29 @@ $router->get('/llms.txt', function () use ($config): void {
     }, 'posts');
 });
 
+// Rota Web Agêntica 1a: /llms-full.txt (Contexto consolidado Markdown para RAG/LLMs)
+$router->get('/llms-full.txt', function () use ($config): void {
+    if (Settings::get('llms_txt_enabled', '1') !== '1' || Settings::get('llms_full_txt_enabled', '1') !== '1') {
+        if (!headers_sent()) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+        }
+        echo "404 - Recurso não habilitado.";
+        return;
+    }
+
+    if (!headers_sent()) {
+        header('X-Accel-Expires: 600');
+        header('Content-Type: text/plain; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
+    }
+
+    echo ObjectCache::remember('llms_full_txt_content', 600, function () use ($config): string {
+        return MarkdownExporter::generateLlmsFullTxt($config);
+    }, 'posts');
+});
+
 // Rota Web Agêntica 1b: /.well-known/ard.json (Especificação Agentic Resource Discovery)
 $router->get('/.well-known/ard.json', function () use ($config): void {
     if (!AgentDiscovery::isArdEnabled()) {
@@ -1880,7 +1903,13 @@ $router->get('/{slug}/', function (array $params) use ($config, $router): void {
         }
 
         if ($page) {
-            header('X-Accel-Expires: 3600'); // 60 minutos de cache para página institucional
+            $canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? ''), '/');
+            if (!headers_sent()) {
+                header('X-Accel-Expires: 3600'); // 60 minutos de cache para página institucional
+                if (Settings::get('markdown_articles_enabled', '1') === '1' && $canonicalOrigin !== '') {
+                    header('Link: <' . $canonicalOrigin . '/' . $slug . '.md>; rel="alternate"; type="text/markdown"', false);
+                }
+            }
             $pageTitle = (!empty($page['seo_title']) ? $page['seo_title'] : $page['title']) . ' - ' . $config['app']['name'];
             $seoContext = ['type' => 'page', 'page' => $page];
             require ThemeManager::getTemplateFile('page.php');
@@ -1964,8 +1993,12 @@ $router->get('/{slug}/', function (array $params) use ($config, $router): void {
     }
 
     $cacheTtl = (time() - $lastActionTime <= 86400) ? 86400 : 864000;
+    $canonicalOrigin = rtrim((string)($config['app']['canonical_origin'] ?? ''), '/');
     if (!headers_sent()) {
         header("X-Accel-Expires: {$cacheTtl}");
+        if (Settings::get('markdown_articles_enabled', '1') === '1' && $canonicalOrigin !== '') {
+            header('Link: <' . $canonicalOrigin . '/' . $slug . '.md>; rel="alternate"; type="text/markdown"', false);
+        }
     }
     $pageTitle = (!empty($post['seo_title']) ? $post['seo_title'] : $post['title']) . ' - ' . $config['app']['name'];
     require ThemeManager::getTemplateFile('post.php');

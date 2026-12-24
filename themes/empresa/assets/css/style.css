@@ -484,3 +484,31 @@ details.lp-faq-item {
 summary.lp-faq-q { font-weight: 700; cursor: pointer; }
 .lp-faq-a { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--corp-border, #e2e8f0); }
 .lp-faq-a p:last-child { margin-bottom: 0; }
+
+/* Sumário Automático (TOC / Jump Links AEO) */
+.lp-toc { margin: 0 0 1.75rem; }
+.lp-toc-details {
+    background: var(--corp-surface, #f8fafc);
+    border: 1px solid var(--corp-border, #e2e8f0);
+    border-radius: 0.75rem;
+    padding: 0.85rem 1.25rem;
+}
+.lp-toc-summary {
+    font-size: 0.88rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--corp-text, #111418);
+    cursor: pointer;
+}
+.lp-toc-list {
+    margin: 0.65rem 0 0;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+.lp-toc-list li { font-size: 0.92rem; line-height: 1.45; }
+.lp-toc-list li.lp-toc-sub { margin-left: 1rem; list-style-type: disc; font-size: 0.86rem; }
+.lp-toc-list a { color: var(--corp-text-muted, #475569); text-decoration: none; }
+.lp-toc-list a:hover { color: var(--corp-primary, #E10600); text-decoration: underline; }

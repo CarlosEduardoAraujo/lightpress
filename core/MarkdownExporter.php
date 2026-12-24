@@ -108,9 +108,9 @@ class MarkdownExporter
             $lines[] = '';
         }
 
-        // Páginas Institucionais
+        // Páginas Institucionais (com seo_description para contexto RAG/GEO)
         $pages = Database::fetchAll(
-            "SELECT slug, title FROM pages WHERE status = 'published' ORDER BY title ASC LIMIT 50"
+            "SELECT slug, title, seo_description FROM pages WHERE status = 'published' ORDER BY title ASC LIMIT 50"
         );
         if (!empty($pages)) {
             $lines[] = '## Páginas Institucionais';
@@ -122,7 +122,15 @@ class MarkdownExporter
                 }
                 $suffix = $mdEnabled ? '.md' : '/';
                 $pageUrl = "{$canonicalOrigin}/{$slug}{$suffix}";
-                $lines[] = "- [{$title}]({$pageUrl})";
+                $pageDesc = self::cleanInlineText((string)($page['seo_description'] ?? ''));
+                if ($pageDesc !== '') {
+                    if (mb_strlen($pageDesc) > 160) {
+                        $pageDesc = rtrim(mb_substr($pageDesc, 0, 157)) . '...';
+                    }
+                    $lines[] = "- [{$title}]({$pageUrl}): {$pageDesc}";
+                } else {
+                    $lines[] = "- [{$title}]({$pageUrl})";
+                }
             }
             $lines[] = '';
         }
@@ -131,9 +139,123 @@ class MarkdownExporter
         $lines[] = '## Feeds e Índices';
         $lines[] = "- [Sitemap XML]({$canonicalOrigin}/sitemap.xml)";
         $lines[] = "- [Feed RSS]({$canonicalOrigin}/feed.xml)";
+        if (Settings::get('llms_full_txt_enabled', '1') === '1') {
+            $lines[] = "- [Contexto Completo em Markdown (llms-full.txt)]({$canonicalOrigin}/llms-full.txt)";
+        }
         $lines[] = '';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Gera o conteúdo consolidado do arquivo /llms-full.txt para ingestão RAG/LLM.
+     * Inclui identidade do site, páginas institucionais completas e artigos recentes em Markdown limpo.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function generateLlmsFullTxt(array $config): string
+    {
+        $origin = rtrim((string)($config['app']['canonical_origin'] ?? 'http://localhost:8080'), '/');
+        $siteTitle = trim((string)Settings::get('site_title', (string)($config['app']['name'] ?? 'LightPress')));
+        if ($siteTitle === '') {
+            $siteTitle = 'LightPress';
+        }
+        $siteDescription = trim((string)Settings::get('site_description', (string)($config['app']['description'] ?? '')));
+        $llmsIntro = trim((string)Settings::get('llms_txt_intro', ''));
+        $nowUtc = gmdate('Y-m-d H:i:s');
+
+        $sections = [];
+        $header = '# ' . self::cleanInlineText($siteTitle) . " — Contexto Completo (llms-full.txt)\n";
+        if ($siteDescription !== '') {
+            $header .= "\n> " . self::cleanInlineText($siteDescription) . "\n";
+        }
+        if ($llmsIntro !== '') {
+            $header .= "\n" . trim($llmsIntro) . "\n";
+        }
+        $header .= "\nURL canônica: {$origin}/\n";
+        $sections[] = trim($header);
+
+        // Páginas institucionais / serviços publicadas
+        $pages = Database::fetchAll(
+            "SELECT slug, title, seo_description, content_html, updated_at
+             FROM pages
+             WHERE status = 'published'
+             ORDER BY title ASC
+             LIMIT 25"
+        );
+        if (!empty($pages)) {
+            $pageBlocks = ['## Páginas Institucionais e Serviços'];
+            foreach ($pages as $pg) {
+                $pgSlug = trim((string)($pg['slug'] ?? ''));
+                $pgTitle = self::cleanInlineText((string)($pg['title'] ?? $pgSlug));
+                if ($pgSlug === '') {
+                    continue;
+                }
+                $pgDesc = self::cleanInlineText((string)($pg['seo_description'] ?? ''));
+                $pgBody = self::htmlToMarkdown((string)($pg['content_html'] ?? ''), $origin);
+                $block = "### {$pgTitle}\nURL: {$origin}/{$pgSlug}/\n";
+                if ($pgDesc !== '') {
+                    $block .= "\n> {$pgDesc}\n";
+                }
+                if ($pgBody !== '') {
+                    $block .= "\n{$pgBody}\n";
+                }
+                $pageBlocks[] = trim($block);
+            }
+            $sections[] = implode("\n\n---\n\n", $pageBlocks);
+        }
+
+        // Artigos recentes (até 10 artigos para manter tamanho eficiente para RAG)
+        $posts = Database::fetchAll(
+            "SELECT p.slug, p.title, p.summary, p.category, p.tags, p.key_takeaways, p.content_html,
+                    p.published_at, p.updated_at, u.name AS author_name, u.username AS author_username, u.job_title AS author_job_title
+             FROM posts p
+             LEFT JOIN users u ON u.id = p.user_id
+             WHERE p.status = 'published' AND p.published_at <= ?
+             ORDER BY p.published_at DESC
+             LIMIT 10",
+            [$nowUtc]
+        );
+        if (!empty($posts)) {
+            $postBlocks = ['## Artigos Recentes'];
+            foreach ($posts as $post) {
+                $pSlug = trim((string)($post['slug'] ?? ''));
+                $pTitle = self::cleanInlineText((string)($post['title'] ?? $pSlug));
+                if ($pSlug === '') {
+                    continue;
+                }
+                $pMeta = "URL: {$origin}/{$pSlug}/";
+                if (!empty($post['published_at'])) {
+                    $pMeta .= ' | Publicado: ' . self::formatIsoDate((string)$post['published_at']);
+                }
+                if (!empty($post['author_name'])) {
+                    $pMeta .= ' | Autor: ' . self::cleanInlineText((string)$post['author_name']);
+                    if (!empty($post['author_job_title'])) {
+                        $pMeta .= ' (' . self::cleanInlineText((string)$post['author_job_title']) . ')';
+                    }
+                }
+                $block = "### {$pTitle}\n{$pMeta}\n";
+                $pSummary = self::cleanInlineText((string)($post['summary'] ?? ''));
+                if ($pSummary !== '') {
+                    $block .= "\n> {$pSummary}\n";
+                }
+                $takeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null);
+                if (!empty($takeaways)) {
+                    $block .= "\n**Em resumo:**\n";
+                    foreach ($takeaways as $tk) {
+                        $block .= '- ' . self::cleanInlineText($tk) . "\n";
+                    }
+                }
+                $pBody = self::htmlToMarkdown((string)($post['content_html'] ?? ''), $origin);
+                if ($pBody !== '') {
+                    $block .= "\n{$pBody}\n";
+                }
+                $postBlocks[] = trim($block);
+            }
+            $sections[] = implode("\n\n---\n\n", $postBlocks);
+        }
+
+        return implode("\n\n---\n\n", $sections) . "\n";
     }
 
     /**
@@ -185,6 +307,14 @@ class MarkdownExporter
         if ($author !== '') {
             $frontmatter['author'] = $author;
         }
+        $authorJobTitle = trim((string)($post['author_job_title'] ?? ''));
+        if ($authorJobTitle !== '') {
+            $frontmatter['author_job_title'] = $authorJobTitle;
+        }
+        $authorUsername = trim((string)($post['author_username'] ?? ''));
+        if ($authorUsername !== '') {
+            $frontmatter['author_url'] = "{$origin}/autor/" . rawurlencode($authorUsername) . '/';
+        }
         if ($publishedAt !== '') {
             $frontmatter['published_at'] = $publishedAt;
         }
@@ -196,6 +326,18 @@ class MarkdownExporter
         }
         if ($featuredImage !== '') {
             $frontmatter['featured_image'] = $featuredImage;
+        }
+        $contentHtmlRaw = (string)($post['content_html'] ?? '');
+        $plainForCount = trim((string)preg_replace('/\s+/u', ' ', strip_tags($contentHtmlRaw)));
+        if ($plainForCount !== '') {
+            $wordCount = count(preg_split('/\s+/u', $plainForCount, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+            if ($wordCount > 0) {
+                $frontmatter['word_count'] = $wordCount;
+            }
+        }
+        $citations = Seo::extractCitationsFromHtml($contentHtmlRaw, $origin);
+        if (!empty($citations)) {
+            $frontmatter['citations'] = $citations;
         }
 
         $output = self::buildFrontmatter($frontmatter);

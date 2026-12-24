@@ -14,6 +14,7 @@ use LightPress\Core\Security;
 use LightPress\Core\Schema;
 use LightPress\Core\BlockCompiler;
 use LightPress\Core\CacheManager;
+use LightPress\Core\Hook;
 use LightPress\Core\ObjectCache;
 use LightPress\Core\Seo;
 
@@ -104,9 +105,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ObjectCache::delete('sitemap_main_pages', 'pages');
                         ObjectCache::flushGroup('pages');
                         ObjectCache::delete('llms_txt_content', 'posts');
+                        ObjectCache::delete('llms_full_txt_content', 'posts');
                         try {
                             $cacheMgr = new CacheManager($config);
-                            $purgeUrls = ["/{$slug}/", "/{$slug}.md", "/sitemap.xml", "/sitemap-main.xml", "/llms.txt"];
+                            $purgeUrls = ["/{$slug}/", "/{$slug}.md", "/sitemap.xml", "/sitemap-main.xml", "/llms.txt", "/llms-full.txt"];
                             $jobId = $cacheMgr->recordPurgeJob($newId, 'page_create', $purgeUrls);
                             $purgeResults = $cacheMgr->purgeUrls($purgeUrls);
                             if ($jobId > 0 && (empty($purgeResults) || !in_array(false, $purgeResults, true))) {
@@ -114,9 +116,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             }
                         } catch (\Throwable $e) {}
 
+                        if ($status === 'published') {
+                            try {
+                                Hook::doAction('page_published', $newId, ['id' => $newId, 'slug' => $slug, 'title' => $title, 'status' => $status], null, true);
+                            } catch (\Throwable $e) {
+                                error_log('[page-edit Hook Error] page_published: ' . $e->getMessage());
+                            }
+                        }
+
                         header("Location: /admin/page-edit.php?id={$newId}&saved=1");
                         exit;
                     } else {
+                        $prevPage = is_array($page) ? $page : null;
+                        $wasPublished = $prevPage !== null && (($prevPage['status'] ?? '') === 'published');
+
                         // Atualizar página existente
                         Database::query(
                             "UPDATE pages 
@@ -134,10 +147,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ObjectCache::delete('sitemap_main_pages', 'pages');
                         ObjectCache::flushGroup('pages');
                         ObjectCache::delete('llms_txt_content', 'posts');
+                        ObjectCache::delete('llms_full_txt_content', 'posts');
 
                         try {
                             $cacheMgr = new CacheManager($config);
-                            $purgeUrls = ["/{$slug}/", "/{$slug}.md", "/sitemap.xml", "/sitemap-main.xml", "/llms.txt"];
+                            $purgeUrls = ["/{$slug}/", "/{$slug}.md", "/sitemap.xml", "/sitemap-main.xml", "/llms.txt", "/llms-full.txt"];
                             if (!empty($page['slug']) && $page['slug'] !== $slug) {
                                 $purgeUrls[] = "/{$page['slug']}/";
                                 $purgeUrls[] = "/{$page['slug']}.md";
@@ -148,6 +162,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 $cacheMgr->completePurgeJob($jobId);
                             }
                         } catch (\Throwable $e) {}
+
+                        try {
+                            $pagePayload = ['id' => $pageId, 'slug' => $slug, 'title' => $title, 'status' => $status];
+                            if ($status === 'published') {
+                                Hook::doAction('page_published', $pageId, $pagePayload, $prevPage, !$wasPublished);
+                            } elseif ($wasPublished) {
+                                Hook::doAction('page_unpublished', $pageId, $prevPage, $pagePayload);
+                            }
+                        } catch (\Throwable $e) {
+                            error_log('[page-edit Hook Error]: ' . $e->getMessage());
+                        }
 
                         header("Location: /admin/page-edit.php?id={$pageId}&saved=1");
                         exit;
@@ -550,6 +575,10 @@ require __DIR__ . '/header.php';
                             <textarea id="seo_description" name="seo_description" rows="3" placeholder="Resumo de até 160 caracteres exibido na página de resultados..." style="margin-top: 0.35rem;"><?= Security::e($page['seo_description'] ?? '') ?></textarea>
                             <div class="lp-progress"><div class="lp-progress-bar" id="seoDescBar" style="width: 0%;"></div></div>
                         </div>
+
+                        <!-- Diagnóstico ao Vivo SEO, AEO & GEO -->
+                        <div id="lpSeoGeoChecklist" style="background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.85rem 0.95rem; margin: 0.75rem 0;"></div>
+                        <script src="/assets/admin/seo-checklist.js" defer></script>
 
                         <!-- Prévia ao Vivo no Google (SERP Preview) -->
                         <div style="background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.9rem 1rem; margin-top: 0.5rem;">

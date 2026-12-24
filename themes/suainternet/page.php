@@ -63,8 +63,10 @@ require __DIR__ . '/header.php';
         <?php endif; ?>
 
         <div class="glass-card rounded-3xl p-8 md:p-12 border border-white/10">
+            <?php $renderedPageHtml = BlockCompiler::sanitizeHtml((string)($page['content_html'] ?? '')); ?>
+            <?= \LightPress\Core\Seo::renderTocHtml($renderedPageHtml) ?>
             <div class="si-prose max-w-none">
-                <?= BlockCompiler::sanitizeHtml((string)($page['content_html'] ?? '')) ?>
+                <?= $renderedPageHtml ?>
             </div>
         </div>
     </article>

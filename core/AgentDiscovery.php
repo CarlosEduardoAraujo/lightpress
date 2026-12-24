@@ -79,6 +79,20 @@ final class AgentDiscovery
                     'listar categorias e páginas principais para leitura por IA',
                 ],
             ];
+            if (Settings::get('llms_full_txt_enabled', '1') === '1') {
+                $entries[] = [
+                    'identifier' => "urn:air:{$host}:guide:llms-full-txt",
+                    'displayName' => "{$siteTitle} - Contexto Completo (llms-full.txt)",
+                    'type' => 'text/markdown',
+                    'url' => "{$origin}/llms-full.txt",
+                    'capabilities' => ['FullContentCorpus', 'MarkdownDiscovery'],
+                    'description' => 'Documento Markdown consolidado contendo páginas institucionais, serviços e artigos recentes completos para ingestão RAG/LLM.',
+                    'representativeQueries' => [
+                        'obter contexto completo do site em Markdown',
+                        'ler páginas institucionais e artigos recentes em um único arquivo',
+                    ],
+                ];
+            }
         }
 
         $entries[] = [

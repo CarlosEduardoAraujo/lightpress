@@ -61,3 +61,15 @@ Hook::addAction('post_unpublished', static function (int $postId, array $current
 Hook::addAction('post_deleted', static function (int $postId, array $targetPost): void {
     IndexNowService::enqueuePostDeleted($targetPost);
 }, 20);
+
+Hook::addAction('page_published', static function (int $pageId, array $data, ?array $current = null, bool $isFirstPublish = true): void {
+    IndexNowService::enqueuePostPublished($data, $current);
+}, 20);
+
+Hook::addAction('page_unpublished', static function (int $pageId, array $current, ?array $data = null): void {
+    IndexNowService::enqueuePostUnpublished($current);
+}, 20);
+
+Hook::addAction('page_deleted', static function (int $pageId, array $targetPage): void {
+    IndexNowService::enqueuePostDeleted($targetPage);
+}, 20);

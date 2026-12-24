@@ -32,6 +32,7 @@ require_once __DIR__ . '/src/AiClient.php';
 require_once __DIR__ . '/src/InternalLinker.php';
 require_once __DIR__ . '/src/MediaVision.php';
 require_once __DIR__ . '/src/FaqGenerator.php';
+require_once __DIR__ . '/src/TakeawaysGenerator.php';
 
 // 2. Hook de Ativação do Plugin (Garante migração idempotente de schema)
 PluginManager::registerActivationHook('ai-copilot', function (): void {

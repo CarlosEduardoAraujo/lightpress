@@ -741,6 +741,7 @@ class PostService
             '/sitemap-news.xml',
             '/sitemap-main.xml',
             '/llms.txt',
+            '/llms-full.txt',
         ];
 
         // Paginação dinâmica de Home e Blog (limitada a MAX_PAGINATION_PURGE_PAGES)

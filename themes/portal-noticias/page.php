@@ -89,8 +89,10 @@ $formatPtDate = function(?string $dateStr) use ($ptMonths, $config): string {
             <?php endif; ?>
 
             <!-- Page Body Content -->
+            <?php $renderedPageHtml = \LightPress\Core\BlockCompiler::sanitizeHtml((string)($page['content_html'] ?? '')); ?>
+            <?= \LightPress\Core\Seo::renderTocHtml($renderedPageHtml) ?>
             <div class="article-body article-body-page mt-2">
-                <?= \LightPress\Core\BlockCompiler::sanitizeHtml($page['content_html'] ?? '') ?>
+                <?= $renderedPageHtml ?>
             </div>
 
         </article>

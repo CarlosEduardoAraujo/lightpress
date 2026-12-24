@@ -487,3 +487,49 @@ summary.lp-faq-q { font-weight: 700; color: #ffffff; cursor: pointer; }
         line-height: 1.5rem;
     }
 }
+
+/* Sumário Automático (TOC / Jump Links AEO) */
+.lp-toc {
+    margin: 0 0 2rem;
+}
+.lp-toc-details {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0.75rem;
+    padding: 0.9rem 1.25rem;
+}
+.lp-toc-summary {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #ffffff;
+    cursor: pointer;
+}
+.lp-toc-list {
+    margin: 0.65rem 0 0;
+    padding-left: 1.25rem;
+    list-style-type: decimal;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+.lp-toc-list li {
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.7);
+}
+.lp-toc-list li.lp-toc-sub {
+    margin-left: 1rem;
+    list-style-type: disc;
+    font-size: 0.86rem;
+}
+.lp-toc-list a {
+    color: rgba(255, 255, 255, 0.82);
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+.lp-toc-list a:hover {
+    color: #ff5c5c;
+    text-decoration: underline;
+}

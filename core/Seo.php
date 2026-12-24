@@ -558,6 +558,12 @@ class Seo
                 $article['citation'] = $citations;
             }
 
+            // AEO / Assistentes de voz: SpeakableSpecification apontando para H1 e bloco Em Resumo
+            $article['speakable'] = [
+                '@type' => 'SpeakableSpecification',
+                'cssSelector' => ['h1', '.lp-key-takeaways'],
+            ];
+
             $graph[] = $article;
 
             // 6. FAQPage Node (somente se houver blocos <details> visíveis no HTML)
@@ -725,6 +731,50 @@ class Seo
                         ['@type' => 'ListItem', 'position' => 2, 'name' => $pgTitle, 'item' => $pgUrl],
                     ],
                 ];
+            }
+
+            // FAQPage e VideoObject automáticos também em páginas institucionais / serviços (AEO)
+            $pgContentHtml = (string)($pg['content_html'] ?? '');
+            $pgFaqs = BlockCompiler::extractFaqsFromHtml($pgContentHtml);
+            if (!empty($pgFaqs)) {
+                $pgMainEntity = [];
+                foreach ($pgFaqs as $faq) {
+                    $pgMainEntity[] = [
+                        '@type' => 'Question',
+                        'name' => $faq['question'],
+                        'acceptedAnswer' => [
+                            '@type' => 'Answer',
+                            'text' => $faq['answer'],
+                        ],
+                    ];
+                }
+                $graph[] = [
+                    '@type' => 'FAQPage',
+                    '@id' => "{$pgUrl}#faq",
+                    'mainEntity' => $pgMainEntity,
+                ];
+            }
+
+            $pgVideoIds = BlockCompiler::extractYouTubeIds($pgContentHtml);
+            if (!empty($pgVideoIds)) {
+                $pgDesc = !empty($pg['seo_description']) ? trim((string)$pg['seo_description']) : $pgTitle;
+                $pgPubIso = !empty($pg['updated_at']) && ($pts = strtotime((string)$pg['updated_at'])) !== false
+                    ? date('c', $pts)
+                    : date('c');
+                foreach ($pgVideoIds as $ytId) {
+                    $graph[] = [
+                        '@type' => 'VideoObject',
+                        '@id' => "{$pgUrl}#video-{$ytId}",
+                        'name' => $pgTitle,
+                        'description' => $pgDesc,
+                        'thumbnailUrl' => [
+                            "https://i.ytimg.com/vi/{$ytId}/maxresdefault.jpg",
+                            "https://i.ytimg.com/vi/{$ytId}/hqdefault.jpg",
+                        ],
+                        'uploadDate' => $pgPubIso,
+                        'embedUrl' => "https://www.youtube-nocookie.com/embed/{$ytId}",
+                    ];
+                }
             }
         }
 
@@ -938,5 +988,30 @@ class Seo
         }
 
         return $citations;
+    }
+
+    /**
+     * Renderiza um Sumário (Table of Contents) acessível e colapsável a partir dos cabeçalhos h2/h3.
+     * Retorna string vazia quando o conteúdo possui menos de $minItems seções.
+     */
+    public static function renderTocHtml(string $html, int $minItems = 3): string
+    {
+        $items = BlockCompiler::extractTocFromHtml($html, $minItems);
+        if (empty($items)) {
+            return '';
+        }
+
+        $out = '<nav class="lp-toc" aria-label="Sumário do conteúdo">'
+            . '<details class="lp-toc-details" open>'
+            . '<summary class="lp-toc-summary">Neste artigo</summary>'
+            . '<ol class="lp-toc-list">';
+
+        foreach ($items as $item) {
+            $cls = $item['level'] === 3 ? ' class="lp-toc-sub"' : '';
+            $out .= '<li' . $cls . '><a href="#' . Security::e($item['id']) . '">' . Security::e($item['text']) . '</a></li>';
+        }
+
+        $out .= '</ol></details></nav>';
+        return $out;
     }
 }

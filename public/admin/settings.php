@@ -83,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $llmsTxtEnabled = isset($_POST['llms_txt_enabled']) ? '1' : '0';
+            $llmsFullTxtEnabled = isset($_POST['llms_full_txt_enabled']) ? '1' : '0';
             $llmsTxtIntro = Security::getSafeString($_POST, 'llms_txt_intro');
             $llmsTxtPostsLimit = (int)($_POST['llms_txt_posts_limit'] ?? 20);
             $llmsTxtPostsLimit = max(5, min(50, $llmsTxtPostsLimit));
@@ -104,6 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'site_favicon' => $siteFavicon,
                     'site_timezone' => $siteTimezone,
                     'llms_txt_enabled' => $llmsTxtEnabled,
+                    'llms_full_txt_enabled' => $llmsFullTxtEnabled,
                     'llms_txt_intro' => $llmsTxtIntro,
                     'llms_txt_posts_limit' => (string)$llmsTxtPostsLimit,
                     'markdown_articles_enabled' => $markdownArticlesEnabled,
@@ -117,13 +119,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Aplicar imediatamente à configuração global em tempo de execução
                 Settings::applyToConfig($config);
                 ObjectCache::delete('llms_txt_content', 'posts');
+                ObjectCache::delete('llms_full_txt_content', 'posts');
                 ObjectCache::delete('ard_manifest_json', 'posts');
                 ObjectCache::flushGroup('posts');
 
                 // Expurgar cache do Nginx para propagar mudanças instantaneamente
                 try {
                     $cacheManager = new CacheManager($config);
-                    $cacheManager->purgeUrls(['/', '/feed.xml', '/feed/', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-posts-1.xml', '/llms.txt', '/.well-known/ard.json']);
+                    $cacheManager->purgeUrls(['/', '/feed.xml', '/feed/', '/sitemap.xml', '/sitemap-main.xml', '/sitemap-posts-1.xml', '/llms.txt', '/llms-full.txt', '/.well-known/ard.json']);
                 } catch (\Throwable) {
                     // Silencioso em ambiente de desenvolvimento
                 }
@@ -143,6 +146,7 @@ $currentDescription = Settings::get('site_description', $config['app']['descript
 $currentFavicon = Settings::get('site_favicon', $config['app']['favicon'] ?? '');
 $currentTimezone = Settings::get('site_timezone', $config['app']['display_timezone'] ?? 'America/Sao_Paulo');
 $currentLlmsEnabled = Settings::get('llms_txt_enabled', '1') === '1';
+$currentLlmsFullEnabled = Settings::get('llms_full_txt_enabled', '1') === '1';
 $currentLlmsIntro = Settings::get('llms_txt_intro', '');
 $currentLlmsLimit = max(5, min(50, (int)Settings::get('llms_txt_posts_limit', '20')));
 $currentMarkdownEnabled = Settings::get('markdown_articles_enabled', '1') === '1';
@@ -613,6 +617,16 @@ require __DIR__ . '/header.php';
                     </label>
                     <p class="form-hint">
                         Endpoint cacheado: <a href="/llms.txt" target="_blank" rel="noopener"><code>/llms.txt</code></a> (padrão llmstxt.org).
+                    </p>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; font-weight: 600;">
+                        <input type="checkbox" name="llms_full_txt_enabled" value="1" <?= $currentLlmsFullEnabled ? 'checked' : '' ?>>
+                        Habilitar contexto consolidado <code>/llms-full.txt</code>
+                    </label>
+                    <p class="form-hint">
+                        Endpoint cacheado: <a href="/llms-full.txt" target="_blank" rel="noopener"><code>/llms-full.txt</code></a> (páginas institucionais + artigos recentes completos para ingestão RAG/LLM).
                     </p>
                 </div>
 

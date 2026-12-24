@@ -757,7 +757,12 @@ require __DIR__ . '/header.php';
 
                         <?php $existingTakeaways = PostService::parseKeyTakeaways($post['key_takeaways'] ?? null); ?>
                         <div class="form-group" style="margin-bottom: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);">
-                            <label style="margin-bottom: 0.25rem;">📌 Em Resumo — O que você precisa saber (opcional, até 3 tópicos)</label>
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem;">
+                                <label style="margin-bottom: 0;">📌 Em Resumo — O que você precisa saber (opcional, até 3 tópicos)</label>
+                                <?php if (!empty($isAiCopilotActive)): ?>
+                                    <button type="button" id="btnAiTakeaways" onclick="generateAiTakeaways()" class="tool-btn" style="font-size: 0.76rem; padding: 0.25rem 0.6rem; border-color: #6366f1; color: #4338ca; background: #eef2ff;">✨ Gerar com IA</button>
+                                <?php endif; ?>
+                            </div>
                             <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 0.6rem;">
                                 Exibido em destaque logo abaixo da foto principal. Aumenta a retenção no mobile e a extração em AI Overviews.
                             </span>
@@ -1002,6 +1007,10 @@ require __DIR__ . '/header.php';
                             <textarea id="seo_description" name="seo_description" rows="3" placeholder="Resumo de até 160 caracteres exibido na página de resultados..." style="margin-top: 0.35rem;"><?= Security::e($post['seo_description'] ?? '') ?></textarea>
                             <div class="lp-progress"><div class="lp-progress-bar" id="seoDescBar" style="width: 0%;"></div></div>
                         </div>
+
+                        <!-- Diagnóstico ao Vivo SEO, AEO & GEO -->
+                        <div id="lpSeoGeoChecklist" style="background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.85rem 0.95rem; margin: 0.75rem 0;"></div>
+                        <script src="/assets/admin/seo-checklist.js" defer></script>
 
                         <!-- Prévia ao Vivo no Google (SERP Preview) -->
                         <div style="background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.9rem 1rem; margin-top: 0.5rem;">
@@ -2695,6 +2704,54 @@ require __DIR__ . '/header.php';
                     openFaqModal(data.faqs);
                 } else {
                     alert((data && data.error) ? data.error : 'Não foi possível gerar FAQs para este texto.');
+                }
+            } catch (err) {
+                alert('Erro de comunicação com a IA: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = oldText;
+                }
+            }
+        }
+
+        async function generateAiTakeaways() {
+            var btn = document.getElementById('btnAiTakeaways');
+            var title = (document.getElementById('title')?.value || '').trim();
+            var contentText = isSourceMode
+                ? (rawHtmlArea.value || '')
+                : (editorCanvas.innerText || editorCanvas.textContent || '');
+            var csrf = document.getElementById('csrfToken')?.value || '';
+
+            var oldText = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '⏳ Gerando...';
+            }
+
+            try {
+                var res = await fetch('/admin/api/ai.php?action=generate_takeaways', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Accept': 'application/json',
+                        'X-CSRF-Token': csrf
+                    },
+                    body: new URLSearchParams({
+                        '_csrf_token': csrf,
+                        'title': title,
+                        'content_text': contentText
+                    })
+                });
+                var data = await res.json();
+                if (res.ok && data.ok && Array.isArray(data.takeaways)) {
+                    var inputs = document.querySelectorAll('input[name="key_takeaways[]"]');
+                    inputs.forEach(function (inp, idx) {
+                        inp.value = data.takeaways[idx] || '';
+                        inp.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                } else {
+                    alert((data && data.error) ? data.error : 'Não foi possível gerar o resumo para este texto.');
                 }
             } catch (err) {
                 alert('Erro de comunicação com a IA: ' + err.message);

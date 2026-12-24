@@ -13,6 +13,7 @@ use LightPress\Core\Database;
 use LightPress\Core\Security;
 use LightPress\Core\Schema;
 use LightPress\Core\CacheManager;
+use LightPress\Core\Hook;
 use LightPress\Core\ObjectCache;
 
 $currentUser = Security::requireAuth(null, ['admin', 'editor'], $config);
@@ -32,7 +33,7 @@ if ($isDelPage) {
     if (!Security::verifyCsrfToken($csrf)) {
         $error = "Token de segurança CSRF inválido ou expirado.";
     } else {
-        $target = Database::fetchOne("SELECT id, title, slug FROM pages WHERE id = ? LIMIT 1", [$deleteId]);
+        $target = Database::fetchOne("SELECT id, title, slug, status FROM pages WHERE id = ? LIMIT 1", [$deleteId]);
         if ($target) {
             Database::query("DELETE FROM pages WHERE id = ?", [$deleteId]);
             ObjectCache::delete("page_slug:{$target['slug']}", 'pages');
@@ -40,15 +41,21 @@ if ($isDelPage) {
             ObjectCache::delete('sitemap_main_pages', 'pages');
             ObjectCache::flushGroup('pages');
             ObjectCache::delete('llms_txt_content', 'posts');
+            ObjectCache::delete('llms_full_txt_content', 'posts');
             try {
                 $cacheMgr = new CacheManager($config);
-                $purgeUrls = ["/{$target['slug']}/", "/{$target['slug']}.md", "/sitemap.xml", "/sitemap-main.xml", "/llms.txt"];
+                $purgeUrls = ["/{$target['slug']}/", "/{$target['slug']}.md", "/sitemap.xml", "/sitemap-main.xml", "/llms.txt", "/llms-full.txt"];
                 $jobId = $cacheMgr->recordPurgeJob($deleteId, 'page_delete', $purgeUrls);
                 $purgeResults = $cacheMgr->purgeUrls($purgeUrls);
                 if ($jobId > 0 && (empty($purgeResults) || !in_array(false, $purgeResults, true))) {
                     $cacheMgr->completePurgeJob($jobId);
                 }
             } catch (\Throwable) {}
+            try {
+                Hook::doAction('page_deleted', $deleteId, $target);
+            } catch (\Throwable $e) {
+                error_log('[pages Hook Error] page_deleted: ' . $e->getMessage());
+            }
             header("Location: /admin/pages.php?deleted=1");
             exit;
         } else {

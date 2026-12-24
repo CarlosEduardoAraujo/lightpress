@@ -62,6 +62,7 @@ class BlockCompiler
 
         $html = [];
         $isFirstImage = true;
+        $usedHeadingIds = [];
 
         foreach ($blocks as $block) {
             if (!is_array($block) || empty($block['type'])) {
@@ -69,7 +70,7 @@ class BlockCompiler
             }
 
             $compiled = match ($block['type']) {
-                'heading' => self::compileHeading($block),
+                'heading' => self::compileHeading($block, $usedHeadingIds),
                 'paragraph' => self::compileParagraph($block),
                 'list' => self::compileList($block),
                 'quote' => self::compileQuote($block),
@@ -150,6 +151,7 @@ class BlockCompiler
         self::cleanDomNode($root, $allowedTags, $dangerousTags, $allowedAttributes);
         self::pruneEmptyDomNodes($root);
         self::normalizeHeadingHierarchyDom($root);
+        self::assignHeadingAnchorsDom($root);
 
         $cleanHtml = '';
         foreach ($root->childNodes as $child) {
@@ -850,15 +852,21 @@ class BlockCompiler
     }
 
     /**
-     * Compila títulos (h2 e h3).
+     * Compila títulos (h2 e h3) com ID de âncora determinístico para Jump Links na SERP e AEO.
+     *
+     * @param array<string, mixed> $block
+     * @param array<string, int> $usedIds
      */
-    private static function compileHeading(array $block): string
+    private static function compileHeading(array $block, array &$usedIds = []): string
     {
         $level = (int)($block['level'] ?? 2);
         $tag = ($level === 3) ? 'h3' : 'h2'; // Apenas h2 e h3 permitidos no corpo
         $text = self::sanitizeInline($block['content'] ?? $block['text'] ?? '');
+        $plain = trim((string)preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $anchorId = self::buildHeadingAnchorId($plain, $usedIds);
+        $idAttr = $anchorId !== '' ? ' id="' . Security::e($anchorId) . '"' : '';
 
-        return "<{$tag}>{$text}</{$tag}>";
+        return "<{$tag}{$idAttr}>{$text}</{$tag}>";
     }
 
     /**
@@ -1452,5 +1460,164 @@ class BlockCompiler
         }
 
         return $ids;
+    }
+
+    /**
+     * Gera um ID de âncora determinístico, seguro e único para cabeçalhos h2/h3/h4 (Jump Links SERP / AEO).
+     *
+     * @param array<string, int> $usedIds
+     */
+    public static function buildHeadingAnchorId(string $headingText, array &$usedIds): string
+    {
+        $slug = Security::slugify($headingText);
+        $slug = (string)preg_replace('/[^a-z0-9-]+/', '', strtolower($slug));
+        $slug = trim($slug, '-');
+        if ($slug === '' || $slug === 'sem-titulo') {
+            return '';
+        }
+        if (strlen($slug) > 80) {
+            $slug = rtrim(substr($slug, 0, 80), '-');
+        }
+
+        // Evita colisão com IDs estruturais reservados da interface dos temas
+        $reservedUiIds = ['header', 'main', 'footer', 'newsletter', 'feed', 'content', 'nav', 'sidebar', 'menu', 'search', 'top', 'copy-btn', 'main-header', 'mobile-menu'];
+        if (in_array($slug, $reservedUiIds, true) || preg_match('/^[0-9]/', $slug) === 1) {
+            $slug = 'secao-' . $slug;
+        }
+
+        $candidate = $slug;
+        if (isset($usedIds[$slug])) {
+            $counter = $usedIds[$slug] + 1;
+            while (isset($usedIds[$slug . '-' . $counter])) {
+                $counter++;
+            }
+            $candidate = $slug . '-' . $counter;
+            $usedIds[$slug] = $counter;
+        }
+        $usedIds[$candidate] = 1;
+
+        return $candidate;
+    }
+
+    /**
+     * Garante IDs de âncora determinísticos em cabeçalhos h2/h3/h4 de HTML já sanitizado
+     * (compatibilidade retroativa com artigos salvos antes da geração automática de âncoras).
+     */
+    public static function ensureHeadingAnchors(string $html): string
+    {
+        $trimmed = trim($html);
+        if ($trimmed === '' || !preg_match('/<h[234](?![^>]*\bid=)[^>]*>/i', $trimmed)) {
+            return $html;
+        }
+
+        $dom = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="lp-anchor-root">' . $trimmed . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+
+        $root = $dom->getElementById('lp-anchor-root');
+        if (!$root) {
+            return $html;
+        }
+
+        self::assignHeadingAnchorsDom($root);
+
+        $out = '';
+        foreach ($root->childNodes as $child) {
+            $out .= $dom->saveHTML($child);
+        }
+
+        return trim($out);
+    }
+
+    /**
+     * Atribui IDs determinísticos e deduplicados a todos os cabeçalhos h2/h3/h4 no DOM sanitizado.
+     */
+    private static function assignHeadingAnchorsDom(\DOMElement $root): void
+    {
+        $doc = $root->ownerDocument;
+        if (!$doc instanceof \DOMDocument) {
+            return;
+        }
+
+        $xpath = new \DOMXPath($doc);
+        $nodes = $xpath->query('.//h2 | .//h3 | .//h4', $root);
+        if (!$nodes instanceof \DOMNodeList || $nodes->length === 0) {
+            return;
+        }
+
+        $usedIds = [];
+        foreach ($nodes as $node) {
+            if (!$node instanceof \DOMElement) {
+                continue;
+            }
+            $text = trim((string)preg_replace('/\s+/u', ' ', $node->textContent));
+            $anchorId = self::buildHeadingAnchorId($text, $usedIds);
+            if ($anchorId !== '') {
+                $node->setAttribute('id', $anchorId);
+            } else {
+                $node->removeAttribute('id');
+            }
+        }
+    }
+
+    /**
+     * Extrai um Sumário (Table of Contents) estruturado a partir dos cabeçalhos h2/h3 do HTML.
+     * Retorna array vazio quando há menos de $minItems seções elegíveis.
+     *
+     * @return list<array{id: string, text: string, level: int}>
+     */
+    public static function extractTocFromHtml(string $html, int $minItems = 3): array
+    {
+        $trimmed = trim($html);
+        if ($trimmed === '' || !preg_match('/<h[23]\b/i', $trimmed)) {
+            return [];
+        }
+
+        $dom = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="lp-toc-extract">' . $trimmed . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+
+        $root = $dom->getElementById('lp-toc-extract');
+        if (!$root) {
+            return [];
+        }
+
+        $xpath = new \DOMXPath($dom);
+        $nodes = $xpath->query('.//h2 | .//h3', $root);
+        if (!$nodes instanceof \DOMNodeList || $nodes->length === 0) {
+            return [];
+        }
+
+        $items = [];
+        $usedIds = [];
+        foreach ($nodes as $node) {
+            if (!$node instanceof \DOMElement) {
+                continue;
+            }
+            $text = trim((string)preg_replace('/\s+/u', ' ', $node->textContent));
+            if ($text === '') {
+                continue;
+            }
+            $existingId = trim($node->getAttribute('id'));
+            if ($existingId !== '' && preg_match('/^[a-z0-9][a-z0-9-]{0,89}$/', $existingId) === 1 && !isset($usedIds[$existingId])) {
+                $id = $existingId;
+                $usedIds[$id] = 1;
+            } else {
+                $id = self::buildHeadingAnchorId($text, $usedIds);
+            }
+            if ($id === '') {
+                continue;
+            }
+            $level = strtolower($node->nodeName) === 'h3' ? 3 : 2;
+            $items[] = [
+                'id' => $id,
+                'text' => $text,
+                'level' => $level,
+            ];
+        }
+
+        return count($items) >= max(1, $minItems) ? $items : [];
     }
 }

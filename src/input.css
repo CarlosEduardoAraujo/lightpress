@@ -383,6 +383,64 @@ html.dark .lp-key-takeaways li {
     margin-bottom: 0;
 }
 
+.lp-toc {
+    margin: 0 0 1.5rem;
+}
+.lp-toc-details {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    padding: 0.85rem 1.25rem;
+}
+html.dark .lp-toc-details {
+    background: #151920;
+    border-color: #2a303c;
+}
+.lp-toc-summary {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #111418;
+    cursor: pointer;
+    list-style-position: inside;
+}
+html.dark .lp-toc-summary {
+    color: #ffffff;
+}
+.lp-toc-list {
+    margin: 0.65rem 0 0;
+    padding-left: 1.25rem;
+    list-style-type: decimal;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+.lp-toc-list li {
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+.lp-toc-list li.lp-toc-sub {
+    margin-left: 1rem;
+    list-style-type: disc;
+    font-size: 0.86rem;
+}
+.lp-toc-list a {
+    color: #334155;
+    text-decoration: none;
+}
+.lp-toc-list a:hover {
+    color: #b91c1c;
+    text-decoration: underline;
+}
+html.dark .lp-toc-list a {
+    color: #cbd5e1;
+}
+html.dark .lp-toc-list a:hover {
+    color: #ff6b6b;
+}
+
 .article-body details.lp-faq-item,
 details.lp-faq-item {
     border: 1px solid #e2e8f0;

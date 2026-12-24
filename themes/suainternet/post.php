@@ -169,8 +169,10 @@ $tagsList = array_values(array_filter(array_map('trim', explode(',', (string)($p
                     </ul>
                 </aside>
             <?php endif; ?>
+            <?php $renderedPostHtml = BlockCompiler::ensureHeadingAnchors((string)($post['content_html'] ?? '')); ?>
+            <?= Seo::renderTocHtml($renderedPostHtml) ?>
             <div class="si-prose max-w-none">
-                <?= $post['content_html'] ?>
+                <?= $renderedPostHtml ?>
             </div>
 
             <?php if (!empty($tagsList)): ?>
