@@ -200,8 +200,38 @@ try {
 
     $robotsContent = (string)file_get_contents(dirname(__DIR__) . '/public/robots.txt');
     assertAgentTest(
-        "public/robots.txt declara Allow e Agentmap para /.well-known/ard.json",
-        str_contains($robotsContent, 'Allow: /.well-known/ard.json') && str_contains($robotsContent, 'Agentmap: ')
+        "public/robots.txt declara Allow e Agentmap para /.well-known/ard.json e Allow: /api/search.php",
+        str_contains($robotsContent, 'Allow: /.well-known/ard.json')
+            && str_contains($robotsContent, 'Allow: /api/search.php')
+            && str_contains($robotsContent, 'Agentmap: ')
+    );
+    assertAgentTest(
+        "public/robots.txt nao bloqueia parametros utm_* (preserva consolidacao via canonical)",
+        !str_contains($robotsContent, '?utm_') && !str_contains($robotsContent, '&utm_')
+    );
+    assertAgentTest(
+        "public/robots.txt corrige SEBot-WA/SEOkicks, bloqueia treino de IA e mantem Google-Extended liberado",
+        !str_contains($robotsContent, 'SEPRanking')
+            && str_contains($robotsContent, 'User-agent: SEBot-WA')
+            && str_contains($robotsContent, 'User-agent: SEOkicks')
+            && str_contains($robotsContent, 'User-agent: Meta-ExternalAgent')
+            && str_contains($robotsContent, 'User-agent: Applebot-Extended')
+            && str_contains($robotsContent, 'User-agent: MistralAI-Training')
+            && str_contains($robotsContent, 'User-agent: ImagesiftBot')
+            && str_contains($robotsContent, 'User-agent: BLEXBot')
+            && str_contains($robotsContent, 'User-agent: Scrapy')
+            && !str_contains($robotsContent, 'User-agent: Google-Extended')
+    );
+    assertAgentTest(
+        "public/robots.txt anuncia sitemap.xml e sitemap-news.xml dedicados",
+        str_contains($robotsContent, 'Sitemap: https://www.speedracing.com.br/sitemap.xml')
+            && str_contains($robotsContent, 'Sitemap: https://www.speedracing.com.br/sitemap-news.xml')
+    );
+
+    $apiSearchSource = (string)file_get_contents(dirname(__DIR__) . '/public/api/search.php');
+    assertAgentTest(
+        "public/api/search.php emite X-Robots-Tag: noindex, nofollow",
+        str_contains($apiSearchSource, "X-Robots-Tag: noindex, nofollow")
     );
 
     // -------------------------------------------------------------
