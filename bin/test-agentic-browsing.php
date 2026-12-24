@@ -196,6 +196,10 @@ try {
             "{$nginxRel} libera /.well-known/ antes de location ~ /\\.",
             $wkPos !== false && $dotPos !== false && $wkPos < $dotPos
         );
+        assertAgentTest(
+            "{$nginxRel} converte HEAD->GET em REQUEST_METHOD para proteger o FastCGI Cache de respostas 0-byte",
+            (bool)preg_match('/fastcgi_param\s+REQUEST_METHOD\s+\$(?:lp|sr)_cache_method\s*;/', $nginxContent)
+        );
     }
 
     $robotsContent = (string)file_get_contents(dirname(__DIR__) . '/public/robots.txt');
