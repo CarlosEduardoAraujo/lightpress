@@ -267,7 +267,7 @@ final class ThemeManager
 
         try {
             $cacheManager = new CacheManager();
-            $cacheManager->purgeUrls(['/', '/blog/', '/feed', '/feed.xml', '/sitemap.xml']);
+            $cacheManager->purgeUrls(['/', '/blog/', '/feed', '/feed.xml', '/sitemap.xml', '/sitemap-main.xml']);
         } catch (\Throwable) {
         }
     }

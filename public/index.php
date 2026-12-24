@@ -1412,6 +1412,13 @@ $router->get('/sitemap.xml', function () use ($config): void {
     }, 'posts');
 
     $totalPosts = (int)($sitemapIndexData['total'] ?? 0);
+    $hasBlogPosts = $totalPosts > 0 || (int)ObjectCache::remember('home_total_posts_count', 300, function () use ($nowUtc): int {
+        return (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM posts WHERE status = 'published' AND published_at <= ?",
+            [$nowUtc]
+        );
+    }, 'posts') > 0;
+    $isCorporateWithoutBlog = (ThemeManager::getActiveThemeType() === 'corporate' && !$hasBlogPosts);
     $latestMod = $sitemapIndexData['latest_mod'] ?? gmdate('Y-m-d H:i:s');
     $latestIso = date('c', strtotime($latestMod));
 
@@ -1424,20 +1431,24 @@ $router->get('/sitemap.xml', function () use ($config): void {
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     ?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <?php if (!$isCorporateWithoutBlog): ?>
   <sitemap>
     <loc><?= Security::e($canonicalOrigin) ?>/sitemap-news.xml</loc>
     <lastmod><?= $latestIso ?></lastmod>
   </sitemap>
+  <?php endif; ?>
   <sitemap>
     <loc><?= Security::e($canonicalOrigin) ?>/sitemap-main.xml</loc>
     <lastmod><?= $latestIso ?></lastmod>
   </sitemap>
+  <?php if (!$isCorporateWithoutBlog): ?>
   <?php for ($i = 1; $i <= $totalPages; $i++): ?>
   <sitemap>
     <loc><?= Security::e($canonicalOrigin) ?>/sitemap-posts-<?= $i ?>.xml</loc>
     <lastmod><?= $latestIso ?></lastmod>
   </sitemap>
   <?php endfor; ?>
+  <?php endif; ?>
 </sitemapindex>
     <?php
 });
@@ -1482,6 +1493,14 @@ $router->get('/sitemap-main.xml', function () use ($config): void {
         );
     }, 'posts');
 
+    $hasPublishedPosts = (int)ObjectCache::remember('home_total_posts_count', 300, function (): int {
+        $nowUtc = gmdate('Y-m-d H:i:s');
+        return (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM posts WHERE status = 'published' AND published_at <= ?",
+            [$nowUtc]
+        );
+    }, 'posts') > 0;
+
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     ?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -1490,7 +1509,7 @@ $router->get('/sitemap-main.xml', function () use ($config): void {
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>
-  <?php if (ThemeManager::getActiveThemeType() === 'corporate'): ?>
+  <?php if (ThemeManager::getActiveThemeType() === 'corporate' && $hasPublishedPosts): ?>
   <url>
     <loc><?= Security::e($canonicalOrigin) ?>/blog/</loc>
     <changefreq>daily</changefreq>

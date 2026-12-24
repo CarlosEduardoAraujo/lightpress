@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: public, max-age=60');
 
 $config = require dirname(__DIR__, 2) . '/core/bootstrap.php';

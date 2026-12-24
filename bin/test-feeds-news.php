@@ -231,15 +231,47 @@ assertTest("/sitemap-news.xml contém tag <image:image>", str_contains($newsBody
 assertTest("/sitemap-news.xml não emite tag descontinuada <image:title>", !str_contains($newsBody, '<image:title>'));
 
 // -------------------------------------------------------------
-// 5. Testar Sitemap Índice (/sitemap.xml)
+// 5. Testar Sitemap Índice (/sitemap.xml) por Tipo de Tema (com e sem Blog)
 // -------------------------------------------------------------
-echo "\n[4] Testando Inclusão no Índice Mestre (/sitemap.xml)\n";
+echo "\n[4] Testando Inclusão no Índice Mestre (/sitemap.xml - News vs. Corporate com/sem Blog)\n";
+$originalActiveTheme = \LightPress\Core\ThemeManager::getActiveTheme();
+
+\LightPress\Core\ThemeManager::activate('portal-noticias');
 $resSitemap = captureRoute('GET', '/sitemap.xml');
-assertTest("/sitemap.xml inclui referência para /sitemap-news.xml", str_contains($resSitemap['body'], '/sitemap-news.xml'));
+assertTest("/sitemap.xml (tema news) inclui referência para /sitemap-news.xml", str_contains($resSitemap['body'], '/sitemap-news.xml'));
+
+// Tema corporativo COM blog (artigos publicados presentes) -> DEVE incluir /sitemap-news.xml e /blog/
+\LightPress\Core\ThemeManager::activate('empresa');
+$resCorpWithBlog = captureRoute('GET', '/sitemap.xml');
+$resCorpMainWithBlog = captureRoute('GET', '/sitemap-main.xml');
+assertTest("/sitemap.xml (tema corporate COM blog) inclui /sitemap-news.xml", str_contains($resCorpWithBlog['body'], '/sitemap-news.xml'));
+assertTest("/sitemap-main.xml (tema corporate COM blog) inclui /blog/", str_contains($resCorpMainWithBlog['body'], '/blog/</loc>'));
+
+// Tema corporativo SEM blog (zero artigos publicados) -> NÃO deve incluir /sitemap-news.xml nem /blog/
+$publishedRows = Database::fetchAll("SELECT id FROM posts WHERE status = 'published'");
+$publishedIds = array_map(static fn(array $r): int => (int)$r['id'], $publishedRows);
+try {
+    Database::query("UPDATE posts SET status = 'draft' WHERE status = 'published'");
+    \LightPress\Core\ObjectCache::flush();
+
+    $resCorpNoBlog = captureRoute('GET', '/sitemap.xml');
+    $resCorpMainNoBlog = captureRoute('GET', '/sitemap-main.xml');
+    assertTest("/sitemap.xml (tema corporate SEM blog) omite /sitemap-news.xml", !str_contains($resCorpNoBlog['body'], '/sitemap-news.xml'));
+    assertTest("/sitemap.xml (tema corporate SEM blog) omite /sitemap-posts-1.xml vazio", !str_contains($resCorpNoBlog['body'], '/sitemap-posts-1.xml'));
+    assertTest("/sitemap-main.xml (tema corporate SEM blog) omite /blog/ vazio", !str_contains($resCorpMainNoBlog['body'], '/blog/</loc>'));
+} finally {
+    if ($publishedIds !== []) {
+        $placeholders = implode(',', array_fill(0, count($publishedIds), '?'));
+        Database::query("UPDATE posts SET status = 'published' WHERE id IN ({$placeholders})", $publishedIds);
+    }
+    \LightPress\Core\ThemeManager::activate($originalActiveTheme);
+    \LightPress\Core\ObjectCache::flush();
+}
 
 // Limpeza de fixtures
 Database::query("DELETE FROM posts WHERE slug IN ('materia-recente-teste', 'materia-antiga-teste')");
 Database::query("DELETE FROM categories WHERE slug = ?", [$testCatSlug]);
+\LightPress\Core\ObjectCache::flush();
 
 echo "\n========================================================\n";
 echo "Total de Testes: " . ($passCount + $failCount) . "\n";
