@@ -110,7 +110,7 @@ $phone = (string)ThemeManager::option('contact_phone', '');
                 <?php endif; ?>
 
                 <?php $renderedPostHtml = BlockCompiler::ensureHeadingAnchors((string)($post['content_html'] ?? '')); ?>
-                <?= Seo::renderTocHtml($renderedPostHtml) ?>
+                <?= Seo::renderTocHtml($renderedPostHtml, 4) ?>
                 <div class="corp-content" style="font-size: 1.08rem; line-height: 1.75; color: var(--corp-text);">
                     <?= $renderedPostHtml ?>
                 </div>

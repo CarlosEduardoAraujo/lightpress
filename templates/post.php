@@ -215,7 +215,7 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
 
             <!-- 3. Main Narrative Body (HTML Compilado & Sanitizado) -->
             <?php $renderedPostHtml = \LightPress\Core\BlockCompiler::ensureHeadingAnchors((string)($post['content_html'] ?? '')); ?>
-            <?= Seo::renderTocHtml($renderedPostHtml) ?>
+            <?= Seo::renderTocHtml($renderedPostHtml, 4) ?>
             <section class="article-body article-body-post flex flex-col gap-space-md">
                 <?= $renderedPostHtml ?>
             </section>
