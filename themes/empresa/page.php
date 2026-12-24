@@ -34,7 +34,7 @@ $whatsapp = BlockCompiler::sanitizeUrl((string)ThemeManager::option('contact_wha
                 <?php endif; ?>
 
                 <?php $renderedPageHtml = BlockCompiler::sanitizeHtml((string)($page['content_html'] ?? '')); ?>
-                <?= \LightPress\Core\Seo::renderTocHtml($renderedPageHtml) ?>
+                <?= \LightPress\Core\Seo::renderTocHtml($renderedPageHtml, 3, 'Nesta página') ?>
                 <div class="corp-content" style="font-size: 1.08rem; line-height: 1.75; color: var(--corp-text);">
                     <?= $renderedPageHtml ?>
                 </div>

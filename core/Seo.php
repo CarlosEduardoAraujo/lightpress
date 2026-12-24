@@ -994,17 +994,26 @@ class Seo
      * Renderiza um Sumário (Table of Contents) acessível e colapsável a partir dos cabeçalhos h2/h3.
      * Retorna string vazia quando o conteúdo possui menos de $minItems seções.
      */
-    public static function renderTocHtml(string $html, int $minItems = 3): string
+    public static function renderTocHtml(string $html, int $minItems = 3, string $label = 'Neste artigo'): string
     {
         $items = BlockCompiler::extractTocFromHtml($html, $minItems);
         if (empty($items)) {
             return '';
         }
 
+        $hasNumberedHeadings = false;
+        foreach ($items as $item) {
+            if ($item['level'] === 2 && preg_match('/^\d+[\.\)]\s+/', $item['text']) === 1) {
+                $hasNumberedHeadings = true;
+                break;
+            }
+        }
+        $listClass = $hasNumberedHeadings ? 'lp-toc-list lp-toc-list-plain' : 'lp-toc-list';
+
         $out = '<nav class="lp-toc" aria-label="Sumário do conteúdo">'
             . '<details class="lp-toc-details" open>'
-            . '<summary class="lp-toc-summary">Neste artigo</summary>'
-            . '<ol class="lp-toc-list">';
+            . '<summary class="lp-toc-summary">' . Security::e($label) . '</summary>'
+            . '<ol class="' . $listClass . '">';
 
         foreach ($items as $item) {
             $cls = $item['level'] === 3 ? ' class="lp-toc-sub"' : '';

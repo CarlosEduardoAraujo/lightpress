@@ -514,6 +514,10 @@ summary.lp-faq-q { font-weight: 700; color: #ffffff; cursor: pointer; }
     flex-direction: column;
     gap: 0.35rem;
 }
+.lp-toc-list.lp-toc-list-plain {
+    list-style-type: none;
+    padding-left: 0;
+}
 .lp-toc-list li {
     font-size: 0.92rem;
     line-height: 1.45;

@@ -64,7 +64,7 @@ require __DIR__ . '/header.php';
 
         <div class="glass-card rounded-3xl p-8 md:p-12 border border-white/10">
             <?php $renderedPageHtml = BlockCompiler::sanitizeHtml((string)($page['content_html'] ?? '')); ?>
-            <?= \LightPress\Core\Seo::renderTocHtml($renderedPageHtml) ?>
+            <?= \LightPress\Core\Seo::renderTocHtml($renderedPageHtml, 3, 'Nesta página') ?>
             <div class="si-prose max-w-none">
                 <?= $renderedPageHtml ?>
             </div>

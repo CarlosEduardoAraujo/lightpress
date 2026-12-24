@@ -88,6 +88,10 @@ assertAeoGeo("extractTocFromHtml retorna vazio quando abaixo de minItems", Block
 $tocHtml = Seo::renderTocHtml($sanitized, 3);
 assertAeoGeo("Seo::renderTocHtml emite <nav class=\"lp-toc\"> com links de âncora", str_contains($tocHtml, 'class="lp-toc"') && str_contains($tocHtml, 'href="#como-funciona"'));
 
+$numberedHtml = '<h2>1. Rigor</h2><h2>2. Ética</h2><h2>3. Correções</h2>';
+$numberedToc = Seo::renderTocHtml($numberedHtml, 3, 'Nesta página');
+assertAeoGeo("Seo::renderTocHtml evita numeração dupla e suporta rótulo 'Nesta página'", str_contains($numberedToc, 'lp-toc-list-plain') && str_contains($numberedToc, '>Nesta página</summary>'));
+
 // Compatibilidade retroativa para artigos legados sem id=
 $legacyHtml = '<h2>Primeiro</h2><h2>Segundo</h2><h3>Terceiro</h3>';
 $anchoredLegacy = BlockCompiler::ensureHeadingAnchors($legacyHtml);
