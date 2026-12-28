@@ -7,6 +7,21 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Vitrine de Afiliados em Publicidade (`portal-noticias`) e Captura Automática de Imagens — 2026-12-28
+
+#### Adicionado
+- **Gerenciamento dedicado de Publicidade & Afiliados no painel (`public/admin/advertising.php`, `public/admin/api/link-preview.php`, `core/AdminNav.php`, `public/admin/themes.php`, `public/admin/media.php`):**
+  - Novo item **Publicidade & Afiliados** no menu lateral (perfis `admin` e `editor`) unificando os banners de Parceiro Oficial e a lista dinâmica de cards de Afiliados (adicionar, ativar/pausar, reordenar e remover).
+  - Suporte a cadastro com **Link + Imagem** ou **apenas Link**, com botão **Buscar do Link** (preview imediato via AJAX) e captura automática no salvamento caso o item esteja sem imagem.
+- **Extração segura de metadados e conversão local para WebP/AVIF (`core/LinkPreviewService.php`, `core/AffiliateManager.php`):**
+  - Resolução manual de redirecionamentos (`301`/`302`/`303`/`307`/`308` e `meta refresh`, até 5 saltos) auditada salto a salto via `SafeHttpClient::PROFILE_STRICT_PUBLIC` (anti-SSRF e DNS Pinning), preservando o link original de rastreamento do afiliado.
+  - Extração em cascata (`og:image`, `twitter:image`, Schema.org JSON-LD `Product`, `image_src` e seletores de e-commerce) com download seguro e conversão local via `ImageProcessor::processUpload()` + invalidação de `ObjectCache` e FastCGI Cache.
+- **Vitrine de Afiliados na barra lateral do tema `portal-noticias` (`themes/portal-noticias/partials/partner-banners.php`, `templates/partials/partner-banners.php`):**
+  - Renderização de cards de vitrine responsivos (imagem `<picture>` AVIF/WebP + título opcional + botão CTA) logo abaixo dos banners de Parceiro Oficial, abrindo em nova guia com `target="_blank" rel="noopener noreferrer nofollow sponsored"`.
+
+#### Testes
+- Nova suíte automatizada `bin/test-affiliates.php` (**20/20** aprovados), `bin/test-ssrf.php` (**14/14** aprovados), `bin/test-render-picture-seo.php` (**11/11** aprovados) e análise estática PHPStan Nível 8 (**0 erros**).
+
 ### Remoção de Links `/tag/` (Crawl Budget) e Deduplicação de Artigos Relacionados no `portal-noticias` — 2026-12-22
 
 #### Corrigido

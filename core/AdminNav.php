@@ -70,6 +70,12 @@ final class AdminNav
                         <?= Icon::svg('trending_up', '', 18) ?>
                         <span class="sidebar-label">Mais Lidas</span>
                     </a>
+                    <?php if (in_array($userRole, ['admin', 'editor'], true)): ?>
+                        <a href="/admin/advertising.php" class="sidebar-link <?= $activePage === 'advertising' ? 'active' : '' ?>" title="Publicidade & Afiliados">
+                            <?= Icon::svg('campaign', '', 18) ?>
+                            <span class="sidebar-label">Publicidade &amp; Afiliados</span>
+                        </a>
+                    <?php endif; ?>
 
                     <?php if ($isAdmin): ?>
                         <div class="sidebar-section-label">Administração</div>
