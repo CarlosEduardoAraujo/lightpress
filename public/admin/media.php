@@ -315,9 +315,10 @@ if (!empty($delMediaId) && Security::verifyCsrfToken($csrfMed)) {
                     foreach ($allSettings as $settingKey => $settingVal) {
                         if (is_string($settingVal) && ($settingVal === $u || str_contains($settingVal, $u))) {
                             if (!isset($errorItems["setting:{$settingKey}"])) {
+                                $isAdvSetting = ($settingKey === 'portal_affiliates_config' || $settingKey === 'theme_options_portal-noticias');
                                 $errorItems["setting:{$settingKey}"] = [
-                                    'label' => "Configuração do site ({$settingKey})",
-                                    'url' => "/admin/settings.php",
+                                    'label' => $isAdvSetting ? "Publicidade & Afiliados ({$settingKey})" : "Configuração do site ({$settingKey})",
+                                    'url' => $isAdvSetting ? "/admin/advertising.php" : "/admin/settings.php",
                                 ];
                             }
                         }

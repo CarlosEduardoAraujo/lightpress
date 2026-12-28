@@ -181,6 +181,19 @@ require __DIR__ . '/header.php';
             <input type="hidden" name="theme" value="<?= Security::e($customizeSlug) ?>">
 
             <div class="card" style="padding: 2rem;">
+                <?php if ($customizeSlug === 'portal-noticias'): ?>
+                    <div style="margin-bottom: 1.75rem; padding: 1rem 1.25rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                        <div>
+                            <div style="font-weight: 800; font-size: 0.95rem; color: var(--text);">📢 Publicidade &amp; Vitrine de Afiliados</div>
+                            <div style="font-size: 0.84rem; color: var(--text-muted); margin-top: 0.2rem;">
+                                Gerencie os banners laterais e adicione links de afiliados com captura automática de imagem na página dedicada.
+                            </div>
+                        </div>
+                        <a href="/admin/advertising.php" class="btn btn-primary" style="white-space: nowrap; font-weight: 700;">
+                            Abrir Publicidade &amp; Afiliados &rarr;
+                        </a>
+                    </div>
+                <?php endif; ?>
                 <?php if (empty($targetTheme['options'])): ?>
                     <p style="color: var(--text-muted); text-align: center; padding: 2rem 0;">
                         Este tema não declarou opções personalizáveis em seu manifesto <code>theme.json</code>.
