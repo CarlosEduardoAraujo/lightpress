@@ -281,8 +281,12 @@ class BlockCompiler
                             $child->setAttribute('target', $val);
                         }
                     } elseif ($attrName === 'rel') {
-                        $parts = array_filter(explode(' ', strtolower($val)));
-                        $safeRel = array_intersect($parts, ['noopener', 'noreferrer', 'nofollow']);
+                        $parts = preg_split('/\s+/', trim(strtolower($val))) ?: [];
+                        $parts = array_filter($parts, static fn(string $t): bool => $t !== '');
+                        $safeRel = array_values(array_unique(array_intersect(
+                            $parts,
+                            ['noopener', 'noreferrer', 'nofollow', 'sponsored', 'ugc']
+                        )));
                         if (empty($safeRel)) {
                             $attrsToRemove[] = $attrName;
                         } else {

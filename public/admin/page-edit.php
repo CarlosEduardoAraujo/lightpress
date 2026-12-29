@@ -1005,20 +1005,31 @@ require __DIR__ . '/header.php';
 
         function normalizeLinkNode(node) {
             var hrefVal = (node.getAttribute('href') || '').trim();
+            var allowedRel = ['noopener', 'noreferrer', 'nofollow', 'sponsored', 'ugc'];
+            var rawRelTokens = (node.getAttribute('rel') || '')
+                .toLowerCase()
+                .split(/\s+/)
+                .filter(function(t) { return t && allowedRel.includes(t); });
+
             if (isInternalUrl(hrefVal)) {
                 node.removeAttribute('target');
-                var relTokens = (node.getAttribute('rel') || '')
-                    .toLowerCase()
-                    .split(/\s+/)
-                    .filter(function(t) { return t && t !== 'noopener' && t !== 'noreferrer'; });
-                if (relTokens.length > 0) {
-                    node.setAttribute('rel', relTokens.join(' '));
+                var internalRel = rawRelTokens.filter(function(t, idx, arr) {
+                    return t !== 'noopener' && t !== 'noreferrer' && arr.indexOf(t) === idx;
+                });
+                if (internalRel.length > 0) {
+                    node.setAttribute('rel', internalRel.join(' '));
                 } else {
                     node.removeAttribute('rel');
                 }
             } else {
                 node.setAttribute('target', '_blank');
-                node.setAttribute('rel', 'noopener noreferrer');
+                var externalRel = ['noopener', 'noreferrer'];
+                rawRelTokens.forEach(function(t) {
+                    if (!externalRel.includes(t)) {
+                        externalRel.push(t);
+                    }
+                });
+                node.setAttribute('rel', externalRel.join(' '));
             }
         }
 

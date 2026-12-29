@@ -7,6 +7,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Preservação de `rel="sponsored"` (e `ugc`) na Sanitização dos Editores e `BlockCompiler` — 2026-12-29
+
+#### Corrigido
+- **Whitelist do atributo `rel` no backend (`core/BlockCompiler.php`):**
+  - Expandida a lista de tokens permitidos em `BlockCompiler::cleanDomNode()` de `['noopener', 'noreferrer', 'nofollow']` para `['noopener', 'noreferrer', 'nofollow', 'sponsored', 'ugc']`, com normalização de espaços (`\s+`) e deduplicação (`array_unique`), mantendo a injeção obrigatória de `noopener noreferrer` em links externos com `target="_blank"` e o descarte de tokens não autorizados.
+- **Preservação de tokens `rel` na normalização frontend (`public/admin/editor.php`, `public/admin/page-edit.php`):**
+  - Atualizadas `cleanWordOrDocsHtml()` em `public/admin/editor.php` e `normalizeLinkNode()` em `public/admin/page-edit.php` para preservar `nofollow`, `sponsored` e `ugc` em links internos e externos ao colar conteúdo ou salvar no modo Visual, em vez de sobrescrever `rel` com apenas `noopener noreferrer` em links externos.
+
+#### Testes
+- Adicionados 6 novos testes `SEC-08` em `bin/test.php` validando a preservação de `sponsored`, `ugc` e `nofollow` (com e sem `target="_blank"`) e a remoção de tokens não autorizados.
+- Validados `php -l` em todos os arquivos alterados, `bin/test.php` (17/17 asserções `SEC-08`), `bin/test-affiliates.php` (**20/20** aprovados) e `bin/test-ai-copilot.php` (**30/30** aprovados).
+
 ### Vitrine de Afiliados em Publicidade (`portal-noticias`) e Captura Automática de Imagens — 2026-12-28
 
 #### Adicionado

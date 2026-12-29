@@ -689,6 +689,16 @@ assertTest("SEC-08: sanitizeHtml injeta noopener em link com target=_blank e rel
 assertTest("SEC-08: sanitizeHtml injeta noreferrer em link com target=_blank e rel=nofollow", str_contains($linkBlankNofollow, 'noreferrer'));
 assertTest("SEC-08: sanitizeHtml preserva nofollow em link com target=_blank", str_contains($linkBlankNofollow, 'nofollow'));
 
+$linkSponsored = \LightPress\Core\BlockCompiler::sanitizeHtml('<p><a href="https://example.com" target="_blank" rel="nofollow sponsored ugc bogus_token">Patrocinado</a></p>');
+assertTest("SEC-08: sanitizeHtml preserva sponsored em link com target=_blank", str_contains($linkSponsored, 'sponsored'));
+assertTest("SEC-08: sanitizeHtml preserva ugc em link com target=_blank", str_contains($linkSponsored, 'ugc'));
+assertTest("SEC-08: sanitizeHtml preserva nofollow junto com sponsored", str_contains($linkSponsored, 'nofollow'));
+assertTest("SEC-08: sanitizeHtml injeta noopener e noreferrer junto com sponsored", str_contains($linkSponsored, 'noopener') && str_contains($linkSponsored, 'noreferrer'));
+assertTest("SEC-08: sanitizeHtml remove tokens não autorizados em rel", !str_contains($linkSponsored, 'bogus_token'));
+
+$linkExternalNoBlankSponsored = \LightPress\Core\BlockCompiler::sanitizeHtml('<p><a href="https://example.com" rel="sponsored">Patrocinado sem blank</a></p>');
+assertTest("SEC-08: sanitizeHtml preserva sponsored em link externo sem target=_blank", str_contains($linkExternalNoBlankSponsored, 'rel="sponsored"'));
+
 $mediaPhp = file_get_contents(dirname(__DIR__) . '/public/admin/media.php');
 assertTest("SEC-08: media.php não possui onclick='copyUrl('", !str_contains($mediaPhp, "onclick=\"copyUrl('"));
 assertTest("SEC-08: media.php utiliza atributo data-copy-url", str_contains($mediaPhp, 'data-copy-url='));
