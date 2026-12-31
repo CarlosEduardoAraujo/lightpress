@@ -25,7 +25,14 @@ $partnerSlots = [
     ],
 ];
 
-$affiliateData = AffiliateManager::getActiveFrontendData();
+$affiliateContextCategory = (isset($affiliateCategorySlug) && is_string($affiliateCategorySlug))
+    ? $affiliateCategorySlug
+    : '';
+$affiliateData = AffiliateManager::getActiveFrontendData(
+    $affiliateContextCategory,
+    AffiliateManager::DEFAULT_DISPLAY_LIMIT
+);
+unset($affiliateCategorySlug);
 ?>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-space-md items-start">
 <?php

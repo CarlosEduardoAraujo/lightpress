@@ -352,7 +352,10 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
         <aside class="lg:col-span-4 flex flex-col gap-space-lg">
             
             <!-- Banners Parceiros Oficiais -->
-            <?php require __DIR__ . '/partials/partner-banners.php'; ?>
+            <?php
+            $affiliateCategorySlug = $postCategorySlug;
+            require __DIR__ . '/partials/partner-banners.php';
+            ?>
 
             <!-- Widget 2: Matérias Relacionadas do Banco de Dados (deduplicadas de Continue Lendo) -->
             <?php if (!empty($sidebarRelatedPosts)): ?>

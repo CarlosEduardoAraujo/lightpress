@@ -8,13 +8,15 @@ use Throwable;
 /**
  * Gerenciador Central da Seção de Afiliados (Publicidade).
  *
- * Centraliza leitura, normalização, validação de segurança (URLs e textos),
+ * Centraliza leitura, normalização, validação de segurança (URLs, categorias e textos),
+ * seleção inteligente por categoria (máx. 2 produtos com fallback aleatório no servidor),
  * persistência na tabela `settings` e invalidação de cache em memória/Nginx.
  */
 final class AffiliateManager
 {
     public const SETTINGS_KEY = 'portal_affiliates_config';
-    public const MAX_ITEMS = 30;
+    public const MAX_ITEMS = 500;
+    public const DEFAULT_DISPLAY_LIMIT = 2;
 
     /**
      * @var array{
@@ -23,7 +25,7 @@ final class AffiliateManager
      *   section_badge: string,
      *   section_title: string,
      *   default_cta: string,
-     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, is_active: bool}>
+     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, categories: list<string>, is_active: bool}>
      * }|null
      */
     private static ?array $cachedConfig = null;
@@ -37,7 +39,7 @@ final class AffiliateManager
      *   section_badge: string,
      *   section_title: string,
      *   default_cta: string,
-     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, is_active: bool}>
+     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, categories: list<string>, is_active: bool}>
      * }
      */
     public static function getDefaultConfig(): array
@@ -61,7 +63,7 @@ final class AffiliateManager
      *   section_badge: string,
      *   section_title: string,
      *   default_cta: string,
-     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, is_active: bool}>
+     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, categories: list<string>, is_active: bool}>
      * }
      */
     public static function getConfig(): array
@@ -91,8 +93,54 @@ final class AffiliateManager
     }
 
     /**
+     * Seleciona até `$limit` produtos ativos priorizando os que pertencem à categoria
+     * informada e completando eventuais vagas restantes com itens aleatórios sem repetição.
+     *
+     * @param list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, categories: list<string>, is_active: bool}> $activeItems
+     * @return list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, categories: list<string>, is_active: bool}>
+     */
+    public static function selectItemsForDisplay(
+        array $activeItems,
+        string $categorySlug = '',
+        int $limit = self::DEFAULT_DISPLAY_LIMIT
+    ): array {
+        $limit = max(0, $limit);
+        if ($limit === 0 || empty($activeItems)) {
+            return [];
+        }
+
+        $targetSlug = Security::slugify($categorySlug);
+        $matching = [];
+        $others = [];
+
+        if ($targetSlug !== '') {
+            foreach ($activeItems as $item) {
+                if (in_array($targetSlug, $item['categories'], true)) {
+                    $matching[] = $item;
+                } else {
+                    $others[] = $item;
+                }
+            }
+        } else {
+            $others = $activeItems;
+        }
+
+        shuffle($matching);
+        shuffle($others);
+
+        $selected = array_slice($matching, 0, $limit);
+        $remaining = $limit - count($selected);
+
+        if ($remaining > 0 && !empty($others)) {
+            $selected = array_merge($selected, array_slice($others, 0, $remaining));
+        }
+
+        return $selected;
+    }
+
+    /**
      * Retorna os dados prontos para renderização no frontend do tema, filtrando apenas
-     * itens ativos que possuam URL externa (http/https) e imagem válidas.
+     * itens ativos válidos e sorteando até `$limit` (padrão: 2) com preferência pela categoria.
      *
      * @return array{
      *   should_render: bool,
@@ -100,10 +148,12 @@ final class AffiliateManager
      *   section_badge: string,
      *   section_title: string,
      *   default_cta: string,
-     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, is_active: bool}>
+     *   total_active: int,
+     *   display_limit: int,
+     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, categories: list<string>, is_active: bool}>
      * }
      */
-    public static function getActiveFrontendData(): array
+    public static function getActiveFrontendData(?string $categorySlug = null, int $limit = self::DEFAULT_DISPLAY_LIMIT): array
     {
         $cfg = self::getConfig();
         $activeItems = [];
@@ -117,13 +167,18 @@ final class AffiliateManager
             }
         }
 
+        $effectiveLimit = max(0, $limit);
+        $selectedItems = self::selectItemsForDisplay($activeItems, (string)($categorySlug ?? ''), $effectiveLimit);
+
         return [
-            'should_render' => $cfg['enabled'] && !empty($activeItems),
+            'should_render' => $cfg['enabled'] && !empty($selectedItems),
             'section_label' => $cfg['section_label'],
             'section_badge' => $cfg['section_badge'],
             'section_title' => $cfg['section_title'],
             'default_cta'   => $cfg['default_cta'],
-            'items'         => $activeItems,
+            'total_active'  => count($activeItems),
+            'display_limit' => $effectiveLimit,
+            'items'         => $selectedItems,
         ];
     }
 
@@ -137,7 +192,7 @@ final class AffiliateManager
      *   section_badge: string,
      *   section_title: string,
      *   default_cta: string,
-     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, is_active: bool}>
+     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, categories: list<string>, is_active: bool}>
      * }
      */
     public static function saveConfig(array $rawConfig): array
@@ -165,6 +220,77 @@ final class AffiliateManager
     }
 
     /**
+     * Atualiza referências de slug de categoria nos produtos afiliados quando uma categoria
+     * é renomeada em `/admin/categories.php`.
+     */
+    public static function renameCategorySlug(string $oldSlug, string $newSlug): int
+    {
+        $oldClean = Security::slugify($oldSlug);
+        $newClean = Security::slugify($newSlug);
+        if ($oldClean === '' || $newClean === '' || $oldClean === $newClean) {
+            return 0;
+        }
+
+        $cfg = self::getConfig();
+        $updatedCount = 0;
+
+        foreach ($cfg['items'] as &$item) {
+            if (!in_array($oldClean, $item['categories'], true)) {
+                continue;
+            }
+            $newCats = [];
+            foreach ($item['categories'] as $slug) {
+                $mapped = ($slug === $oldClean) ? $newClean : $slug;
+                if ($mapped !== '' && !in_array($mapped, $newCats, true)) {
+                    $newCats[] = $mapped;
+                }
+            }
+            sort($newCats);
+            $item['categories'] = $newCats;
+            $updatedCount++;
+        }
+        unset($item);
+
+        if ($updatedCount > 0) {
+            self::saveConfig($cfg);
+        }
+
+        return $updatedCount;
+    }
+
+    /**
+     * Remove referências a um slug de categoria excluído em `/admin/categories.php`.
+     */
+    public static function removeCategorySlug(string $slug): int
+    {
+        $target = Security::slugify($slug);
+        if ($target === '') {
+            return 0;
+        }
+
+        $cfg = self::getConfig();
+        $updatedCount = 0;
+
+        foreach ($cfg['items'] as &$item) {
+            if (!in_array($target, $item['categories'], true)) {
+                continue;
+            }
+            $item['categories'] = array_values(array_filter(
+                $item['categories'],
+                static fn(string $c): bool => $c !== $target
+            ));
+            $updatedCount++;
+        }
+        unset($item);
+
+        if ($updatedCount > 0) {
+            self::saveConfig($cfg);
+        }
+
+        return $updatedCount;
+    }
+
+    /**
      * Normaliza e sanitiza uma estrutura bruta de configuração de Afiliados.
      *
      * @param array<string, mixed> $raw
@@ -174,7 +300,7 @@ final class AffiliateManager
      *   section_badge: string,
      *   section_title: string,
      *   default_cta: string,
-     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, is_active: bool}>
+     *   items: list<array{id: string, url: string, image: string, media_id: string, title: string, cta_text: string, categories: list<string>, is_active: bool}>
      * }
      */
     public static function normalizeConfig(array $raw): array
@@ -235,6 +361,7 @@ final class AffiliateManager
 
             $title = self::cleanShortText((string)($entry['title'] ?? ''), 140);
             $ctaText = self::cleanShortText((string)($entry['cta_text'] ?? ''), 40);
+            $categories = self::normalizeCategorySlugs($entry['categories'] ?? []);
 
             $activeRaw = $entry['is_active'] ?? true;
             $isActive = is_bool($activeRaw)
@@ -242,13 +369,14 @@ final class AffiliateManager
                 : in_array((string)$activeRaw, ['1', 'true', 'yes', 'on'], true);
 
             $cleanItems[] = [
-                'id'        => $id,
-                'url'       => $cleanUrl,
-                'image'     => $cleanImg,
-                'media_id'  => $mediaId,
-                'title'     => $title,
-                'cta_text'  => $ctaText,
-                'is_active' => $isActive,
+                'id'         => $id,
+                'url'        => $cleanUrl,
+                'image'      => $cleanImg,
+                'media_id'   => $mediaId,
+                'title'      => $title,
+                'cta_text'   => $ctaText,
+                'categories' => $categories,
+                'is_active'  => $isActive,
             ];
         }
 
@@ -260,6 +388,35 @@ final class AffiliateManager
             'default_cta'   => $defaultCta,
             'items'         => $cleanItems,
         ];
+    }
+
+    /**
+     * Normaliza lista de slugs de categorias (aceita array ou string separada por vírgula).
+     *
+     * @return list<string>
+     */
+    public static function normalizeCategorySlugs(mixed $rawCategories): array
+    {
+        $candidates = [];
+        if (is_array($rawCategories)) {
+            $candidates = $rawCategories;
+        } elseif (is_string($rawCategories) && trim($rawCategories) !== '') {
+            $candidates = explode(',', $rawCategories);
+        }
+
+        $clean = [];
+        foreach ($candidates as $cand) {
+            if (!is_string($cand) && !is_numeric($cand)) {
+                continue;
+            }
+            $slug = Security::slugify((string)$cand);
+            if ($slug !== '' && !in_array($slug, $clean, true)) {
+                $clean[] = $slug;
+            }
+        }
+
+        sort($clean);
+        return $clean;
     }
 
     /**
