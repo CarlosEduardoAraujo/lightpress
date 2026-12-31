@@ -224,7 +224,10 @@ $categoryName = Security::e($category['name'] ?? 'Categoria');
         <!-- RIGHT: TRACKSIDE SIDEBAR (4 COLS) -->
         <aside class="lg:col-span-4 flex flex-col gap-space-lg">
             <!-- Banners Parceiros Oficiais -->
-            <?php require __DIR__ . '/partials/partner-banners.php'; ?>
+            <?php
+            $affiliateCategorySlug = (string)($category['slug'] ?? '');
+            require __DIR__ . '/partials/partner-banners.php';
+            ?>
 
             <!-- INSTAGRAM COMMUNITY CARD -->
             <div class="bg-pure-white dark:bg-carbon-surface rounded-xl shadow-xs border border-subtle-border dark:border-[#2a303c] p-space-md flex flex-col gap-space-sm items-center text-center">

@@ -9,6 +9,7 @@ $config = require dirname(__DIR__, 2) . '/core/bootstrap.php';
 
 use LightPress\Core\AffiliateManager;
 use LightPress\Core\BlockCompiler;
+use LightPress\Core\Database;
 use LightPress\Core\Icon;
 use LightPress\Core\LinkPreviewService;
 use LightPress\Core\Security;
@@ -23,6 +24,28 @@ $error = '';
 $warnings = [];
 
 $portalThemeSlug = 'portal-noticias';
+
+// Carregar as mesmas categorias ativas gerenciadas em /admin/categories.php
+/** @var list<array{slug: string, name: string}> $availableCategories */
+$availableCategories = [];
+try {
+    $catRows = Database::fetchAll("SELECT slug, name FROM categories WHERE is_active = 1 ORDER BY name ASC");
+    foreach ($catRows as $row) {
+        $cSlug = Security::slugify((string)($row['slug'] ?? ''));
+        $cName = trim((string)($row['name'] ?? ''));
+        if ($cSlug !== '' && $cName !== '') {
+            $availableCategories[] = ['slug' => $cSlug, 'name' => $cName];
+        }
+    }
+} catch (\Throwable) {
+    $availableCategories = [];
+}
+
+/** @var array<string, string> $categoryNameBySlug */
+$categoryNameBySlug = [];
+foreach ($availableCategories as $catItem) {
+    $categoryNameBySlug[$catItem['slug']] = $catItem['name'];
+}
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $submittedToken = Security::getSafeString($_POST, '_csrf_token');
@@ -53,74 +76,110 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 ThemeManager::setThemeOptions($portalThemeSlug, $themeOpts);
             }
 
-            // 2. Processar Lista Dinâmica de Afiliados (com captura automática de imagem se só o link foi informado)
-            $submittedItems = is_array($_POST['aff_items'] ?? null) ? $_POST['aff_items'] : [];
-            $preparedItems = [];
-            $autoFetchCount = 0;
-            $userId = (int)($currentUser['id'] ?? 1);
+            // 2. Ler Lista Dinâmica de Afiliados via JSON único (imune ao limite max_input_vars com 100+ itens)
+            //    com fallback seguro para $_POST['aff_items'] caso JS não esteja disponível.
+            $submittedItems = [];
+            $rawItemsJson = (string)($_POST['aff_items_json'] ?? '');
+            $jsonInvalid = false;
 
-            foreach ($submittedItems as $rawItem) {
-                if (!is_array($rawItem)) {
-                    continue;
+            if ($rawItemsJson !== '') {
+                $decodedItems = json_decode($rawItemsJson, true);
+                if (is_array($decodedItems)) {
+                    $submittedItems = $decodedItems;
+                } else {
+                    $jsonInvalid = true;
                 }
-
-                $itemUrl = trim((string)($rawItem['url'] ?? ''));
-                if ($itemUrl !== '' && !preg_match('#^[a-zA-Z][a-zA-Z0-9+\-.]*://#', $itemUrl) && !str_starts_with($itemUrl, '/')) {
-                    $itemUrl = 'https://' . $itemUrl;
-                }
-                $cleanUrl = AffiliateManager::sanitizeAffiliateLink($itemUrl);
-
-                $cleanImage = AffiliateManager::sanitizeRawImageUrl((string)($rawItem['image'] ?? ''));
-                $mediaId = trim((string)($rawItem['media_id'] ?? ''));
-                $title = trim((string)($rawItem['title'] ?? ''));
-                $ctaText = trim((string)($rawItem['cta_text'] ?? ''));
-                $itemId = trim((string)($rawItem['id'] ?? ''));
-                $isActive = !empty($rawItem['is_active']) && in_array((string)$rawItem['is_active'], ['1', 'true', 'on', 'yes'], true);
-
-                if ($cleanUrl === '' && $cleanImage === '') {
-                    continue;
-                }
-
-                // Se o cliente informou apenas o LINK sem imagem, buscamos e otimizamos automaticamente ao salvar (até 5 por submit para evitar timeout HTTP)
-                if ($cleanUrl !== '' && $cleanImage === '' && (str_starts_with(strtolower($cleanUrl), 'https://') || str_starts_with(strtolower($cleanUrl), 'http://'))) {
-                    if ($autoFetchCount < 5) {
-                        $autoFetchCount++;
-                        $fetched = LinkPreviewService::fetchAndImportImage($cleanUrl, $userId, $config);
-                        if ($fetched['ok']) {
-                            $cleanImage = $fetched['image_url'];
-                            $mediaId = $fetched['media_id'];
-                            if ($title === '' && $fetched['title'] !== '') {
-                                $title = $fetched['title'];
-                            }
-                        } else {
-                            $warnings[] = "Não foi possível obter automaticamente a imagem de \"{$cleanUrl}\": " . $fetched['error'];
-                        }
-                    } else {
-                        $warnings[] = "Limite de capturas automáticas simultâneas atingido para \"{$cleanUrl}\". Clique em \"Buscar do Link\" no item ou escolha uma imagem.";
-                    }
-                }
-
-                $preparedItems[] = [
-                    'id'        => $itemId,
-                    'url'       => $cleanUrl,
-                    'image'     => $cleanImage,
-                    'media_id'  => $mediaId,
-                    'title'     => $title,
-                    'cta_text'  => $ctaText,
-                    'is_active' => $isActive,
-                ];
+            } elseif (is_array($_POST['aff_items'] ?? null)) {
+                $submittedItems = $_POST['aff_items'];
             }
 
-            AffiliateManager::saveConfig([
-                'enabled'       => !empty($_POST['aff_enabled']) && $_POST['aff_enabled'] === '1',
-                'section_label' => (string)($_POST['aff_section_label'] ?? 'Publicidade'),
-                'section_badge' => (string)($_POST['aff_section_badge'] ?? 'Afiliados'),
-                'section_title' => (string)($_POST['aff_section_title'] ?? ''),
-                'default_cta'   => (string)($_POST['aff_default_cta'] ?? 'Ver Oferta'),
-                'items'         => $preparedItems,
-            ]);
+            if ($jsonInvalid) {
+                $error = 'Os dados enviados da lista de afiliados estão inválidos ou incompletos. Recarregue a página e tente novamente.';
+            } else {
+                $preparedItems = [];
+                $autoFetchCount = 0;
+                $userId = (int)($currentUser['id'] ?? 1);
 
-            $message = 'Publicidade e Vitrine de Afiliados salvas e atualizadas no site com sucesso!';
+                foreach ($submittedItems as $rawItem) {
+                    if (!is_array($rawItem)) {
+                        continue;
+                    }
+
+                    $itemUrl = trim((string)($rawItem['url'] ?? ''));
+                    if ($itemUrl !== '' && !preg_match('#^[a-zA-Z][a-zA-Z0-9+\-.]*://#', $itemUrl) && !str_starts_with($itemUrl, '/')) {
+                        $itemUrl = 'https://' . $itemUrl;
+                    }
+                    $cleanUrl = AffiliateManager::sanitizeAffiliateLink($itemUrl);
+
+                    $cleanImage = AffiliateManager::sanitizeRawImageUrl((string)($rawItem['image'] ?? ''));
+                    $mediaId = trim((string)($rawItem['media_id'] ?? ''));
+                    $title = trim((string)($rawItem['title'] ?? ''));
+                    $ctaText = trim((string)($rawItem['cta_text'] ?? ''));
+                    $itemId = trim((string)($rawItem['id'] ?? ''));
+                    $rawActive = $rawItem['is_active'] ?? false;
+                    $isActive = is_bool($rawActive)
+                        ? $rawActive
+                        : in_array((string)$rawActive, ['1', 'true', 'on', 'yes'], true);
+
+                    // Filtrar apenas slugs válidos existentes nas categorias ativas (ou previamente salvos)
+                    $normalizedCategories = AffiliateManager::normalizeCategorySlugs($rawItem['categories'] ?? []);
+                    if (!empty($categoryNameBySlug)) {
+                        $normalizedCategories = array_values(array_filter(
+                            $normalizedCategories,
+                            static fn(string $slug): bool => isset($categoryNameBySlug[$slug])
+                        ));
+                    }
+
+                    if ($cleanUrl === '' && $cleanImage === '') {
+                        continue;
+                    }
+
+                    // Se o cliente informou apenas o LINK sem imagem, buscamos e otimizamos automaticamente ao salvar (até 5 por submit para evitar timeout HTTP)
+                    if ($cleanUrl !== '' && $cleanImage === '' && (str_starts_with(strtolower($cleanUrl), 'https://') || str_starts_with(strtolower($cleanUrl), 'http://'))) {
+                        if ($autoFetchCount < 5) {
+                            $autoFetchCount++;
+                            $fetched = LinkPreviewService::fetchAndImportImage($cleanUrl, $userId, $config);
+                            if ($fetched['ok']) {
+                                $cleanImage = $fetched['image_url'];
+                                $mediaId = $fetched['media_id'];
+                                if ($title === '' && $fetched['title'] !== '') {
+                                    $title = $fetched['title'];
+                                }
+                            } else {
+                                $warnings[] = "Não foi possível obter automaticamente a imagem de \"{$cleanUrl}\": " . $fetched['error'];
+                            }
+                        } else {
+                            $warnings[] = "Limite de capturas automáticas simultâneas atingido para \"{$cleanUrl}\". Clique em \"Buscar do Link\" no item ou escolha uma imagem.";
+                        }
+                    }
+
+                    $preparedItems[] = [
+                        'id'         => $itemId,
+                        'url'        => $cleanUrl,
+                        'image'      => $cleanImage,
+                        'media_id'   => $mediaId,
+                        'title'      => $title,
+                        'cta_text'   => $ctaText,
+                        'categories' => $normalizedCategories,
+                        'is_active'  => $isActive,
+                    ];
+                }
+
+                if (count($preparedItems) > AffiliateManager::MAX_ITEMS) {
+                    $warnings[] = 'A quantidade máxima permitida é de ' . AffiliateManager::MAX_ITEMS . ' produtos. Os itens excedentes foram ignorados.';
+                }
+
+                AffiliateManager::saveConfig([
+                    'enabled'       => !empty($_POST['aff_enabled']) && $_POST['aff_enabled'] === '1',
+                    'section_label' => (string)($_POST['aff_section_label'] ?? 'Publicidade'),
+                    'section_badge' => (string)($_POST['aff_section_badge'] ?? 'Afiliados'),
+                    'section_title' => (string)($_POST['aff_section_title'] ?? ''),
+                    'default_cta'   => (string)($_POST['aff_default_cta'] ?? 'Ver Oferta'),
+                    'items'         => $preparedItems,
+                ]);
+
+                $message = 'Publicidade e Vitrine de Afiliados salvas e atualizadas no site com sucesso!';
+            }
         } catch (\Throwable $e) {
             error_log('[Advertising Admin Error] ' . $e->getMessage());
             $error = 'Erro ao salvar configurações de publicidade: ' . $e->getMessage();
@@ -135,6 +194,21 @@ $partner2Image = AffiliateManager::sanitizeRawImageUrl((string)($portalOptions['
 $partner2Link = AffiliateManager::sanitizeAffiliateLink((string)($portalOptions['partner_banner_2_link'] ?? ''));
 
 $affConfig = AffiliateManager::getConfig();
+
+// Contadores rápidos para o topo da gestão de catálogo
+$totalCount = count($affConfig['items']);
+$activeCount = 0;
+$uncategorizedCount = 0;
+foreach ($affConfig['items'] as $it) {
+    if ($it['is_active'] && $it['url'] !== '' && $it['image'] !== '') {
+        $activeCount++;
+    }
+    if (empty($it['categories'])) {
+        $uncategorizedCount++;
+    }
+}
+// Quando há mais de 10 produtos cadastrados, iniciar recolhido para manter a página enxuta e ágil
+$startCollapsed = $totalCount > 10;
 
 $pageTitle = 'Publicidade & Afiliados';
 $activePage = 'advertising';
@@ -159,15 +233,37 @@ require __DIR__ . '/header.php';
     .form-control:focus { outline: none; border-color: var(--primary-accent); }
 
     .image-picker-row { display: flex; align-items: center; gap: 0.9rem; margin-top: 0.4rem; }
-    .image-preview-thumb { width: 88px; height: 88px; border-radius: 8px; border: 1px solid var(--border); object-fit: contain; background: var(--surface); shrink: 0; }
-    .image-preview-empty { width: 88px; height: 88px; border-radius: 8px; border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; color: var(--text-muted); background: var(--surface); shrink: 0; }
+    .image-preview-thumb { width: 88px; height: 88px; border-radius: 8px; border: 1px solid var(--border); object-fit: contain; background: var(--surface); flex-shrink: 0; }
+    .image-preview-empty { width: 88px; height: 88px; border-radius: 8px; border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; color: var(--text-muted); background: var(--surface); flex-shrink: 0; }
+
+    /* Barra de Ferramentas & Resumo para 100+ Produtos */
+    .aff-stats-bar { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; margin-top: 1.1rem; }
+    .aff-stat-pill { font-size: 0.8rem; font-weight: 700; padding: 0.35rem 0.75rem; border-radius: 9999px; background: var(--bg); border: 1px solid var(--border); color: var(--text); display: inline-flex; align-items: center; gap: 0.35rem; }
+    .aff-stat-pill.highlight { border-color: var(--primary-accent); color: var(--primary-accent); }
+    .aff-toolbar { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; margin-top: 1rem; padding: 0.85rem; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+    .aff-toolbar .form-control { width: auto; flex: 1 1 200px; padding: 0.5rem 0.75rem; font-size: 0.84rem; }
+    .aff-toolbar select.form-control { flex: 0 1 205px; }
+    .aff-toolbar-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-left: auto; }
+    .aff-filter-info { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.6rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 
     /* Lista Dinâmica de Cards de Afiliados */
-    .aff-list { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.25rem; }
-    .aff-item-card { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 1.15rem; transition: border-color 0.15s, opacity 0.15s; }
+    .aff-list { display: flex; flex-direction: column; gap: 0.85rem; margin-top: 0.9rem; }
+    .aff-item-card { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 0.95rem 1.15rem; transition: border-color 0.15s, opacity 0.15s; }
     .aff-item-card.is-paused { opacity: 0.68; border-style: dashed; }
+    .aff-item-card.is-collapsed .aff-item-body { display: none; }
+    .aff-item-card.is-collapsed .aff-item-top { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
     .aff-item-top { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding-bottom: 0.75rem; margin-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
-    .aff-item-badge { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary-accent); display: inline-flex; align-items: center; gap: 0.4rem; }
+    .aff-item-summary { display: flex; align-items: center; gap: 0.65rem; min-width: 0; flex: 1 1 260px; cursor: pointer; }
+    .aff-mini-thumb { width: 34px; height: 34px; border-radius: 6px; border: 1px solid var(--border); object-fit: contain; background: var(--surface); flex-shrink: 0; }
+    .aff-mini-empty { width: 34px; height: 34px; border-radius: 6px; border: 1px dashed var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem; color: var(--text-muted); background: var(--surface); flex-shrink: 0; }
+    .aff-summary-text { display: flex; flex-direction: column; min-width: 0; gap: 0.2rem; }
+    .aff-summary-title-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .aff-item-badge { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary-accent); white-space: nowrap; }
+    .aff-summary-title { font-size: 0.88rem; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+    .aff-summary-cats { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    .aff-cat-tag { font-size: 0.7rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 9999px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .aff-cat-tag.general { color: var(--text-muted); border-style: dashed; }
+
     .aff-item-actions { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
     .aff-item-body { display: grid; grid-template-columns: 185px 1fr; gap: 1.25rem; align-items: start; }
     @media (max-width: 720px) {
@@ -182,6 +278,13 @@ require __DIR__ . '/header.php';
     .aff-fetch-status.ok { color: #16a34a; }
     .aff-fetch-status.err { color: #dc2626; }
     .aff-fetch-status.loading { color: var(--primary-accent); }
+
+    /* Seletor de Múltiplas Categorias (Chips) */
+    .aff-cats-grid { display: flex; flex-wrap: wrap; gap: 0.45rem; padding: 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    .aff-cat-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.65rem; border-radius: 9999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.8rem; font-weight: 600; cursor: pointer; user-select: none; transition: border-color 0.15s, background 0.15s, color 0.15s; }
+    .aff-cat-chip:hover { border-color: var(--primary-accent); }
+    .aff-cat-chip input { margin: 0; accent-color: var(--primary-accent); cursor: pointer; }
+    .aff-cat-chip.is-checked { border-color: var(--primary-accent); background: rgba(225, 6, 0, 0.08); color: var(--primary-accent); font-weight: 700; }
 
     .aff-empty-state { text-align: center; padding: 2.25rem 1rem; border: 2px dashed var(--border); border-radius: 10px; color: var(--text-muted); background: var(--bg); }
 
@@ -233,7 +336,7 @@ require __DIR__ . '/header.php';
                 Publicidade &amp; Afiliados
             </h1>
             <p style="color: var(--text-muted); font-size: 0.92rem; margin-top: 0.3rem;">
-                Gerencie os banners de parceiros oficiais e a vitrine dinâmica de links de afiliados exibida logo abaixo na barra lateral do Portal de Notícias.
+                Gerencie os banners de parceiros oficiais e o catálogo de produtos afiliados. O site exibe <strong>no máximo 2 produtos por página</strong>, priorizando a categoria da notícia ou página de categoria (com fallback aleatório).
             </p>
         </div>
         <a href="/" target="_blank" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.4rem;">
@@ -244,6 +347,7 @@ require __DIR__ . '/header.php';
 
     <form method="POST" action="/admin/advertising.php" id="advertisingForm">
         <input type="hidden" name="_csrf_token" value="<?= Security::e($csrfToken) ?>">
+        <input type="hidden" name="aff_items_json" id="aff_items_json" value="">
 
         <!-- BLOCO 1: BANNERS DE PARCEIROS OFICIAIS (PUBLICIDADE PRINCIPAL) -->
         <section class="adv-card" aria-labelledby="heading-partner-banners">
@@ -321,7 +425,7 @@ require __DIR__ . '/header.php';
             </div>
         </section>
 
-        <!-- BLOCO 2: SEÇÃO DE AFILIADOS (LOGO ABAIXO DO BANNER ATUAL) -->
+        <!-- BLOCO 2: SEÇÃO DE AFILIADOS (CATÁLOGO CATEGORIZADO — EXIBE ATÉ 2 POR PÁGINA) -->
         <section class="adv-card" aria-labelledby="heading-affiliates">
             <div class="adv-card-head">
                 <div>
@@ -329,7 +433,7 @@ require __DIR__ . '/header.php';
                         2. Seção de Afiliados (Vitrine abaixo da Publicidade)
                     </h2>
                     <p class="adv-card-desc">
-                        Adicione produtos, livros, equipamentos ou ofertas parceiras. Você pode escolher uma imagem ou colar <strong>apenas o link</strong> para buscarmos e otimizarmos a imagem automaticamente. Todos os links abrem em nova guia.
+                        Cadastre até <strong><?= AffiliateManager::MAX_ITEMS ?> produtos</strong> e marque uma ou mais categorias (mesmas de <a href="/admin/categories.php" style="color: var(--primary-accent); font-weight: 700;">Categorias</a>). Em notícias e páginas de categoria, mostramos até <strong>2 produtos daquela categoria</strong>; se não houver suficientes, completamos com produtos aleatórios.
                     </p>
                 </div>
                 <button type="button" class="btn btn-primary" onclick="addAffiliateItem()" style="display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700;">
@@ -362,6 +466,39 @@ require __DIR__ . '/header.php';
                 </div>
             </div>
 
+            <!-- Contadores & Regra de Exibição -->
+            <div class="aff-stats-bar">
+                <span class="aff-stat-pill">Total: <strong id="statTotal"><?= $totalCount ?></strong> / <?= AffiliateManager::MAX_ITEMS ?></span>
+                <span class="aff-stat-pill">Ativos no site: <strong id="statActive"><?= $activeCount ?></strong></span>
+                <span class="aff-stat-pill">Sem categoria (Geral): <strong id="statUncategorized"><?= $uncategorizedCount ?></strong></span>
+                <span class="aff-stat-pill highlight">Exibição pública: máx. <?= AffiliateManager::DEFAULT_DISPLAY_LIMIT ?> por página</span>
+            </div>
+
+            <!-- Barra de Busca, Filtro por Categoria e Recolhimento (facilita 100+ produtos) -->
+            <div class="aff-toolbar" id="affToolbar" style="<?= $totalCount === 0 ? 'display: none;' : '' ?>">
+                <input type="text" id="affSearchInput" class="form-control" placeholder="Buscar por título, link ou categoria..." oninput="applyAffiliateFilters()">
+                <select id="affCategoryFilter" class="form-control" onchange="applyAffiliateFilters()">
+                    <option value="__all__">Todas as categorias</option>
+                    <option value="__none__">Sem categoria (Geral)</option>
+                    <?php foreach ($availableCategories as $catItem): ?>
+                        <option value="<?= Security::e($catItem['slug']) ?>"><?= Security::e($catItem['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <select id="affStatusFilter" class="form-control" style="flex: 0 1 155px;" onchange="applyAffiliateFilters()">
+                    <option value="all">Todos os status</option>
+                    <option value="active">Somente ativos</option>
+                    <option value="paused">Somente pausados</option>
+                </select>
+                <div class="aff-toolbar-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="setAllCardsCollapsed(false)">Expandir todos</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="setAllCardsCollapsed(true)">Recolher todos</button>
+                </div>
+            </div>
+            <div class="aff-filter-info" id="affFilterInfo" style="<?= $totalCount === 0 ? 'display: none;' : '' ?>">
+                <span id="affVisibleCounter">Exibindo <?= $totalCount ?> de <?= $totalCount ?> produto(s)</span>
+                <button type="button" id="affClearFiltersBtn" class="btn btn-secondary btn-sm" style="display: none; font-size: 0.76rem; padding: 0.2rem 0.55rem;" onclick="clearAffiliateFilters()">Limpar filtros</button>
+            </div>
+
             <!-- Lista Dinâmica de Itens -->
             <div id="affiliateEmptyState" class="aff-empty-state" style="<?= empty($affConfig['items']) ? '' : 'display: none;' ?> margin-top: 1.25rem;">
                 <p style="font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 0.35rem;">Nenhum link de afiliado cadastrado ainda.</p>
@@ -371,22 +508,51 @@ require __DIR__ . '/header.php';
                 </button>
             </div>
 
+            <div id="affiliateNoMatchState" class="aff-empty-state" style="display: none; margin-top: 0.9rem;">
+                <p style="font-size: 0.95rem; font-weight: 700; color: var(--text); margin-bottom: 0.35rem;">Nenhum produto corresponde aos filtros atuais.</p>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="clearAffiliateFilters()">Mostrar todos os produtos</button>
+            </div>
+
             <div id="affiliateItemsList" class="aff-list">
-                <?php foreach ($affConfig['items'] as $idx => $item): ?>
-                    <div class="aff-item-card <?= !$item['is_active'] ? 'is-paused' : '' ?>" data-aff-card>
-                        <input type="hidden" data-field="id" name="aff_items[<?= $idx ?>][id]" value="<?= Security::e($item['id']) ?>">
-                        <input type="hidden" data-field="image" name="aff_items[<?= $idx ?>][image]" value="<?= Security::e($item['image']) ?>">
-                        <input type="hidden" data-field="media_id" name="aff_items[<?= $idx ?>][media_id]" value="<?= Security::e($item['media_id']) ?>">
+                <?php foreach ($affConfig['items'] as $idx => $item):
+                    $itemCats = $item['categories'];
+                ?>
+                    <div class="aff-item-card <?= !$item['is_active'] ? 'is-paused' : '' ?> <?= $startCollapsed ? 'is-collapsed' : '' ?>" data-aff-card>
+                        <input type="hidden" data-field="id" value="<?= Security::e($item['id']) ?>">
+                        <input type="hidden" data-field="image" value="<?= Security::e($item['image']) ?>">
+                        <input type="hidden" data-field="media_id" value="<?= Security::e($item['media_id']) ?>">
 
                         <div class="aff-item-top">
-                            <span class="aff-item-badge">
-                                <span data-item-number>Afiliado #<?= $idx + 1 ?></span>
-                            </span>
+                            <div class="aff-item-summary" onclick="toggleAffiliateCardCollapse(this)" title="Clique para expandir ou recolher">
+                                <span data-mini-preview>
+                                    <?php if ($item['image'] !== ''): ?>
+                                        <img src="<?= Security::e($item['image']) ?>" class="aff-mini-thumb" alt="">
+                                    <?php else: ?>
+                                        <span class="aff-mini-empty">📷</span>
+                                    <?php endif; ?>
+                                </span>
+                                <div class="aff-summary-text">
+                                    <div class="aff-summary-title-row">
+                                        <span class="aff-item-badge" data-item-number>Afiliado #<?= $idx + 1 ?></span>
+                                        <span class="aff-summary-title" data-summary-title><?= Security::e($item['title'] !== '' ? $item['title'] : ($item['url'] !== '' ? $item['url'] : 'Novo produto')) ?></span>
+                                    </div>
+                                    <div class="aff-summary-cats" data-summary-cats>
+                                        <?php if (empty($itemCats)): ?>
+                                            <span class="aff-cat-tag general">Geral / Aleatório</span>
+                                        <?php else: ?>
+                                            <?php foreach ($itemCats as $cSlug): ?>
+                                                <span class="aff-cat-tag"><?= Security::e($categoryNameBySlug[$cSlug] ?? $cSlug) ?></span>
+                                            <?php endforeach; ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="aff-item-actions">
-                                <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 700; cursor: pointer; margin-right: 0.5rem;">
-                                    <input type="checkbox" data-field="is_active" name="aff_items[<?= $idx ?>][is_active]" value="1" <?= $item['is_active'] ? 'checked' : '' ?> onchange="toggleCardActiveState(this)">
-                                    Visível no site
+                                <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 700; cursor: pointer; margin-right: 0.35rem;">
+                                    <input type="checkbox" data-field="is_active" value="1" <?= $item['is_active'] ? 'checked' : '' ?> onchange="toggleCardActiveState(this)">
+                                    Ativo
                                 </label>
+                                <button type="button" class="btn btn-secondary btn-sm" data-toggle-collapse-btn onclick="toggleAffiliateCardCollapse(this)" title="Expandir/Recolher"><?= $startCollapsed ? 'Editar' : 'Recolher' ?></button>
                                 <button type="button" class="btn btn-secondary btn-sm" onclick="moveAffiliateCard(this, -1)" title="Mover para cima">&uarr;</button>
                                 <button type="button" class="btn btn-secondary btn-sm" onclick="moveAffiliateCard(this, 1)" title="Mover para baixo">&darr;</button>
                                 <button type="button" class="btn btn-secondary btn-sm" style="color: #dc2626;" onclick="removeAffiliateCard(this)" title="Remover item">Remover</button>
@@ -414,7 +580,7 @@ require __DIR__ . '/header.php';
                                 <div class="form-group">
                                     <label class="form-label">Link de Afiliado (abre em nova guia) *</label>
                                     <div class="aff-url-row">
-                                        <input type="text" inputmode="url" class="form-control" data-field="url" name="aff_items[<?= $idx ?>][url]" value="<?= Security::e($item['url']) ?>" placeholder="https://amzn.to/... ou link da loja parceira">
+                                        <input type="text" inputmode="url" class="form-control" data-field="url" value="<?= Security::e($item['url']) ?>" placeholder="https://amzn.to/... ou link da loja parceira" oninput="updateCardSummary(this.closest('[data-aff-card]'))">
                                         <button type="button" class="btn btn-secondary" data-fetch-btn onclick="fetchFromAffiliateLink(this)" style="font-weight: 700; white-space: nowrap;">
                                             🔍 Buscar do Link
                                         </button>
@@ -426,12 +592,31 @@ require __DIR__ . '/header.php';
                                 <div class="adv-grid-2">
                                     <div class="form-group">
                                         <label class="form-label">Título do Produto / Oferta (Opcional)</label>
-                                        <input type="text" class="form-control" data-field="title" name="aff_items[<?= $idx ?>][title]" value="<?= Security::e($item['title']) ?>" maxlength="140" placeholder="Extraído do link ou digite (vazio = só imagem + botão)">
+                                        <input type="text" class="form-control" data-field="title" value="<?= Security::e($item['title']) ?>" maxlength="140" placeholder="Extraído do link ou digite (vazio = só imagem + botão)" oninput="updateCardSummary(this.closest('[data-aff-card]'))">
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label">Texto do Botão (Opcional)</label>
-                                        <input type="text" class="form-control" data-field="cta_text" name="aff_items[<?= $idx ?>][cta_text]" value="<?= Security::e($item['cta_text']) ?>" maxlength="40" placeholder="Padrão: <?= Security::e($affConfig['default_cta']) ?>">
+                                        <input type="text" class="form-control" data-field="cta_text" value="<?= Security::e($item['cta_text']) ?>" maxlength="40" placeholder="Padrão: <?= Security::e($affConfig['default_cta']) ?>">
                                     </div>
+                                </div>
+
+                                <div class="form-group" style="margin-top: 0.9rem;">
+                                    <label class="form-label">Categorias do Produto (pode marcar mais de uma)</label>
+                                    <?php if (empty($availableCategories)): ?>
+                                        <p class="form-help">Nenhuma categoria ativa encontrada em <a href="/admin/categories.php" style="color: var(--primary-accent);">Categorias</a>.</p>
+                                    <?php else: ?>
+                                        <div class="aff-cats-grid">
+                                            <?php foreach ($availableCategories as $catItem):
+                                                $isChecked = in_array($catItem['slug'], $itemCats, true);
+                                            ?>
+                                                <label class="aff-cat-chip <?= $isChecked ? 'is-checked' : '' ?>">
+                                                    <input type="checkbox" data-cat-checkbox value="<?= Security::e($catItem['slug']) ?>" <?= $isChecked ? 'checked' : '' ?> onchange="onCategoryChipChange(this)">
+                                                    <span><?= Security::e($catItem['name']) ?></span>
+                                                </label>
+                                            <?php endforeach; ?>
+                                        </div>
+                                        <p class="form-help">Deixe todas desmarcadas se quiser que o produto entre apenas no sorteio geral/aleatório.</p>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>
@@ -442,7 +627,7 @@ require __DIR__ . '/header.php';
 
         <div class="sticky-save-bar">
             <span style="font-size: 0.85rem; color: var(--text-muted);">
-                As alterações atualizam imediatamente a barra lateral do tema <strong>Portal de Notícias</strong>.
+                O salvamento envia todos os produtos (inclusive os filtrados ou recolhidos) e atualiza o site imediatamente.
             </span>
             <div style="display: flex; gap: 0.75rem; align-items: center;">
                 <button type="button" class="btn btn-secondary" onclick="addAffiliateItem()">+ Novo Afiliado</button>
@@ -482,6 +667,9 @@ require __DIR__ . '/header.php';
 <script>
     var csrfToken = <?= json_encode($csrfToken) ?>;
     var defaultCtaPlaceholder = <?= json_encode('Padrão: ' . $affConfig['default_cta']) ?>;
+    var availableCategories = <?= json_encode($availableCategories, JSON_UNESCAPED_UNICODE) ?>;
+    var categoryNameBySlug = <?= json_encode($categoryNameBySlug, JSON_UNESCAPED_UNICODE) ?>;
+    var maxAffiliateItems = <?= (int)AffiliateManager::MAX_ITEMS ?>;
 
     // Estado do seletor de mídia (suporta tanto Banner Parceiro quanto Card de Afiliado)
     var mediaTargetContext = null;
@@ -496,30 +684,232 @@ require __DIR__ . '/header.php';
             || u.startsWith('http://');
     }
 
-    function reindexAffiliateCards() {
-        var list = document.getElementById('affiliateItemsList');
-        var cards = list.querySelectorAll('[data-aff-card]');
-        var emptyState = document.getElementById('affiliateEmptyState');
-        if (emptyState) {
-            emptyState.style.display = cards.length === 0 ? '' : 'none';
+    function getCardCategories(card) {
+        var cats = [];
+        card.querySelectorAll('[data-cat-checkbox]:checked').forEach(function(cb) {
+            if (cb.value) cats.push(cb.value);
+        });
+        return cats;
+    }
+
+    function updateCardSummary(card) {
+        if (!card) return;
+        var titleInput = card.querySelector('[data-field="title"]');
+        var urlInput = card.querySelector('[data-field="url"]');
+        var summaryTitleEl = card.querySelector('[data-summary-title]');
+        if (summaryTitleEl) {
+            var t = titleInput ? titleInput.value.trim() : '';
+            var u = urlInput ? urlInput.value.trim() : '';
+            summaryTitleEl.textContent = t !== '' ? t : (u !== '' ? u : 'Novo produto');
         }
+
+        var summaryCatsEl = card.querySelector('[data-summary-cats]');
+        if (summaryCatsEl) {
+            summaryCatsEl.replaceChildren();
+            var cats = getCardCategories(card);
+            if (cats.length === 0) {
+                var genTag = document.createElement('span');
+                genTag.className = 'aff-cat-tag general';
+                genTag.textContent = 'Geral / Aleatório';
+                summaryCatsEl.appendChild(genTag);
+            } else {
+                cats.forEach(function(slug) {
+                    var tag = document.createElement('span');
+                    tag.className = 'aff-cat-tag';
+                    tag.textContent = categoryNameBySlug[slug] || slug;
+                    summaryCatsEl.appendChild(tag);
+                });
+            }
+        }
+    }
+
+    function onCategoryChipChange(checkbox) {
+        var chip = checkbox.closest('.aff-cat-chip');
+        if (chip) {
+            chip.classList.toggle('is-checked', checkbox.checked);
+        }
+        var card = checkbox.closest('[data-aff-card]');
+        updateCardSummary(card);
+        refreshAffiliateStats();
+        applyAffiliateFilters();
+    }
+
+    function toggleAffiliateCardCollapse(el) {
+        var card = el.closest('[data-aff-card]');
+        if (!card) return;
+        var collapsed = card.classList.toggle('is-collapsed');
+        var btn = card.querySelector('[data-toggle-collapse-btn]');
+        if (btn) {
+            btn.textContent = collapsed ? 'Editar' : 'Recolher';
+        }
+    }
+
+    function setAllCardsCollapsed(collapsed) {
+        document.querySelectorAll('#affiliateItemsList [data-aff-card]').forEach(function(card) {
+            card.classList.toggle('is-collapsed', collapsed);
+            var btn = card.querySelector('[data-toggle-collapse-btn]');
+            if (btn) {
+                btn.textContent = collapsed ? 'Editar' : 'Recolher';
+            }
+        });
+    }
+
+    function refreshAffiliateStats() {
+        var cards = document.querySelectorAll('#affiliateItemsList [data-aff-card]');
+        var total = cards.length;
+        var active = 0;
+        var uncat = 0;
 
         cards.forEach(function(card, idx) {
             var numLabel = card.querySelector('[data-item-number]');
             if (numLabel) {
                 numLabel.textContent = 'Afiliado #' + (idx + 1);
             }
-            card.querySelectorAll('[data-field]').forEach(function(input) {
-                var field = input.getAttribute('data-field');
-                input.setAttribute('name', 'aff_items[' + idx + '][' + field + ']');
-            });
+            var activeCb = card.querySelector('[data-field="is_active"]');
+            var urlVal = (card.querySelector('[data-field="url"]').value || '').trim();
+            var imgVal = (card.querySelector('[data-field="image"]').value || '').trim();
+            if (activeCb && activeCb.checked && urlVal !== '' && imgVal !== '') {
+                active++;
+            }
+            if (getCardCategories(card).length === 0) {
+                uncat++;
+            }
         });
+
+        var statTotal = document.getElementById('statTotal');
+        var statActive = document.getElementById('statActive');
+        var statUncat = document.getElementById('statUncategorized');
+        if (statTotal) statTotal.textContent = String(total);
+        if (statActive) statActive.textContent = String(active);
+        if (statUncat) statUncat.textContent = String(uncat);
+
+        var emptyState = document.getElementById('affiliateEmptyState');
+        if (emptyState) emptyState.style.display = total === 0 ? '' : 'none';
+
+        var toolbar = document.getElementById('affToolbar');
+        var filterInfo = document.getElementById('affFilterInfo');
+        if (toolbar) toolbar.style.display = total === 0 ? 'none' : '';
+        if (filterInfo) filterInfo.style.display = total === 0 ? 'none' : '';
+    }
+
+    function applyAffiliateFilters() {
+        var cards = document.querySelectorAll('#affiliateItemsList [data-aff-card]');
+        var q = (document.getElementById('affSearchInput').value || '').trim().toLowerCase();
+        var catFilter = document.getElementById('affCategoryFilter').value || '__all__';
+        var statusFilter = document.getElementById('affStatusFilter').value || 'all';
+
+        var visibleCount = 0;
+
+        cards.forEach(function(card) {
+            var title = (card.querySelector('[data-field="title"]').value || '').toLowerCase();
+            var url = (card.querySelector('[data-field="url"]').value || '').toLowerCase();
+            var cats = getCardCategories(card);
+            var catNamesLower = cats.map(function(s) { return (categoryNameBySlug[s] || s).toLowerCase(); }).join(' ');
+            var isActive = Boolean(card.querySelector('[data-field="is_active"]').checked);
+
+            var matchesSearch = (q === '') || title.includes(q) || url.includes(q) || catNamesLower.includes(q);
+            var matchesCat = true;
+            if (catFilter === '__none__') {
+                matchesCat = cats.length === 0;
+            } else if (catFilter !== '__all__') {
+                matchesCat = cats.indexOf(catFilter) !== -1;
+            }
+            var matchesStatus = (statusFilter === 'all')
+                || (statusFilter === 'active' && isActive)
+                || (statusFilter === 'paused' && !isActive);
+
+            var show = matchesSearch && matchesCat && matchesStatus;
+            card.style.display = show ? '' : 'none';
+            if (show) visibleCount++;
+        });
+
+        var counterEl = document.getElementById('affVisibleCounter');
+        if (counterEl) {
+            counterEl.textContent = 'Exibindo ' + visibleCount + ' de ' + cards.length + ' produto(s)';
+        }
+
+        var hasActiveFilters = (q !== '' || catFilter !== '__all__' || statusFilter !== 'all');
+        var clearBtn = document.getElementById('affClearFiltersBtn');
+        if (clearBtn) clearBtn.style.display = hasActiveFilters ? '' : 'none';
+
+        var noMatchEl = document.getElementById('affiliateNoMatchState');
+        if (noMatchEl) {
+            noMatchEl.style.display = (cards.length > 0 && visibleCount === 0) ? '' : 'none';
+        }
+    }
+
+    function clearAffiliateFilters() {
+        document.getElementById('affSearchInput').value = '';
+        document.getElementById('affCategoryFilter').value = '__all__';
+        document.getElementById('affStatusFilter').value = 'all';
+        applyAffiliateFilters();
+    }
+
+    function reindexAffiliateCards() {
+        refreshAffiliateStats();
+        applyAffiliateFilters();
+    }
+
+    function buildCategoryChipsContainer() {
+        var wrapper = document.createElement('div');
+        wrapper.className = 'form-group';
+        wrapper.style.marginTop = '0.9rem';
+
+        var label = document.createElement('label');
+        label.className = 'form-label';
+        label.textContent = 'Categorias do Produto (pode marcar mais de uma)';
+        wrapper.appendChild(label);
+
+        if (!Array.isArray(availableCategories) || availableCategories.length === 0) {
+            var emptyHelp = document.createElement('p');
+            emptyHelp.className = 'form-help';
+            emptyHelp.textContent = 'Nenhuma categoria ativa cadastrada em Categorias.';
+            wrapper.appendChild(emptyHelp);
+            return wrapper;
+        }
+
+        var grid = document.createElement('div');
+        grid.className = 'aff-cats-grid';
+
+        availableCategories.forEach(function(cat) {
+            var chip = document.createElement('label');
+            chip.className = 'aff-cat-chip';
+
+            var cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.setAttribute('data-cat-checkbox', '');
+            cb.value = cat.slug;
+            cb.onchange = function() { onCategoryChipChange(cb); };
+
+            var span = document.createElement('span');
+            span.textContent = cat.name;
+
+            chip.appendChild(cb);
+            chip.appendChild(span);
+            grid.appendChild(chip);
+        });
+
+        wrapper.appendChild(grid);
+
+        var help = document.createElement('p');
+        help.className = 'form-help';
+        help.textContent = 'Deixe todas desmarcadas se quiser que o produto entre apenas no sorteio geral/aleatório.';
+        wrapper.appendChild(help);
+
+        return wrapper;
     }
 
     function addAffiliateItem() {
         var list = document.getElementById('affiliateItemsList');
-        var uniqueId = 'aff_' + Math.random().toString(16).slice(2, 10) + Date.now().toString(16).slice(-4);
+        if (list.querySelectorAll('[data-aff-card]').length >= maxAffiliateItems) {
+            alert('Limite máximo de ' + maxAffiliateItems + ' produtos atingido.');
+            return;
+        }
 
+        // Limpar filtros ativos para garantir que o novo card apareça imediatamente
+        clearAffiliateFilters();
+
+        var uniqueId = 'aff_' + Math.random().toString(16).slice(2, 10) + Date.now().toString(16).slice(-4);
         var card = document.createElement('div');
         card.className = 'aff-item-card';
         card.setAttribute('data-aff-card', '');
@@ -529,11 +919,21 @@ require __DIR__ . '/header.php';
             '<input type="hidden" data-field="image" value="">' +
             '<input type="hidden" data-field="media_id" value="">' +
             '<div class="aff-item-top">' +
-                '<span class="aff-item-badge"><span data-item-number>Novo Afiliado</span></span>' +
+                '<div class="aff-item-summary" onclick="toggleAffiliateCardCollapse(this)" title="Clique para expandir ou recolher">' +
+                    '<span data-mini-preview><span class="aff-mini-empty">📷</span></span>' +
+                    '<div class="aff-summary-text">' +
+                        '<div class="aff-summary-title-row">' +
+                            '<span class="aff-item-badge" data-item-number>Novo Afiliado</span>' +
+                            '<span class="aff-summary-title" data-summary-title>Novo produto</span>' +
+                        '</div>' +
+                        '<div class="aff-summary-cats" data-summary-cats><span class="aff-cat-tag general">Geral / Aleatório</span></div>' +
+                    '</div>' +
+                '</div>' +
                 '<div class="aff-item-actions">' +
-                    '<label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 700; cursor: pointer; margin-right: 0.5rem;">' +
-                        '<input type="checkbox" data-field="is_active" value="1" checked onchange="toggleCardActiveState(this)"> Visível no site' +
+                    '<label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 700; cursor: pointer; margin-right: 0.35rem;">' +
+                        '<input type="checkbox" data-field="is_active" value="1" checked onchange="toggleCardActiveState(this)"> Ativo' +
                     '</label>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-toggle-collapse-btn onclick="toggleAffiliateCardCollapse(this)" title="Expandir/Recolher">Recolher</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" onclick="moveAffiliateCard(this, -1)" title="Mover para cima">&uarr;</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" onclick="moveAffiliateCard(this, 1)" title="Mover para baixo">&darr;</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" style="color: #dc2626;" onclick="removeAffiliateCard(this)" title="Remover item">Remover</button>' +
@@ -547,11 +947,11 @@ require __DIR__ . '/header.php';
                     '<button type="button" class="btn btn-secondary btn-sm" style="width: 100%; font-size: 0.78rem;" onclick="openMediaModalForAffiliate(this)">📷 Biblioteca / Enviar</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" style="width: 100%; font-size: 0.75rem; color: #dc2626;" onclick="clearAffiliateImage(this)">Limpar Imagem</button>' +
                 '</div>' +
-                '<div>' +
+                '<div data-fields-col>' +
                     '<div class="form-group">' +
                         '<label class="form-label">Link de Afiliado (abre em nova guia) *</label>' +
                         '<div class="aff-url-row">' +
-                            '<input type="text" inputmode="url" class="form-control" data-field="url" value="" placeholder="https://amzn.to/... ou link da loja parceira">' +
+                            '<input type="text" inputmode="url" class="form-control" data-field="url" value="" placeholder="https://amzn.to/... ou link da loja parceira" oninput="updateCardSummary(this.closest(\'[data-aff-card]\'))">' +
                             '<button type="button" class="btn btn-secondary" data-fetch-btn onclick="fetchFromAffiliateLink(this)" style="font-weight: 700; white-space: nowrap;">🔍 Buscar do Link</button>' +
                         '</div>' +
                         '<div class="aff-fetch-status" data-fetch-status></div>' +
@@ -560,7 +960,7 @@ require __DIR__ . '/header.php';
                     '<div class="adv-grid-2">' +
                         '<div class="form-group">' +
                             '<label class="form-label">Título do Produto / Oferta (Opcional)</label>' +
-                            '<input type="text" class="form-control" data-field="title" value="" maxlength="140" placeholder="Extraído do link ou digite (vazio = só imagem + botão)">' +
+                            '<input type="text" class="form-control" data-field="title" value="" maxlength="140" placeholder="Extraído do link ou digite (vazio = só imagem + botão)" oninput="updateCardSummary(this.closest(\'[data-aff-card]\'))">' +
                         '</div>' +
                         '<div class="form-group">' +
                             '<label class="form-label">Texto do Botão (Opcional)</label>' +
@@ -572,8 +972,10 @@ require __DIR__ . '/header.php';
 
         card.querySelector('[data-field="id"]').value = uniqueId;
         card.querySelector('[data-field="cta_text"]').placeholder = defaultCtaPlaceholder;
+        card.querySelector('[data-fields-col]').appendChild(buildCategoryChipsContainer());
 
-        list.appendChild(card);
+        // Inserir no topo para facilitar a edição quando o catálogo tiver 100+ itens
+        list.insertBefore(card, list.firstChild);
         reindexAffiliateCards();
 
         var urlInput = card.querySelector('[data-field="url"]');
@@ -586,11 +988,9 @@ require __DIR__ . '/header.php';
     function toggleCardActiveState(checkbox) {
         var card = checkbox.closest('[data-aff-card]');
         if (!card) return;
-        if (checkbox.checked) {
-            card.classList.remove('is-paused');
-        } else {
-            card.classList.add('is-paused');
-        }
+        card.classList.toggle('is-paused', !checkbox.checked);
+        refreshAffiliateStats();
+        applyAffiliateFilters();
     }
 
     function moveAffiliateCard(btn, direction) {
@@ -615,20 +1015,38 @@ require __DIR__ . '/header.php';
 
     function setCardPreviewImage(card, imageUrl) {
         var previewBox = card.querySelector('[data-preview-box]');
-        if (!previewBox) return;
-        previewBox.replaceChildren();
-        if (imageUrl && isSafeMediaUrl(imageUrl)) {
-            var img = document.createElement('img');
-            img.src = imageUrl;
-            img.alt = 'Preview Afiliado';
-            previewBox.appendChild(img);
-        } else {
-            var span = document.createElement('span');
-            span.style.fontSize = '0.78rem';
-            span.style.color = 'var(--text-muted)';
-            span.style.padding = '0.5rem';
-            span.textContent = 'Automática pelo link ou manual';
-            previewBox.appendChild(span);
+        if (previewBox) {
+            previewBox.replaceChildren();
+            if (imageUrl && isSafeMediaUrl(imageUrl)) {
+                var img = document.createElement('img');
+                img.src = imageUrl;
+                img.alt = 'Preview Afiliado';
+                previewBox.appendChild(img);
+            } else {
+                var span = document.createElement('span');
+                span.style.fontSize = '0.78rem';
+                span.style.color = 'var(--text-muted)';
+                span.style.padding = '0.5rem';
+                span.textContent = 'Automática pelo link ou manual';
+                previewBox.appendChild(span);
+            }
+        }
+
+        var miniPreview = card.querySelector('[data-mini-preview]');
+        if (miniPreview) {
+            miniPreview.replaceChildren();
+            if (imageUrl && isSafeMediaUrl(imageUrl)) {
+                var mImg = document.createElement('img');
+                mImg.src = imageUrl;
+                mImg.className = 'aff-mini-thumb';
+                mImg.alt = '';
+                miniPreview.appendChild(mImg);
+            } else {
+                var mEmpty = document.createElement('span');
+                mEmpty.className = 'aff-mini-empty';
+                mEmpty.textContent = '📷';
+                miniPreview.appendChild(mEmpty);
+            }
         }
     }
 
@@ -638,6 +1056,7 @@ require __DIR__ . '/header.php';
         card.querySelector('[data-field="image"]').value = '';
         card.querySelector('[data-field="media_id"]').value = '';
         setCardPreviewImage(card, '');
+        refreshAffiliateStats();
     }
 
     function fetchFromAffiliateLink(btn) {
@@ -691,6 +1110,9 @@ require __DIR__ . '/header.php';
                     titleInput.value = data.title;
                 }
 
+                updateCardSummary(card);
+                refreshAffiliateStats();
+
                 statusEl.className = 'aff-fetch-status ok';
                 statusEl.textContent = '✓ Imagem capturada e otimizada localmente com sucesso!';
             } else {
@@ -705,6 +1127,34 @@ require __DIR__ . '/header.php';
             statusEl.textContent = 'Falha de rede ao consultar o link. Você pode escolher uma imagem manualmente.';
         });
     }
+
+    // Serialização em JSON único no submit para suportar 100-500+ produtos sem bater no max_input_vars do PHP
+    document.getElementById('advertisingForm').addEventListener('submit', function() {
+        var payload = [];
+        document.querySelectorAll('#affiliateItemsList [data-aff-card]').forEach(function(card) {
+            var id = (card.querySelector('[data-field="id"]').value || '').trim();
+            var url = (card.querySelector('[data-field="url"]').value || '').trim();
+            var image = (card.querySelector('[data-field="image"]').value || '').trim();
+            var mediaId = (card.querySelector('[data-field="media_id"]').value || '').trim();
+            var title = (card.querySelector('[data-field="title"]').value || '').trim();
+            var ctaText = (card.querySelector('[data-field="cta_text"]').value || '').trim();
+            var isActive = Boolean(card.querySelector('[data-field="is_active"]').checked);
+            var categories = getCardCategories(card);
+
+            payload.push({
+                id: id,
+                url: url,
+                image: image,
+                media_id: mediaId,
+                title: title,
+                cta_text: ctaText,
+                categories: categories,
+                is_active: isActive ? 1 : 0
+            });
+        });
+
+        document.getElementById('aff_items_json').value = JSON.stringify(payload);
+    });
 
     // --- Integração com Modal da Biblioteca de Mídias ---
     function openMediaModalForPartner(inputId, previewBoxId) {
@@ -894,6 +1344,7 @@ require __DIR__ . '/header.php';
             card.querySelector('[data-field="image"]').value = url;
             card.querySelector('[data-field="media_id"]').value = String(selectedMediaItem.id || '');
             setCardPreviewImage(card, selectedMediaItem.thumb_url || url);
+            refreshAffiliateStats();
             var statusEl = card.querySelector('[data-fetch-status]');
             if (statusEl) {
                 statusEl.className = 'aff-fetch-status ok';

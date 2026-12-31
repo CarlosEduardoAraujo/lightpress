@@ -361,6 +361,8 @@ lightpress/
 │   ├── WebSubService.php      # Serviço nativo W3C WebSub (PubSubHubbub) para ping em tempo real de feeds RSS
 │   ├── Settings.php           # Gerenciador central de configurações dinâmicas do portal
 │   ├── ThemeManager.php       # Gerenciador central de temas, manifesto, opções e assets
+│   ├── AffiliateManager.php   # Gestão, categorias múltiplas, limite (500) e sorteio contextual de afiliados (máx. 2)
+│   ├── LinkPreviewService.php # Extração segura anti-SSRF (OG/JSON-LD) e importação local WebP/AVIF de links
 │   ├── Icon.php               # Biblioteca estática de ícones vetoriais SVG inline ultra-leves
 │   ├── Hook.php               # Sistema ultraleve de Actions e Filters (Zero Dependências)
 │   ├── ObjectCache.php        # Camada defensiva de cache de objetos em memória com fallback transparente
@@ -406,6 +408,7 @@ lightpress/
 │   ├── test-google-indexing.php # Suíte unitária do plugin Google Indexing API (OAuth2 RS256, /batch e cota)
 │   ├── test-render-picture-seo.php # Suíte de validação de ImageProcessor::renderPicture() e atributos SEO
 │   ├── test-suainternet.php   # Suíte automatizada do tema suainternet e do plugin contatos-newsletter
+│   ├── test-affiliates.php    # Suíte de afiliados, captura segura anti-SSRF, multi-categoria e seleção (máx. 2)
 │   ├── diagnose-views.php     # Auditoria somente-leitura de post_stats, view_dedupe e config de views
 │   └── cleanup.php            # Expiração de tokens, deduplicação e staging
 └── public/                    # Web Root (Nginx / Servidor Web)
@@ -419,9 +422,11 @@ lightpress/
     │   ├── pages.php          # Módulo de Páginas Institucionais (Equipe, Contato, etc.)
     │   ├── page-edit.php      # Editor de Páginas Institucionais
     │   ├── themes.php         # Galeria de temas, ativação e customizador visual de opções
+    │   ├── advertising.php    # Gestão de Publicidade (Parceiro Oficial) e Vitrine Dinâmica de Afiliados (até 500 itens)
+    │   ├── api/link-preview.php # Endpoint AJAX autenticado para captura de imagem/título de links externos
     │   ├── settings.php       # Configurações do Site (Título, Tagline, Favicon, Timezone)
     │   ├── media.php          # Catálogo e upload de imagens (AVIF/WebP)
-    │   ├── categories.php     # Gestão completa de categorias
+    │   ├── categories.php     # Gestão completa de categorias (sincronizada com produtos afiliados)
     │   ├── redirects.php      # Gerenciador de redirecionamentos SEO (301/302)
     │   ├── users.php          # Gestão de usuários, autores, links de ativação e exclusão com reatribuição de autoria
     │   ├── stats.php          # Painel de Mais Lidas e métricas de audiência
@@ -1705,6 +1710,29 @@ O LightPress adota rigorosos critérios de acessibilidade em conformidade com as
   - **100/100** em Melhores Práticas (Best Practices)
   - **100/100** em SEO
   - **2/2** em Agentic Browsing
+
+### 8.26. Publicidade & Vitrine Dinâmica de Afiliados (`core/AffiliateManager.php`, `core/LinkPreviewService.php`, `/admin/advertising.php`)
+
+Módulo nativo integrado à barra lateral do tema **Portal de Notícias** (`themes/portal-noticias/partials/partner-banners.php` e fallback `templates/partials/partner-banners.php`), exibindo banners de Parceiro Oficial e, logo abaixo, uma vitrine dinâmica de produtos afiliados com zero migração de banco de dados (persistido em `settings` sob a chave `portal_affiliates_config`, `MEDIUMTEXT` no MySQL / `TEXT` no SQLite):
+
+* **Gestão Dedicada no Painel (`/admin/advertising.php`):**
+  - Item **Publicidade & Afiliados** na barra lateral do admin (`admin` e `editor`), unificando os 2 banners principais de Parceiro Oficial e o catálogo dinâmico de até **`500` produtos afiliados** (`AffiliateManager::MAX_ITEMS`).
+  - **Captura Automática de Imagem & Título (`core/LinkPreviewService.php` + `/admin/api/link-preview.php`):** ao informar apenas o link (com botão **Buscar do Link** em tempo real ou automaticamente ao salvar), o serviço segue redirecionamentos manualmente (`301`/`302`/`303`/`307`/`308` e `meta refresh`, até 5 saltos) validando **cada salto** via `SafeHttpClient::PROFILE_STRICT_PUBLIC` (anti-SSRF e DNS Pinning), extrai metadados em cascata (`og:image`, `twitter:image`, JSON-LD Schema.org `Product`, `image_src` e seletores de e-commerce como `#landingImage` / `#productTitle`), converte e otimiza a imagem localmente em **WebP/AVIF** via `ImageProcessor::processUpload()` e mantém intacto o link original de rastreamento do afiliado.
+  - **Múltiplas Categorias & Sincronização (`/admin/categories.php`):** cada produto pode ser vinculado a **uma ou mais categorias ativas** (ou nenhuma, servindo como item geral/aleatório). Renomear o slug ou excluir uma categoria em `/admin/categories.php` atualiza/remove automaticamente as referências nos afiliados (`AffiliateManager::renameCategorySlug()` e `AffiliateManager::removeCategorySlug()`).
+  - **Escalabilidade para 100+ Produtos:** barra de ferramentas com contadores (total, ativos, sem categoria), busca em tempo real, filtros por categoria e status, botões **Expandir todos / Recolher todos** (lista inicia recolhida quando há mais de 10 itens) e serialização da lista em um único campo oculto `aff_items_json` no submit (evitando truncamento pelo limite `max_input_vars` do PHP).
+  - **Proteção de Mídias em Uso (`public/admin/media.php`):** impede a exclusão acidental de imagens referenciadas em `portal_affiliates_config` ou `theme_options_portal-noticias`, exibindo link direto para `/admin/advertising.php`.
+* **Seleção Inteligente no Servidor (Máx. 2 Produtos por Página):**
+  - Nas páginas de **notícia** (`post.php`) e **categoria** (`category.php`), o template define `$affiliateCategorySlug` antes de incluir `partials/partner-banners.php`.
+  - **Regra determinística de prioridade (`AffiliateManager::selectItemsForDisplay()`):**
+    1. **≥ 2 produtos ativos na categoria:** sorteia 2 aleatoriamente dentre eles.
+    2. **1 produto ativo na categoria:** exibe o item da categoria e completa o 2º espaço com 1 produto aleatório de outra categoria (sem repetição).
+    3. **0 produtos ativos na categoria** (ou páginas sem categoria como Home, Busca, Tag, Autor e Páginas institucionais): sorteia 2 produtos aleatórios entre todos os ativos.
+  - Seleção executada 100% no servidor em PHP (zero JS, zero CLS, máxima performance com cache Nginx/Cloudflare).
+* **Segurança, SEO e Conversão:**
+  - Links externos renderizados com `target="_blank" rel="noopener noreferrer nofollow sponsored"`.
+  - Imagens servidas localmente em `<picture>` (AVIF/WebP com `loading="lazy"` e `decoding="async"`).
+  - Validação estrita de URLs (`BlockCompiler::sanitizeUrl()` / `sanitizeImageUrl()`), escape contextual XSS e remoção de tags HTML em títulos e CTAs.
+* **Suíte de Testes:** validada por `php bin/test-affiliates.php` (**30/30** asserções cobrindo catálogo de 100 produtos, multi-categoria, fallback aleatório, captura E2E, anti-SSRF, sincronização de slugs e renderização do partial).
 
 ---
 

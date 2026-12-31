@@ -283,7 +283,10 @@ $authorSocialUrls = Seo::collectSocialUrls($post, 'author_social_');
         <aside class="lg:col-span-4 flex flex-col gap-space-lg">
             
             <!-- Banners Parceiros Oficiais (Substitui Paddock Radar) -->
-            <?php require __DIR__ . '/partials/partner-banners.php'; ?>
+            <?php
+            $affiliateCategorySlug = $postCategorySlug;
+            require __DIR__ . '/partials/partner-banners.php';
+            ?>
 
             <!-- Banner Parceiro 2 (Substitui Mundial de Construtores) -->
             <div class="rounded-xl overflow-hidden border border-subtle-border dark:border-[#2a303c] bg-pure-white dark:bg-carbon-surface shadow-xs p-space-sm flex flex-col items-center">

@@ -42,7 +42,14 @@ $partnerSlots = array_values(array_filter(
     static fn(array $slot): bool => $slot['image'] !== '' && $slot['url'] !== ''
 ));
 
-$affiliateData = AffiliateManager::getActiveFrontendData();
+$affiliateContextCategory = (isset($affiliateCategorySlug) && is_string($affiliateCategorySlug))
+    ? $affiliateCategorySlug
+    : '';
+$affiliateData = AffiliateManager::getActiveFrontendData(
+    $affiliateContextCategory,
+    AffiliateManager::DEFAULT_DISPLAY_LIMIT
+);
+unset($affiliateCategorySlug);
 ?>
 <?php if (!empty($partnerSlots)): ?>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-space-md items-start">

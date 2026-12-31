@@ -7,6 +7,19 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Categorização Múltipla e Seleção Inteligente de Afiliados (Máx. 2 Produtos) — 2026-12-30
+
+#### Adicionado
+- **Múltiplas categorias por produto afiliado e suporte a 100+ itens (`core/AffiliateManager.php`, `public/admin/advertising.php`, `public/admin/categories.php`):**
+  - Cada produto em `/admin/advertising.php` pode ser vinculado a uma ou mais categorias ativas cadastradas em `/admin/categories.php` (ou nenhuma, atuando como fallback geral/aleatório).
+  - Elevado `AffiliateManager::MAX_ITEMS` para `500` e adicionada serialização única em `aff_items_json` no submit (eliminando truncamento pelo limite `max_input_vars` do PHP), além de barra de busca, filtros por categoria/status, contadores e recolhimento dos cards.
+  - Sincronização automática via `AffiliateManager::renameCategorySlug()` e `AffiliateManager::removeCategorySlug()` ao renomear ou excluir categorias em `/admin/categories.php`.
+- **Seleção contextual no servidor de até 2 produtos (`themes/portal-noticias/partials/partner-banners.php`, `themes/portal-noticias/post.php`, `themes/portal-noticias/category.php`, `templates/partials/partner-banners.php`, `templates/post.php`, `templates/category.php`):**
+  - Em notícias e páginas de categoria, prioriza até 2 produtos ativos correspondentes à categoria atual (`shuffle()` em PHP, zero JS/CLS); quando há apenas 1 produto na categoria, completa com 1 produto aleatório de outra categoria sem repetir; nas demais páginas ou categorias sem produtos, sorteia 2 produtos aleatórios ativos.
+
+#### Testes
+- Suíte `bin/test-affiliates.php` expandida (**30/30** aprovados), incluindo cenário de catálogo com 100 produtos, multi-categoria, sincronização de slugs e renderização com `$affiliateCategorySlug`, e análise estática PHPStan Nível 8 (**0 erros**).
+
 ### Preservação de `rel="sponsored"` (e `ugc`) na Sanitização dos Editores e `BlockCompiler` — 2026-12-29
 
 #### Corrigido

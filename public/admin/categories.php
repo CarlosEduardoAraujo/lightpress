@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 $config = require dirname(__DIR__, 2) . '/core/bootstrap.php';
 
+use LightPress\Core\AffiliateManager;
 use LightPress\Core\Authorization;
 use LightPress\Core\Database;
 use LightPress\Core\PostService;
@@ -75,6 +76,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     Database::query("UPDATE posts SET category = ? WHERE category = ?", [$slug, $oldSlug]);
                                 }
                             });
+                            if ($oldSlug !== $slug) {
+                                AffiliateManager::renameCategorySlug((string)$oldSlug, $slug);
+                            }
                             if ($oldSlug === $defaultCategory && $oldSlug !== $slug) {
                                 Settings::set('default_category', $slug);
                                 $defaultCategory = $slug;
@@ -216,6 +220,7 @@ if ($delCatId > 0 && Security::verifyCsrfToken($csrfDel)) {
             Database::query("UPDATE posts SET category = ? WHERE category = ?", [$defaultCategory, $cat['slug']]);
             Database::query("DELETE FROM categories WHERE id = ?", [$delCatId]);
         });
+        AffiliateManager::removeCategorySlug((string)$cat['slug']);
         
         ObjectCache::delete('all_active_categories', 'categories');
         ObjectCache::delete('api_categories_list', 'categories');
